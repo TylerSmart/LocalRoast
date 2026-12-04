@@ -567,6 +567,53 @@ public sealed class McpMealAndShoppingService(
         return result;
     }
 
+    public async Task<McpClearShoppingListResultDto> ClearShoppingListItemsAsync(
+        McpClearShoppingListRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var targetListId = await ResolveTargetShoppingListIdAsync(
+            request.ShoppingListId,
+            request.ListName,
+            createIfMissing: false,
+            cancellationToken
+        );
+
+        var detail = await shoppingListService.GetShoppingListByIdAsync(
+            targetListId,
+            cancellationToken
+        );
+        if (detail is null)
+        {
+            throw new NotFoundException("Target shopping list not found.");
+        }
+
+        int removedCount;
+        if (request.CheckedOnly)
+        {
+            var checkedResult = await shoppingListService.ClearCheckedItemsAsync(
+                targetListId,
+                cancellationToken
+            );
+            removedCount = checkedResult?.RemovedCount ?? 0;
+        }
+        else
+        {
+            var clearResult = await shoppingListService.ClearAllItemsAsync(
+                targetListId,
+                cancellationToken
+            );
+            removedCount = clearResult?.RemovedCount ?? 0;
+        }
+
+        return new McpClearShoppingListResultDto(
+            targetListId,
+            detail.Name,
+            request.CheckedOnly,
+            removedCount
+        );
+    }
+
     private async Task<Guid> ResolveTargetShoppingListIdAsync(
         Guid? shoppingListId,
         string? listName,
@@ -617,13 +664,13 @@ public sealed class McpMealAndShoppingService(
         var lists = await shoppingListService.GetShoppingListsAsync(cancellationToken);
         if (lists.Count > 0)
         {
-            return lists[0].Id;
+            return (lists.FirstOrDefault(l => l.IsDefault) ?? lists[0]).Id;
         }
 
         if (createIfMissing)
         {
             var created = await shoppingListService.CreateShoppingListAsync(
-                new CreateShoppingListRequest("Weekly Groceries", true),
+                new CreateShoppingListRequest(ShoppingListSeeder.DefaultListName, true),
                 cancellationToken
             );
             return created.Id;

@@ -228,4 +228,39 @@ describe('AddRecipeToListDialogComponent', () => {
     });
     expect(mockDialogRef.close).toHaveBeenCalledWith(mockResult);
   });
+
+  it('prefers isDefault over isPinned when selecting the initial target list', () => {
+    mockShoppingService.getShoppingLists.mockReturnValue(
+      of([
+        {
+          id: 'list-pinned',
+          name: 'Costco',
+          isPinned: true,
+          isDefault: false,
+          activeUncheckedCount: 0,
+          checkedCount: 0,
+          excludedPantryCount: 0,
+          createdAt: '2026-11-24T00:00:00Z',
+          modifiedAt: '2026-11-24T00:00:00Z',
+        },
+        {
+          id: 'list-default',
+          name: 'Shopping List',
+          isPinned: true,
+          isDefault: true,
+          activeUncheckedCount: 0,
+          checkedCount: 0,
+          excludedPantryCount: 0,
+          createdAt: '2026-11-24T00:00:00Z',
+          modifiedAt: '2026-11-24T00:00:00Z',
+        },
+      ]),
+    );
+
+    const defaultFixture = TestBed.createComponent(AddRecipeToListDialogComponent);
+    const defaultComponent = defaultFixture.componentInstance;
+    defaultFixture.detectChanges();
+
+    expect(defaultComponent.form.controls.targetShoppingListId.value).toBe('list-default');
+  });
 });

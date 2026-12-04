@@ -30,17 +30,19 @@
     <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
       <mat-label>Target Shopping List</mat-label>
       <mat-select formControlName="targetShoppingListId" class="target-list-select">
-        <mat-option [value]="newListSentinel" class="new-list-option">
-          Create new list for this week
-        </mat-option>
         @for (l of shoppingLists(); track l.id) {
           <mat-option [value]="l.id">
             {{ l.name }}
-            @if (l.isPinned) {
+            @if (l.isDefault) {
+              (Default)
+            } @else if (l.isPinned) {
               (Pinned)
             }
           </mat-option>
         }
+        <mat-option [value]="newListSentinel" class="new-list-option">
+          Create new list for this week
+        </mat-option>
       </mat-select>
       @if (form.controls.targetShoppingListId.hasError('required')) {
         <mat-error>Please select a target list</mat-error>

@@ -35,6 +35,7 @@
   - `MealPlanEntry` rows marked `IsLeftovers = true` (or freeform text notes without a recipe) **must never** contribute ingredient quantities when generating shopping lists.
   - Shopping lists render as clean **flat checklists** (no custom Store Layouts or shopping-list aisle grouping; `StoreAisle` remains strictly on `FoodItem` for Food Catalog organization).
   - Ingredients linked to a `FoodItem` with `IsPantryStaple = true` must be separated from active shopping list items into the Pantry Staples verification bucket during shopping list generation.
+  - Every instance maintains a permanent, non-deletable Default `ShoppingList` (`IsDefault = true`, initially `"Shopping List"`), sorted first and pre-selected across shopping workflows; lists support clearing all items (`ClearAllItemsAsync`) without deleting the list entity.
 - **Strict Public & MCP Access Boundaries:**
   - Public recipe share links (`/share/<token>`) are strictly read-only and scoped **solely** to the single shared `Recipe` while active/unrevoked—never exposing other recipes, user emails, meal plans, or shopping lists.
   - Embedded MCP requests (`/api/mcp`) authenticate via SHA-256-hashed `PersonalAccessToken`s (`lr_pat_...`) and execute domain services under the owning user's identity.

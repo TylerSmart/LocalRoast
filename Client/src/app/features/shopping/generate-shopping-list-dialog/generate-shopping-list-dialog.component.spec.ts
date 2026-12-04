@@ -40,8 +40,9 @@ describe('GenerateShoppingListDialogComponent', () => {
   const mockLists: ShoppingListSummaryDto[] = [
     {
       id: 'list-1',
-      name: 'Weekly Groceries',
+      name: 'Shopping List',
       isPinned: true,
+      isDefault: true,
       activeUncheckedCount: 0,
       checkedCount: 0,
       excludedPantryCount: 0,
@@ -142,7 +143,7 @@ describe('GenerateShoppingListDialogComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith(mockResult);
   });
 
-  it('defaults to creating a new weekly list when targetShoppingListId is omitted', async () => {
+  it('pre-selects the default list when targetShoppingListId is omitted and supports switching to create new weekly list inline', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [GenerateShoppingListDialogComponent],
@@ -161,7 +162,13 @@ describe('GenerateShoppingListDialogComponent', () => {
     const weekComponent = weekFixture.componentInstance;
     weekFixture.detectChanges();
 
-    expect(weekComponent.form.controls.targetShoppingListId.value).toBe(NEW_SHOPPING_LIST_ID);
+    expect(weekComponent.form.controls.targetShoppingListId.value).toBe('list-1');
+    expect(weekComponent.isCreatingNewList()).toBe(false);
+    expect(mockShoppingService.previewGenerateFromMealPlan).toHaveBeenCalled();
+
+    weekComponent.form.controls.targetShoppingListId.setValue(NEW_SHOPPING_LIST_ID);
+    weekFixture.detectChanges();
+
     expect(weekComponent.isCreatingNewList()).toBe(true);
     expect(weekComponent.form.controls.newListName.value).toContain('Week of');
     expect(mockShoppingService.previewGenerateFromNewList).toHaveBeenCalled();

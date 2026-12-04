@@ -39,4 +39,9 @@ public interface IMcpMealAndShoppingService
         McpSetShoppingItemCheckedRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<McpClearShoppingListResultDto> ClearShoppingListItemsAsync(
+        McpClearShoppingListRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

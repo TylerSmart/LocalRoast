@@ -72,8 +72,9 @@ public sealed class AppDataMaintenanceService(
                 cancellationToken
             );
 
-            // Reseed standard built-in default tags so standard taxonomy is restored
+            // Reseed standard built-in default tags and default shopping list
             await TagSeeder.EnsureBuiltInTagsSeededAsync(dbContext, cancellationToken);
+            await ShoppingListSeeder.EnsureDefaultShoppingListAsync(dbContext, cancellationToken);
 
             if (tx is not null)
             {
@@ -291,6 +292,10 @@ public sealed class AppDataMaintenanceService(
                 }
 
                 await TagSeeder.EnsureBuiltInTagsSeededAsync(dbContext, cancellationToken);
+                await ShoppingListSeeder.EnsureDefaultShoppingListAsync(
+                    dbContext,
+                    cancellationToken
+                );
 
                 if (tx is not null)
                 {
@@ -961,7 +966,8 @@ public sealed class AppDataMaintenanceService(
                 l.CreatedAt,
                 l.CreatedBy,
                 l.ModifiedAt,
-                l.ModifiedBy
+                l.ModifiedBy,
+                l.IsDefault
             ))
             .ToListAsync(cancellationToken);
 
@@ -1607,6 +1613,7 @@ public sealed class AppDataMaintenanceService(
                     Name = l.Name,
                     NormalizedName = l.NormalizedName,
                     IsPinned = l.IsPinned,
+                    IsDefault = l.IsDefault,
                     CreatedAt = l.CreatedAt,
                     CreatedBy = l.CreatedBy,
                     ModifiedAt = l.ModifiedAt,

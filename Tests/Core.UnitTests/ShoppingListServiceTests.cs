@@ -676,4 +676,99 @@ public sealed class ShoppingListServiceTests
         Assert.AreEqual(0.25m, promoted.Quantity); // 2 tbsp + 2 tbsp = 4 tbsp = 1/4 cup
         Assert.AreEqual(1, promoted.Sources.Count);
     }
+
+    [TestMethod]
+    public async Task DefaultList_IsAutoSeededFirst_CanBeRenamed_CannotBeDeleted_AndClearsAllItems()
+    {
+        // Create a pinned secondary list first
+        var pinnedSecondary = await _service.CreateShoppingListAsync(
+            new CreateShoppingListRequest("Costco Run", IsPinned: true)
+        );
+        Assert.IsFalse(pinnedSecondary.IsDefault);
+
+        // GetShoppingListsAsync auto-seeds the default list and returns it ahead of pinned secondary lists
+        var lists = await _service.GetShoppingListsAsync();
+        Assert.AreEqual(2, lists.Count);
+        Assert.IsTrue(lists[0].IsDefault);
+        Assert.AreEqual(ShoppingListSeeder.DefaultListName, lists[0].Name);
+        Assert.AreEqual(pinnedSecondary.Id, lists[1].Id);
+
+        var defaultId = lists[0].Id;
+
+        // Default list can be renamed while preserving IsDefault & IsPinned
+        var renamed = await _service.UpdateShoppingListAsync(
+            defaultId,
+            new UpdateShoppingListRequest("Household Groceries", IsPinned: false)
+        );
+        Assert.IsNotNull(renamed);
+        Assert.AreEqual("Household Groceries", renamed.Name);
+        Assert.IsTrue(renamed.IsDefault);
+        Assert.IsTrue(renamed.IsPinned);
+
+        // Default list cannot be deleted
+        await Assert.ThrowsAsync<DomainValidationException>(() =>
+            _service.DeleteShoppingListAsync(defaultId)
+        );
+
+        // Populate default list with active, checked, and excluded pantry items via Meal Plan + manual item
+        var mealEntry = new MealPlanEntry
+        {
+            Id = Guid.NewGuid(),
+            EntryType = MealPlanEntryType.Recipe,
+            RecipeId = _recipeTacos.Id,
+            ScheduledDate = new DateOnly(2026, 11, 2),
+            WeekStartDate = new DateOnly(2026, 11, 1),
+            Slot = MealSlot.Dinner,
+            TargetServings = 4m,
+        };
+        _dbContext.MealPlanEntries.Add(mealEntry);
+        await _dbContext.SaveChangesAsync();
+
+        var genRes = await _service.GenerateFromMealPlanAsync(
+            defaultId,
+            new GenerateFromMealPlanRequest(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 7))
+        );
+        Assert.IsNotNull(genRes);
+        Assert.IsTrue(genRes.ShoppingList.ActiveItems.Count > 0);
+        Assert.IsTrue(genRes.ShoppingList.ExcludedPantryItems.Count > 0);
+
+        var paperTowels = await _service.AddItemAsync(
+            defaultId,
+            new CreateShoppingListItemRequest("Paper Towels", 1m, null, MeasurementUnit.Whole)
+        );
+        Assert.IsNotNull(paperTowels);
+        await _service.SetItemCheckedAsync(
+            defaultId,
+            paperTowels.Id,
+            new SetShoppingListItemCheckedRequest(true)
+        );
+
+        var beforeClear = await _service.GetShoppingListByIdAsync(defaultId);
+        Assert.IsNotNull(beforeClear);
+        var expectedTotal =
+            beforeClear.ActiveItems.Count
+            + beforeClear.CheckedItems.Count
+            + beforeClear.ExcludedPantryItems.Count;
+        Assert.IsTrue(expectedTotal >= 3);
+
+        // ClearAllItemsAsync removes active, checked, and excluded pantry items plus provenance sources
+        var cleared = await _service.ClearAllItemsAsync(defaultId);
+        Assert.IsNotNull(cleared);
+        Assert.AreEqual(expectedTotal, cleared.RemovedCount);
+
+        var afterClear = await _service.GetShoppingListByIdAsync(defaultId);
+        Assert.IsNotNull(afterClear);
+        Assert.AreEqual(0, afterClear.ActiveItems.Count);
+        Assert.AreEqual(0, afterClear.CheckedItems.Count);
+        Assert.AreEqual(0, afterClear.ExcludedPantryItems.Count);
+
+        // Re-generating from the same meal plan imports the meals fresh (provenance was cleared)
+        var regenPreview = await _service.PreviewGenerateFromMealPlanAsync(
+            defaultId,
+            new GenerateFromMealPlanRequest(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 7))
+        );
+        Assert.IsNotNull(regenPreview);
+        Assert.AreEqual(0, regenPreview.AlreadyImportedMeals.Count);
+        Assert.AreEqual(1, regenPreview.NewMealsToImportCount);
+    }
 }

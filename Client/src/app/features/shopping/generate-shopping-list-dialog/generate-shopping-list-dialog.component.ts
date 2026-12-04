@@ -162,10 +162,13 @@ export class GenerateShoppingListDialogComponent implements OnInit {
         this.isLoadingLists.set(false);
 
         const requestedId = this.data?.targetShoppingListId;
+        const defaultOrFirst = lists.find((l) => l.isDefault) ?? lists[0];
         const initialListId =
           requestedId && lists.some((l) => l.id === requestedId)
             ? requestedId
-            : NEW_SHOPPING_LIST_ID;
+            : defaultOrFirst
+              ? defaultOrFirst.id
+              : NEW_SHOPPING_LIST_ID;
 
         const currentStart = coerceToIsoDateLocal(this.form.controls.startDate.value);
         const defaultName = this.buildDefaultWeeklyListName(currentStart, lists);

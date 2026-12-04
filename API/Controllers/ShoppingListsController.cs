@@ -115,11 +115,26 @@ public sealed class ShoppingListsController(IShoppingListService shoppingListSer
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await shoppingListService.DeleteShoppingListAsync(id, cancellationToken);
-        return deleted ? NoContent() : NotFound();
+        try
+        {
+            var deleted = await shoppingListService.DeleteShoppingListAsync(id, cancellationToken);
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
     }
 
     [HttpPost("{id:guid}/items")]
@@ -241,6 +256,15 @@ public sealed class ShoppingListsController(IShoppingListService shoppingListSer
     public async Task<IActionResult> ClearCheckedItems(Guid id, CancellationToken cancellationToken)
     {
         var result = await shoppingListService.ClearCheckedItemsAsync(id, cancellationToken);
+        return result is not null ? Ok(result) : NotFound();
+    }
+
+    [HttpDelete("{id:guid}/items")]
+    [ProducesResponseType(typeof(ClearShoppingListResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ClearAllItems(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await shoppingListService.ClearAllItemsAsync(id, cancellationToken);
         return result is not null ? Ok(result) : NotFound();
     }
 

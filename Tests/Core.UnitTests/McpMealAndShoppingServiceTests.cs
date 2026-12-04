@@ -323,5 +323,29 @@ public sealed class McpMealAndShoppingServiceTests
         Assert.AreEqual(1, queryRes.Lists.Count);
         Assert.AreEqual(1, queryRes.Lists[0].CheckedItems.Count);
         Assert.AreEqual("Whole Milk", queryRes.Lists[0].CheckedItems[0].DisplayName);
+
+        // 6. Omitted listName targets the auto-seeded Default List ("Shopping List")
+        var defaultUpsert = await _service.UpsertShoppingListItemsAsync(
+            new McpUpsertShoppingListItemsRequest(
+                Items: [new McpShoppingListItemUpsertInput(DisplayName: "Bananas", Quantity: 6)]
+            )
+        );
+        Assert.IsTrue(defaultUpsert.ShoppingList.IsDefault);
+        Assert.AreEqual(ShoppingListSeeder.DefaultListName, defaultUpsert.ShoppingList.Name);
+        Assert.AreEqual(1, defaultUpsert.ShoppingList.ActiveItems.Count);
+
+        // 7. ClearShoppingListItemsAsync clears all items on Default List when list omitted
+        var clearDefault = await _service.ClearShoppingListItemsAsync(
+            new McpClearShoppingListRequest()
+        );
+        Assert.AreEqual(defaultUpsert.ShoppingList.Id, clearDefault.ShoppingListId);
+        Assert.AreEqual(1, clearDefault.RemovedCount);
+        Assert.IsFalse(clearDefault.CheckedOnly);
+
+        var afterDefaultClear = await _shoppingListService.GetShoppingListByIdAsync(
+            defaultUpsert.ShoppingList.Id
+        );
+        Assert.IsNotNull(afterDefaultClear);
+        Assert.AreEqual(0, afterDefaultClear.ActiveItems.Count);
     }
 }

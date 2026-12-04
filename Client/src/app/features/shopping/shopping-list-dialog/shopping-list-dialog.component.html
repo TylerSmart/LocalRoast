@@ -38,9 +38,11 @@
       }
     </mat-form-field>
 
-    <div class="pinned-row">
-      <mat-checkbox formControlName="isPinned">Pin to top of list switcher</mat-checkbox>
-    </div>
+    @if (!isDefaultList()) {
+      <div class="pinned-row">
+        <mat-checkbox formControlName="isPinned">Pin to top of list switcher</mat-checkbox>
+      </div>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end" class="dialog-actions">

@@ -5,6 +5,7 @@ import { apiUrl } from '../../api/api-url';
 import {
   AddRecipeToShoppingListRequest,
   ClearCheckedItemsResultDto,
+  ClearShoppingListResultDto,
   CreateAndAddRecipeToShoppingListRequest,
   CreateAndGenerateFromMealPlanRequest,
   CreateShoppingListItemRequest,
@@ -169,6 +170,12 @@ export class ShoppingService {
   clearCheckedItems(listId: string): Observable<ClearCheckedItemsResultDto> {
     return this.http
       .delete<ClearCheckedItemsResultDto>(apiUrl(`/shopping-lists/${listId}/items/checked`))
+      .pipe(tap(() => this.notifyCrossTab(listId)));
+  }
+
+  clearAllItems(listId: string): Observable<ClearShoppingListResultDto> {
+    return this.http
+      .delete<ClearShoppingListResultDto>(apiUrl(`/shopping-lists/${listId}/items`))
       .pipe(tap(() => this.notifyCrossTab(listId)));
   }
 

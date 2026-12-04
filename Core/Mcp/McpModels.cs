@@ -236,6 +236,19 @@ public sealed record McpSetShoppingItemCheckedRequest(
     [MaxLength(200)] string? ItemName = null
 );
 
+public sealed record McpClearShoppingListRequest(
+    Guid? ShoppingListId = null,
+    [MaxLength(150)] string? ListName = null,
+    bool CheckedOnly = false
+);
+
+public sealed record McpClearShoppingListResultDto(
+    Guid ShoppingListId,
+    string ListName,
+    bool CheckedOnly,
+    int RemovedCount
+);
+
 public sealed record McpListFoodItemsRequest(
     string? Search = null,
     bool? IsPantryStaple = null,

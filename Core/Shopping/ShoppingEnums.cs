@@ -39,4 +39,5 @@ public enum ShoppingRealtimeEventType
     ItemDeleted = 7,
     CheckedItemsCleared = 8,
     ItemsGenerated = 9,
+    AllItemsCleared = 10,
 }

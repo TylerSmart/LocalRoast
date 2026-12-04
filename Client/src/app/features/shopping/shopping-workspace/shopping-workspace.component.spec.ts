@@ -37,6 +37,7 @@ describe('ShoppingWorkspaceComponent', () => {
     promotePantryStaple: vi.fn(),
     deleteItem: vi.fn(),
     clearCheckedItems: vi.fn(),
+    clearAllItems: vi.fn(),
     generateFromMealPlan: vi.fn(),
     addRecipeToList: vi.fn(),
   };
@@ -190,6 +191,7 @@ describe('ShoppingWorkspaceComponent', () => {
     mockShoppingService.setItemChecked.mockReset();
     mockShoppingService.promotePantryStaple.mockReset();
     mockShoppingService.clearCheckedItems.mockReset();
+    mockShoppingService.clearAllItems.mockReset();
     mockShoppingService.deleteItem.mockReset();
     mockRealtimeService.connect.mockReset().mockReturnValue(Promise.resolve());
     mockRealtimeService.disconnect.mockReset().mockReturnValue(Promise.resolve());
@@ -294,6 +296,29 @@ describe('ShoppingWorkspaceComponent', () => {
       expect.any(String),
       expect.any(Object),
     );
+  });
+
+  it('should confirm and clear all items from the active list', () => {
+    mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+    mockShoppingService.clearAllItems.mockReturnValue(of({ removedCount: 3 }));
+
+    component.clearActiveList();
+
+    expect(mockDialog.open).toHaveBeenCalled();
+    expect(mockShoppingService.clearAllItems).toHaveBeenCalledWith('list-1');
+    expect(mockSnackBar.open).toHaveBeenCalledWith(
+      expect.stringMatching(/Cleared 3 item\(s\) from "Weekly Groceries"/),
+      expect.any(String),
+      expect.any(Object),
+    );
+  });
+
+  it('prevents deleting a default list', () => {
+    component['activeList'].set({ ...mockDetail, isDefault: true });
+
+    component.deleteActiveList();
+
+    expect(mockDialog.open).not.toHaveBeenCalled();
   });
 
   it('should delete an item', () => {

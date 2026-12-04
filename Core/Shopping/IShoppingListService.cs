@@ -61,6 +61,11 @@ public interface IShoppingListService
         CancellationToken cancellationToken = default
     );
 
+    Task<ClearShoppingListResultDto?> ClearAllItemsAsync(
+        Guid shoppingListId,
+        CancellationToken cancellationToken = default
+    );
+
     Task<ShoppingListGenerationPreviewDto?> PreviewGenerateFromMealPlanAsync(
         Guid shoppingListId,
         GenerateFromMealPlanRequest request,

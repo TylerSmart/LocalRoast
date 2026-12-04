@@ -13,6 +13,7 @@ export interface ShoppingListSummaryDto {
   id: string;
   name: string;
   isPinned: boolean;
+  isDefault?: boolean;
   activeUncheckedCount: number;
   checkedCount: number;
   excludedPantryCount: number;
@@ -61,6 +62,7 @@ export interface ShoppingListDetailDto {
   id: string;
   name: string;
   isPinned: boolean;
+  isDefault?: boolean;
   activeItems: ShoppingListItemDto[];
   checkedItems: ShoppingListItemDto[];
   excludedPantryItems: ShoppingListItemDto[];
@@ -104,6 +106,10 @@ export interface SetShoppingListItemCheckedRequest {
 }
 
 export interface ClearCheckedItemsResultDto {
+  removedCount: number;
+}
+
+export interface ClearShoppingListResultDto {
   removedCount: number;
 }
 
@@ -193,7 +199,8 @@ export type ShoppingRealtimeEventType =
   | 'ItemPromoted'
   | 'ItemDeleted'
   | 'CheckedItemsCleared'
-  | 'ItemsGenerated';
+  | 'ItemsGenerated'
+  | 'AllItemsCleared';
 
 export interface ShoppingListRealtimeEventDto {
   eventType: ShoppingRealtimeEventType;

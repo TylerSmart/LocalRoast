@@ -167,4 +167,13 @@ describe('ShoppingService', () => {
 
     await expect(promise).resolves.toEqual(mockResult);
   });
+
+  it('clears all items via DELETE /api/shopping-lists/:id/items', async () => {
+    const promise = firstValueFrom(service.clearAllItems('list-1'));
+    const req = httpMock.expectOne('/api/shopping-lists/list-1/items');
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ removedCount: 5 });
+
+    await expect(promise).resolves.toEqual({ removedCount: 5 });
+  });
 });

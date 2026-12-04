@@ -228,6 +228,7 @@ using (var scope = app.Services.CreateScope())
             .GetAwaiter()
             .GetResult();
         TagSeeder.EnsureBuiltInTagsSeededAsync(db).GetAwaiter().GetResult();
+        ShoppingListSeeder.EnsureDefaultShoppingListAsync(db).GetAwaiter().GetResult();
     }
 }
 

@@ -57,6 +57,12 @@ public sealed class IngestionHubIntegrationTests
                 options =>
                 {
                     options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                    options.Transports = Microsoft
+                        .AspNetCore
+                        .Http
+                        .Connections
+                        .HttpTransportType
+                        .LongPolling;
                     if (!string.IsNullOrWhiteSpace(token))
                     {
                         options.AccessTokenProvider = () => Task.FromResult<string?>(token);

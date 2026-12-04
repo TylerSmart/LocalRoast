@@ -18,6 +18,7 @@ import { APP_STORAGE_PREFIX } from '../../../app.branding';
 import { FOOD_CATEGORY_OPTIONS, FoodCategory } from '../../../core/models/food-catalog.models';
 import {
   ClearCheckedItemsResultDto,
+  ClearShoppingListResultDto,
   CreateShoppingListItemRequest,
   ShoppingListDetailDto,
   ShoppingListItemDto,
@@ -84,6 +85,17 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
   protected readonly syncState = this.shoppingRealtime.syncState;
 
   protected readonly quickAddName = signal<string>('');
+
+  protected readonly totalItemsOnActiveList = computed<number>(() => {
+    const cur = this.activeList();
+    return cur
+      ? cur.activeItems.length + cur.checkedItems.length + cur.excludedPantryItems.length
+      : 0;
+  });
+
+  protected readonly hasAnyItemsOnActiveList = computed<boolean>(
+    () => this.totalItemsOnActiveList() > 0,
+  );
 
   protected readonly groupByCategory = signal<boolean>(this.readGroupByCategoryPreference());
 
@@ -518,6 +530,7 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
           id: current.id,
           name: current.name,
           isPinned: current.isPinned,
+          isDefault: current.isDefault,
           activeUncheckedCount: current.activeItems.length,
           checkedCount: current.checkedItems.length,
           excludedPantryCount: current.excludedPantryItems.length,
@@ -584,9 +597,63 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
       });
   }
 
+  clearActiveList(): void {
+    const current = this.activeList();
+    const totalItems = this.totalItemsOnActiveList();
+    if (!current || totalItems === 0) {
+      return;
+    }
+
+    const ref = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: 'Clear Shopping List',
+        message: `Clear all ${totalItems} item(s) from "${current.name}"? This removes active, checked-off, and excluded pantry items.`,
+        confirmText: 'Clear Items',
+        cancelText: 'Cancel',
+        isDestructive: true,
+      },
+    });
+
+    ref.afterClosed().subscribe((confirmed) => {
+      if (!confirmed) {
+        return;
+      }
+
+      this.shoppingService.clearAllItems(current.id).subscribe({
+        next: (result: ClearShoppingListResultDto) => {
+          this.refreshActiveList();
+          this.lists.update((currLists) =>
+            currLists.map((l) =>
+              l.id === current.id
+                ? {
+                    ...l,
+                    activeUncheckedCount: 0,
+                    checkedCount: 0,
+                    excludedPantryCount: 0,
+                  }
+                : l,
+            ),
+          );
+          this.snackBar.open(
+            `Cleared ${result.removedCount} item(s) from "${current.name}"`,
+            'Close',
+            { duration: 3000 },
+          );
+        },
+        error: (err) => {
+          this.snackBar.open(
+            err?.error?.detail || err?.error?.title || 'Failed to clear list',
+            'Close',
+            { duration: 4000 },
+          );
+        },
+      });
+    });
+  }
+
   deleteActiveList(): void {
     const current = this.activeList();
-    if (!current) {
+    if (!current || current.isDefault) {
       return;
     }
 

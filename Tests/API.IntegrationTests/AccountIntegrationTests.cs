@@ -398,7 +398,9 @@ public sealed class AccountIntegrationTests
             "/api/shopping-lists"
         );
         Assert.IsNotNull(getLists);
-        Assert.AreEqual(0, getLists.Count);
+        Assert.AreEqual(1, getLists.Count);
+        Assert.IsTrue(getLists[0].IsDefault);
+        Assert.IsFalse(getLists.Any(l => l.Name == "Weekly Groceries"));
 
         // Verify built-in default tags were restored and custom tags were removed
         var getTags = await _client.GetFromJsonAsync<List<TagDto>>("/api/tags");

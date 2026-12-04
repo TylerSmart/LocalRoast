@@ -101,9 +101,9 @@ export class AddRecipeToListDialogComponent implements OnInit {
           this.shoppingLists.set(lists);
           this.isLoadingLists.set(false);
 
-          const pinned = lists.find((l) => l.isPinned);
-          const initialListId =
-            lists.length > 0 ? (pinned ? pinned.id : lists[0].id) : NEW_SHOPPING_LIST_ID;
+          const preferred =
+            lists.find((l) => l.isDefault) ?? lists.find((l) => l.isPinned) ?? lists[0];
+          const initialListId = preferred ? preferred.id : NEW_SHOPPING_LIST_ID;
           const defaultName = buildDefaultWeeklyShoppingListName(weekStartIso, lists);
 
           this.selectedTargetListId.set(initialListId);

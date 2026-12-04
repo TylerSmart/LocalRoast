@@ -136,8 +136,10 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
         var genDialog = Page.Locator("mat-dialog-container");
         await Expect(genDialog.Locator("h2")).ToContainTextAsync("Generate Shopping List");
 
-        // Opened from Meal Plan -> defaults to creating a new weekly list
-        await Expect(genDialog.Locator("input.new-list-name-input")).ToBeVisibleAsync();
+        // Opened from Meal Plan -> pre-selects the Default List ("Shopping List")
+        await Expect(genDialog.Locator("mat-select.target-list-select"))
+            .ToContainTextAsync("Shopping List");
+        await Expect(genDialog.Locator("input.new-list-name-input")).Not.ToBeVisibleAsync();
 
         // Select existing "Weekly Groceries" list so Step 8 validates duplicate detection against it
         await genDialog.Locator("mat-select.target-list-select").ClickAsync();
@@ -146,16 +148,20 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
         // Verify preview reflects eligible meals and ignored leftovers/notes
         await Expect(genDialog.Locator(".preview-card")).ToContainTextAsync("Meals");
         await Expect(genDialog.Locator(".ignored-note")).ToContainTextAsync("leftovers");
-        await Expect(genDialog.Locator(".ignored-note")).ToContainTextAsync("freeform notes");
+        await Expect(genDialog.Locator(".ignored-note")).ToContainTextAsync("freeform note");
 
         // Generate into Weekly Groceries
         await genDialog.Locator("button", new() { HasText = "Generate Items" }).ClickAsync();
         await Expect(genDialog).Not.ToBeVisibleAsync();
 
-        // 5. Navigate to Shopping Workspace
+        // 5. Navigate to Shopping Workspace and select Weekly Groceries
         await Page.Locator("nav.desktop-nav a", new() { HasText = "Shop" }).ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(".*/shopping.*"));
         await Expect(Page.Locator(".page-title")).ToContainTextAsync("Shopping Lists");
+        await Page.Locator(".desktop-list-pills .list-pill", new() { HasText = "Weekly Groceries" })
+            .ClickAsync();
+        await Expect(Page.Locator(".desktop-list-pills .list-pill.active"))
+            .ToContainTextAsync("Weekly Groceries");
 
         // 6. Verify Active Items
         var activeCard = Page.Locator(".active-items-card");
@@ -287,8 +293,10 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
         await Expect(headings).ToHaveCountAsync(0);
         await Expect(activeCard.Locator(".shopping-item-row")).ToHaveCountAsync(4);
 
-        // The flat preference survives a reload.
+        // The flat preference survives a reload (re-select the populated test list on mobile).
         await Page.ReloadAsync();
+        await Page.Locator("mat-select[aria-label='Select shopping list']").ClickAsync();
+        await Page.Locator("mat-option", new() { HasText = listName }).ClickAsync();
         await Expect(Page.Locator("[data-testid='group-by-category-toggle']"))
             .ToHaveAttributeAsync("aria-pressed", "false");
         await Page.Locator("[data-testid='group-by-category-toggle']").ClickAsync();
@@ -478,7 +486,7 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
 
     [TestMethod]
     [Timeout(DefaultTestTimeoutMs)]
-    public async Task ShoppingList_FromMealPlan_DefaultsToCreatingNewWeeklyListInline()
+    public async Task ShoppingList_FromMealPlan_DefaultsToDefaultList_AndSupportsCreatingNewWeeklyListInline()
     {
         await RegisterAndLoginAsync();
         var recipeTitle = $"Skillet Lasagna {Guid.NewGuid():N}"[..20];
@@ -503,7 +511,14 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
         var genDialog = Page.Locator("mat-dialog-container");
         await Expect(genDialog.Locator("h2")).ToContainTextAsync("Generate Shopping List");
 
-        // Verify inline weekly list creation is selected by default with "Week of ..." name
+        // Pre-selects Default List by default
+        await Expect(genDialog.Locator("mat-select.target-list-select"))
+            .ToContainTextAsync("Shopping List");
+
+        // Switching to "Create new list for this week" reveals inline "Week of ..." name
+        await genDialog.Locator("mat-select.target-list-select").ClickAsync();
+        await Page.Locator("mat-option.new-list-option").ClickAsync();
+
         var newListNameInput = genDialog.Locator("input.new-list-name-input");
         await Expect(newListNameInput).ToBeVisibleAsync();
         await Expect(newListNameInput).ToHaveValueAsync(new Regex("^Week of "));
@@ -538,22 +553,9 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
 
     [TestMethod]
     [Timeout(DefaultTestTimeoutMs)]
-    public async Task ShoppingList_AddFromRecipeDetail_WhenNoListsExist_CreatesNewWeeklyListInline()
+    public async Task ShoppingList_AddFromRecipeDetail_DefaultsToDefaultList_AndSupportsNewWeeklyListInline()
     {
         await RegisterAndLoginAsync();
-
-        await Page.EvaluateAsync(
-            @"async () => {
-                const tokenKey = Object.keys(localStorage).find(k => k.endsWith('-token'));
-                const token = tokenKey ? localStorage.getItem(tokenKey) : null;
-                const headers = { 'Authorization': `Bearer ${token}` };
-                const res = await fetch('/api/shopping-lists', { headers });
-                const lists = await res.json();
-                for (const list of lists) {
-                    await fetch(`/api/shopping-lists/${list.id}`, { method: 'DELETE', headers });
-                }
-            }"
-        );
 
         var recipeTitle = $"Herb Flatbread {Guid.NewGuid():N}"[..20];
         await CreateRecipeWithIngredientsAsync(recipeTitle, 4, ("Fresh Cilantro", 2m, "Bunch"));
@@ -563,6 +565,14 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
 
         var addDialog = Page.Locator("mat-dialog-container");
         await Expect(addDialog.Locator("h2")).ToContainTextAsync("Add to Shopping List");
+
+        // Pre-selects the permanent Default List
+        await Expect(addDialog.Locator("mat-select.target-list-select"))
+            .ToContainTextAsync("Shopping List");
+
+        // Switching to "Create new list for this week" creates a weekly list inline
+        await addDialog.Locator("mat-select.target-list-select").ClickAsync();
+        await Page.Locator("mat-option.new-list-option").ClickAsync();
 
         var newListNameInput = addDialog.Locator("input.new-list-name-input");
         await Expect(newListNameInput).ToBeVisibleAsync();
@@ -683,6 +693,102 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
             scrollWidth,
             innerWidth,
             $"Merged shopping list overflows at 360px: scrollWidth={scrollWidth}, innerWidth={innerWidth}"
+        );
+    }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task ShoppingList_DefaultList_ProtectsDelete_ClearsAllBuckets_AndSupportsExtraLists()
+    {
+        await RegisterAndLoginAsync();
+        await EnsureFoodItemExistsViaApiAsync("Kosher Salt", isPantryStaple: true);
+        await EnsureFoodItemExistsViaApiAsync("Romaine Lettuce", isPantryStaple: false);
+
+        // Create a recipe with both an active item and a pantry staple so we populate all buckets
+        var recipeTitle = $"Caesar Salad {Guid.NewGuid():N}"[..18];
+        await CreateRecipeWithIngredientsAsync(
+            recipeTitle,
+            2,
+            ("Romaine Lettuce", 2m, "Whole"),
+            ("Kosher Salt", 1m, "Teaspoon")
+        );
+
+        await Page.Locator("button.recipe-actions-menu-btn").ClickAsync();
+        await Page.Locator("button[aria-label='Add ingredients to shopping list']").ClickAsync();
+        var addDialog = Page.Locator("mat-dialog-container");
+        await Expect(addDialog.Locator("mat-select.target-list-select"))
+            .ToContainTextAsync("Shopping List");
+        await addDialog
+            .Locator("button[color='primary']", new() { HasText = "Add Ingredients" })
+            .ClickAsync();
+        await Expect(addDialog).Not.ToBeVisibleAsync();
+
+        // Navigate to /shopping and verify Default List is active first
+        await Page.Locator("nav.desktop-nav a", new() { HasText = "Shop" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/shopping.*"));
+        var activePill = Page.Locator(".desktop-list-pills .list-pill.active");
+        await Expect(activePill).ToContainTextAsync("Shopping List");
+
+        // Quick-add an item and check it off so we have active + checked + excluded pantry items
+        await Page.Locator(".quick-add-bar input").FillAsync("Croutons");
+        await Page.Locator("button.quick-add-submit-btn").ClickAsync();
+        var activeCard = Page.Locator(".active-items-card");
+        var croutonsRow = activeCard.Locator(".shopping-item-row", new() { HasText = "Croutons" });
+        await Expect(croutonsRow).ToBeVisibleAsync();
+        await croutonsRow.Locator("mat-checkbox").ClickAsync();
+
+        await Expect(Page.Locator(".checked-items-section")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".pantry-staples-drawer")).ToBeVisibleAsync();
+
+        // Open options menu on Default List: Rename List and Clear List present, Delete List & Pin hidden
+        await Page.Locator("button[aria-label='Shopping list options']").ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-menu-item", new() { HasText = "Rename List" }))
+            .ToBeVisibleAsync();
+        var clearListMenuItem = Page.Locator("button.clear-list-menu-item");
+        await Expect(clearListMenuItem).ToBeVisibleAsync();
+        await Expect(Page.Locator("button.delete-menu-item")).ToHaveCountAsync(0);
+
+        // Trigger Clear List -> confirm in dialog
+        await clearListMenuItem.ClickAsync();
+        var confirmDialog = Page.Locator("mat-dialog-container");
+        await Expect(confirmDialog.Locator("h2")).ToContainTextAsync("Clear Shopping List");
+        await confirmDialog.Locator("button", new() { HasText = "Clear Items" }).ClickAsync();
+        await Expect(confirmDialog).Not.ToBeVisibleAsync();
+
+        // Verify active, checked, and pantry buckets are all cleared and pill count resets to (0)
+        await Expect(Page.Locator(".empty-items-state")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".checked-items-section")).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".pantry-staples-drawer")).ToHaveCountAsync(0);
+        await Expect(activePill.Locator(".pill-count")).ToContainTextAsync("(0)");
+
+        // Create an extra list and verify it has both Clear List and Delete List
+        var extraName = $"Costco {Guid.NewGuid():N}"[..14];
+        await Page.Locator("button.new-list-btn").ClickAsync();
+        var listDialog = Page.Locator("mat-dialog-container");
+        await listDialog.Locator("input[formcontrolname='name']").FillAsync(extraName);
+        await listDialog
+            .Locator("button[type='submit']", new() { HasText = "Create" })
+            .ClickAsync();
+        await Expect(listDialog).Not.ToBeVisibleAsync();
+
+        await Expect(Page.Locator(".desktop-list-pills .list-pill.active"))
+            .ToContainTextAsync(extraName);
+
+        await Page.Locator("button[aria-label='Shopping list options']").ClickAsync();
+        await Expect(Page.Locator("button.clear-list-menu-item")).ToBeVisibleAsync();
+        await Expect(Page.Locator("button.delete-menu-item")).ToBeVisibleAsync();
+        await Page.Keyboard.PressAsync("Escape");
+
+        // Verify 360px mobile viewport layout has zero horizontal overflow
+        await Page.SetViewportSizeAsync(360, 740);
+        var scrollWidth = await Page.EvaluateAsync<int>(
+            "() => document.documentElement.scrollWidth"
+        );
+        var innerWidth = await Page.EvaluateAsync<int>("() => window.innerWidth");
+        Assert.IsLessThanOrEqualTo(
+            scrollWidth,
+            innerWidth,
+            $"Shopping workspace overflows at 360px: scrollWidth={scrollWidth}, innerWidth={innerWidth}"
         );
     }
 }

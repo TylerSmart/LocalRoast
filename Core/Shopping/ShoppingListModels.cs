@@ -12,7 +12,8 @@ public record ShoppingListSummaryDto(
     int CheckedCount,
     int ExcludedPantryCount,
     DateTimeOffset CreatedAt,
-    DateTimeOffset ModifiedAt
+    DateTimeOffset ModifiedAt,
+    bool IsDefault = false
 );
 
 public record ShoppingListItemSourceDto(
@@ -60,7 +61,8 @@ public record ShoppingListDetailDto(
     IReadOnlyList<ShoppingListItemDto> CheckedItems,
     IReadOnlyList<ShoppingListItemDto> ExcludedPantryItems,
     DateTimeOffset CreatedAt,
-    DateTimeOffset ModifiedAt
+    DateTimeOffset ModifiedAt,
+    bool IsDefault = false
 );
 
 public record CreateShoppingListRequest(
@@ -97,6 +99,8 @@ public record UpdateShoppingListItemRequest(
 public record SetShoppingListItemCheckedRequest(bool IsChecked);
 
 public record ClearCheckedItemsResultDto(int RemovedCount);
+
+public record ClearShoppingListResultDto(int RemovedCount);
 
 public record AlreadyImportedMealDto(
     Guid MealPlanEntryId,

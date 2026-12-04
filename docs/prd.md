@@ -263,9 +263,10 @@ flowchart LR
 
 ### 4.5 Smart Shopping Lists, Pantry Staples & Real-Time Co-Shopping
 
-#### 4.5.1 Multiple Named Lists Grouped by Category
+#### 4.5.1 Permanent Default List, Multiple Named Lists & Category Grouping
 
-- Create unlimited named **Shopping Lists** (e.g., _Weekly Groceries_, _Costco_, _Trader Joe's_, _Thanksgiving Prep_).
+- Every household instance starts with a permanent, non-deletable **Default Shopping List** (`"Shopping List"`, `isDefault = true`), always sorted first and pre-selected across the Shopping workspace, Meal Plan **"Shop Week"**, Recipe **"Add to List"**, and MCP tools. Users can rename it and use **"Clear List"** to wipe all active, checked-off, and excluded pantry items without deleting the list itself.
+- Create unlimited additional named **Shopping Lists** (e.g., _Costco_, _Trader Joe's_, _Thanksgiving Prep_), which also support **"Clear List"** as well as **"Delete List"**.
 - Active items are grouped under **shopping category headings** (from each linked `FoodItem`'s category, or a keyword guess for free-text items) in a fixed store-walk order, so a grocery run moves through the store section by section. There is intentionally no per-store layout configuration—categories are zero-maintenance.
 - A **Grouped / Flat list** toggle switches to a plain checklist; the choice is remembered per device.
 

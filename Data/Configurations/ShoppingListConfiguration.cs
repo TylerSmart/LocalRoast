@@ -18,7 +18,15 @@ public sealed class ShoppingListConfiguration : IEntityTypeConfiguration<Shoppin
         builder.Property(l => l.NormalizedName).IsRequired().HasMaxLength(150);
         builder.HasIndex(l => l.NormalizedName).IsUnique();
 
-        builder.HasIndex(l => new { l.IsPinned, l.ModifiedAt });
+        builder.Property(l => l.IsDefault).HasDefaultValue(false);
+        builder.HasIndex(l => l.IsDefault).IsUnique().HasFilter("[IsDefault] = 1");
+
+        builder.HasIndex(l => new
+        {
+            l.IsDefault,
+            l.IsPinned,
+            l.ModifiedAt,
+        });
 
         builder.Property(l => l.CreatedBy).IsRequired().HasMaxLength(256);
         builder.Property(l => l.ModifiedBy).IsRequired().HasMaxLength(256);

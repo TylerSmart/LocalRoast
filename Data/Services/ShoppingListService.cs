@@ -20,9 +20,12 @@ public sealed class ShoppingListService(
         CancellationToken cancellationToken = default
     )
     {
+        await ShoppingListSeeder.EnsureDefaultShoppingListAsync(dbContext, cancellationToken);
+
         return await dbContext
             .ShoppingLists.AsNoTracking()
-            .OrderByDescending(l => l.IsPinned)
+            .OrderByDescending(l => l.IsDefault)
+            .ThenByDescending(l => l.IsPinned)
             .ThenByDescending(l => l.ModifiedAt)
             .ThenBy(l => l.Name)
             .Select(l => new ShoppingListSummaryDto(
@@ -33,7 +36,8 @@ public sealed class ShoppingListService(
                 l.Items.Count(i => !i.IsPantryStapleExcluded && i.IsChecked),
                 l.Items.Count(i => i.IsPantryStapleExcluded),
                 l.CreatedAt,
-                l.ModifiedAt
+                l.ModifiedAt,
+                l.IsDefault
             ))
             .ToListAsync(cancellationToken);
     }
@@ -87,7 +91,8 @@ public sealed class ShoppingListService(
             checkedItems,
             excludedPantryItems,
             list.CreatedAt,
-            list.ModifiedAt
+            list.ModifiedAt,
+            list.IsDefault
         );
     }
 
@@ -175,7 +180,7 @@ public sealed class ShoppingListService(
 
         list.Name = trimmedName;
         list.NormalizedName = normName;
-        list.IsPinned = request.IsPinned;
+        list.IsPinned = list.IsDefault || request.IsPinned;
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -199,6 +204,13 @@ public sealed class ShoppingListService(
         if (list is null)
         {
             return false;
+        }
+
+        if (list.IsDefault)
+        {
+            throw new DomainValidationException(
+                "The default shopping list cannot be deleted. Clear its items instead."
+            );
         }
 
         dbContext.ShoppingLists.Remove(list);
@@ -733,6 +745,37 @@ public sealed class ShoppingListService(
         }
 
         return new ClearCheckedItemsResultDto(count);
+    }
+
+    public async Task<ClearShoppingListResultDto?> ClearAllItemsAsync(
+        Guid shoppingListId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var listExists = await dbContext.ShoppingLists.AnyAsync(
+            l => l.Id == shoppingListId,
+            cancellationToken
+        );
+        if (!listExists)
+        {
+            return null;
+        }
+
+        var items = await dbContext
+            .ShoppingListItems.Include(i => i.Sources)
+            .Where(i => i.ShoppingListId == shoppingListId)
+            .ToListAsync(cancellationToken);
+
+        var count = items.Count;
+        if (count > 0)
+        {
+            dbContext.ShoppingListItemSources.RemoveRange(items.SelectMany(i => i.Sources));
+            dbContext.ShoppingListItems.RemoveRange(items);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await BroadcastChangeAsync(ShoppingRealtimeEventType.AllItemsCleared, shoppingListId);
+        }
+
+        return new ClearShoppingListResultDto(count);
     }
 
     public async Task<ShoppingListGenerationPreviewDto?> PreviewGenerateFromMealPlanAsync(

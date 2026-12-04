@@ -113,7 +113,7 @@ public sealed class McpServerIntegrationTests
         Assert.IsNotNull(tools);
         var toolNames = tools.Select(t => t.Name).ToHashSet();
 
-        Assert.AreEqual(20, toolNames.Count, "Expected exactly 20 MCP tools");
+        Assert.AreEqual(21, toolNames.Count, "Expected exactly 21 MCP tools");
 
         // Food Catalog tools
         Assert.IsTrue(toolNames.Contains("list_food_items"), "Missing list_food_items");
@@ -160,6 +160,10 @@ public sealed class McpServerIntegrationTests
         Assert.IsTrue(
             toolNames.Contains("set_shopping_list_item_checked"),
             "Missing set_shopping_list_item_checked"
+        );
+        Assert.IsTrue(
+            toolNames.Contains("clear_shopping_list_items"),
+            "Missing clear_shopping_list_items"
         );
 
         // Ingestion inspection tools

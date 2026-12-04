@@ -1752,6 +1752,11 @@ namespace App.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsPinned")
                         .HasColumnType("bit");
 
@@ -1775,10 +1780,14 @@ namespace App.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IsDefault")
+                        .IsUnique()
+                        .HasFilter("[IsDefault] = 1");
+
                     b.HasIndex("NormalizedName")
                         .IsUnique();
 
-                    b.HasIndex("IsPinned", "ModifiedAt");
+                    b.HasIndex("IsDefault", "IsPinned", "ModifiedAt");
 
                     b.ToTable("ShoppingLists", (string)null);
                 });

@@ -64,18 +64,26 @@ public sealed class ShoppingListsIntegrationTests
     }
 
     [TestMethod]
-    public async Task GetShoppingLists_StartsEmpty_AndSupportsCrud()
+    public async Task GetShoppingLists_StartsWithDefaultList_AndSupportsCrud()
     {
         await RegisterAndAuthenticateAsync(_client, "cook1@example.com", "Cook One");
 
-        // 1. Initial GET returns empty list on fresh deployment
+        // 1. Initial GET returns the auto-seeded Default List on a fresh deployment
         var initialResponse = await _client.GetAsync("/api/shopping-lists");
         Assert.AreEqual(HttpStatusCode.OK, initialResponse.StatusCode);
         var initialLists = await initialResponse.Content.ReadFromJsonAsync<
             List<ShoppingListSummaryDto>
         >();
         Assert.IsNotNull(initialLists);
-        Assert.AreEqual(0, initialLists.Count);
+        Assert.AreEqual(1, initialLists.Count);
+        Assert.IsTrue(initialLists[0].IsDefault);
+        Assert.AreEqual("Shopping List", initialLists[0].Name);
+
+        // Attempting to delete the Default List is rejected with 400 BadRequest
+        var deleteDefaultRes = await _client.DeleteAsync(
+            $"/api/shopping-lists/{initialLists[0].Id}"
+        );
+        Assert.AreEqual(HttpStatusCode.BadRequest, deleteDefaultRes.StatusCode);
 
         // 2. Create new list "Costco Run"
         var createResponse = await _client.PostAsJsonAsync(
@@ -86,6 +94,7 @@ public sealed class ShoppingListsIntegrationTests
         var created = await createResponse.Content.ReadFromJsonAsync<ShoppingListDetailDto>();
         Assert.IsNotNull(created);
         Assert.AreEqual("Costco Run", created.Name);
+        Assert.IsFalse(created.IsDefault);
 
         // 3. Duplicate name returns 409 Conflict
         var dupResponse = await _client.PostAsJsonAsync(
@@ -105,7 +114,7 @@ public sealed class ShoppingListsIntegrationTests
         Assert.AreEqual("Costco Wholesale", updated.Name);
         Assert.IsTrue(updated.IsPinned);
 
-        // 5. Delete list
+        // 5. Delete secondary list
         var deleteResponse = await _client.DeleteAsync($"/api/shopping-lists/{created.Id}");
         Assert.AreEqual(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
@@ -194,6 +203,37 @@ public sealed class ShoppingListsIntegrationTests
         var finalDetail = await finalDetailRes.Content.ReadFromJsonAsync<ShoppingListDetailDto>();
         Assert.IsNotNull(finalDetail);
         Assert.AreEqual(0, finalDetail.CheckedItems.Count);
+
+        // 7. Add active item, check off another, then clear all items via DELETE /api/shopping-lists/{id}/items
+        await _client.PostAsJsonAsync(
+            $"/api/shopping-lists/{list.Id}/items",
+            new CreateShoppingListItemRequest("Milk", 1m, null, MeasurementUnit.Gal)
+        );
+        var breadRes = await _client.PostAsJsonAsync(
+            $"/api/shopping-lists/{list.Id}/items",
+            new CreateShoppingListItemRequest("Bread", 1m, null, MeasurementUnit.Whole)
+        );
+        var bread = await breadRes.Content.ReadFromJsonAsync<ShoppingListItemDto>();
+        Assert.IsNotNull(bread);
+        await _client.PatchAsJsonAsync(
+            $"/api/shopping-lists/{list.Id}/items/{bread.Id}/checked",
+            new SetShoppingListItemCheckedRequest(true)
+        );
+
+        var clearAllRes = await _client.DeleteAsync($"/api/shopping-lists/{list.Id}/items");
+        Assert.AreEqual(HttpStatusCode.OK, clearAllRes.StatusCode);
+        var clearAllResult =
+            await clearAllRes.Content.ReadFromJsonAsync<ClearShoppingListResultDto>();
+        Assert.IsNotNull(clearAllResult);
+        Assert.AreEqual(2, clearAllResult.RemovedCount);
+
+        var clearedDetailRes = await _client.GetAsync($"/api/shopping-lists/{list.Id}");
+        var clearedDetail =
+            await clearedDetailRes.Content.ReadFromJsonAsync<ShoppingListDetailDto>();
+        Assert.IsNotNull(clearedDetail);
+        Assert.AreEqual(0, clearedDetail.ActiveItems.Count);
+        Assert.AreEqual(0, clearedDetail.CheckedItems.Count);
+        Assert.AreEqual(0, clearedDetail.ExcludedPantryItems.Count);
     }
 
     [TestMethod]

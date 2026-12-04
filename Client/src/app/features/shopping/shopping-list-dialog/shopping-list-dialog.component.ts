@@ -47,6 +47,7 @@ export class ShoppingListDialogComponent {
   private readonly fb = inject(FormBuilder);
 
   protected readonly isEdit = signal<boolean>(!!this.data?.list);
+  protected readonly isDefaultList = signal<boolean>(!!this.data?.list?.isDefault);
 
   protected readonly form = this.fb.nonNullable.group({
     name: [

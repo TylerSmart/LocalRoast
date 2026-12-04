@@ -59,7 +59,9 @@
             [class.active]="item.id === activeList()?.id"
             (click)="selectList(item.id)"
           >
-            @if (item.isPinned) {
+            @if (item.isDefault) {
+              <mat-icon class="pill-pin-icon">bookmark</mat-icon>
+            } @else if (item.isPinned) {
               <mat-icon class="pill-pin-icon">push_pin</mat-icon>
             }
             <span class="pill-name">{{ item.name }}</span>
@@ -123,18 +125,32 @@
               <mat-icon>edit</mat-icon>
               <span>Rename List</span>
             </button>
-            <button mat-menu-item (click)="toggleListPinned()">
-              <mat-icon>{{ curList.isPinned ? 'push_pin' : 'keep' }}</mat-icon>
-              <span>{{ curList.isPinned ? 'Unpin List' : 'Pin to Top' }}</span>
-            </button>
+            @if (!curList.isDefault) {
+              <button mat-menu-item (click)="toggleListPinned()">
+                <mat-icon>{{ curList.isPinned ? 'push_pin' : 'keep' }}</mat-icon>
+                <span>{{ curList.isPinned ? 'Unpin List' : 'Pin to Top' }}</span>
+              </button>
+            }
             <button
               mat-menu-item
-              (click)="deleteActiveList()"
-              class="delete-menu-item destructive-menu-item"
+              (click)="clearActiveList()"
+              [disabled]="!hasAnyItemsOnActiveList()"
+              class="clear-list-menu-item"
+              [class.destructive-menu-item]="hasAnyItemsOnActiveList()"
             >
-              <mat-icon>delete</mat-icon>
-              <span>Delete List</span>
+              <mat-icon>playlist_remove</mat-icon>
+              <span>Clear List</span>
             </button>
+            @if (!curList.isDefault) {
+              <button
+                mat-menu-item
+                (click)="deleteActiveList()"
+                class="delete-menu-item destructive-menu-item"
+              >
+                <mat-icon>delete</mat-icon>
+                <span>Delete List</span>
+              </button>
+            }
           </mat-menu>
         </div>
       }

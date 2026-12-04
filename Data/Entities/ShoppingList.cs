@@ -10,6 +10,8 @@ public sealed class ShoppingList : IAuditable
 
     public bool IsPinned { get; set; }
 
+    public bool IsDefault { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string CreatedBy { get; set; } = "System";

@@ -15,7 +15,7 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
     )]
     public Task<CallToolResult> GetShoppingListsAsync(
         [Description("Optional specific shopping list ID (Guid)")] Guid? shoppingListId = null,
-        [Description("Optional specific shopping list name (e.g. 'Costco', 'Weekly Groceries')")]
+        [Description("Optional specific shopping list name (e.g. 'Costco', 'Shopping List')")]
             string? listName = null,
         [Description("Include all checklist items (default true)")] bool includeItems = true,
         ClaimsPrincipal? user = null,
@@ -49,7 +49,7 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         [Description("Start date in ISO format YYYY-MM-DD (e.g. '2026-11-02')")] string startDate,
         [Description("End date in ISO format YYYY-MM-DD (e.g. '2026-11-08')")] string endDate,
         [Description("Optional target shopping list ID (Guid)")] Guid? shoppingListId = null,
-        [Description("Optional target shopping list name (default 'Weekly Groceries')")]
+        [Description("Optional target shopping list name (default 'Shopping List')")]
             string? listName = null,
         [Description("Automatically create target list if missing (default true)")]
             bool createListIfMissing = true,
@@ -134,7 +134,7 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         [Description("Set item to checked (true) or unchecked (false, default true)")]
             bool isChecked = true,
         [Description("Optional target shopping list ID (Guid)")] Guid? shoppingListId = null,
-        [Description("Optional target shopping list name (e.g. 'Weekly Groceries')")]
+        [Description("Optional target shopping list name (e.g. 'Shopping List')")]
             string? listName = null,
         [Description("Optional specific item ID (Guid) to check/uncheck")] Guid? itemId = null,
         [Description("Optional item name to match on the list (e.g. 'Paper Towels')")]
@@ -156,6 +156,41 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
                 );
 
                 var result = await mcpMealAndShoppingService.SetShoppingListItemCheckedAsync(
+                    request,
+                    cancellationToken
+                );
+                return result;
+            }
+        );
+    }
+
+    [McpServerTool(Name = "clear_shopping_list_items")]
+    [Description(
+        "Clear all items (or only checked-off items) from a shopping list without deleting the list itself. Defaults to the household's default Shopping List when no ID or name is supplied."
+    )]
+    public Task<CallToolResult> ClearShoppingListItemsAsync(
+        [Description("Optional target shopping list ID (Guid)")] Guid? shoppingListId = null,
+        [Description("Optional target shopping list name (default 'Shopping List')")]
+            string? listName = null,
+        [Description(
+            "When true, removes only checked-off items; when false (default), clears active, checked, and excluded pantry items"
+        )]
+            bool checkedOnly = false,
+        ClaimsPrincipal? user = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return McpToolResultHelper.ExecuteAsync(
+            user,
+            async () =>
+            {
+                var request = new McpClearShoppingListRequest(
+                    ShoppingListId: shoppingListId,
+                    ListName: listName,
+                    CheckedOnly: checkedOnly
+                );
+
+                var result = await mcpMealAndShoppingService.ClearShoppingListItemsAsync(
                     request,
                     cancellationToken
                 );

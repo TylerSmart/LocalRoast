@@ -398,7 +398,8 @@ internal sealed record ShoppingListSnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    bool IsDefault = false
 );
 
 internal sealed record ShoppingListItemSnapshot(
