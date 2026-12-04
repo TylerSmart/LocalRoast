@@ -34,7 +34,7 @@ public sealed class PersonalAccessTokenAuthenticationHandler(
         if (!token.StartsWith(PersonalAccessTokenGenerator.Prefix, StringComparison.Ordinal))
         {
             return AuthenticateResult.Fail(
-                "Personal access token (lr_pat_...) required for /api/mcp."
+                $"Personal access token ({PersonalAccessTokenGenerator.Prefix}...) required for /api/mcp."
             );
         }
 

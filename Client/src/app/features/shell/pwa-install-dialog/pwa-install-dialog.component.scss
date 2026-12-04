@@ -21,15 +21,27 @@
   border-radius: 0.75rem;
   display: grid;
   place-items: center;
-  background: #1a1715;
-  border: 1px solid color-mix(in srgb, #faf6f0 14%, transparent);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 50%, transparent);
   flex-shrink: 0;
+
+  &.has-svg-mark {
+    background: #1a1715;
+    border-color: color-mix(in srgb, #faf6f0 14%, transparent);
+  }
 }
 
 .brand-icon {
   display: block;
   width: 30px;
   height: 30px;
+}
+
+.brand-fallback-icon {
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
 }
 
 .header-titles {

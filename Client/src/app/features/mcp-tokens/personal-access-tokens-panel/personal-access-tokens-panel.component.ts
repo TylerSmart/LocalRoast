@@ -15,6 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { APP_STORAGE_PREFIX } from '../../../app.branding';
 import {
   CreatedPersonalAccessTokenDto,
   PersonalAccessTokenDto,
@@ -76,9 +77,10 @@ export class PersonalAccessTokensPanelComponent implements OnInit {
 
   protected readonly mcpConfigSnippet = computed<string>(() => {
     const token = this.newlyCreatedToken()?.plaintextToken ?? '<YOUR_LR_PAT_TOKEN>';
+    const serverKey = APP_STORAGE_PREFIX.replace(/[^a-z0-9_-]/gi, '') || 'app';
     const config = {
       mcpServers: {
-        localroast: {
+        [serverKey]: {
           url: this.mcpEndpointUrl(),
           headers: {
             Authorization: `Bearer ${token}`,
