@@ -153,6 +153,10 @@ services:
       # Authentication__Oidc__AuthorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth"
       # Authentication__Oidc__TokenEndpoint: "https://oauth2.googleapis.com/token"
       # Authentication__Oidc__UserInfoEndpoint: "https://openidconnect.googleapis.com/v1/userinfo"
+
+      # Optional: Lenser Observability Telemetry
+      # Lenser__Endpoint: "https://lenser.yourdomain.com"
+      # Lenser__IngestionKey: "lns_in_replace_with_application_ingestion_key"
     volumes:
       # Persistent storage for recipe photos, PDFs, attachments, and thumbnails
       - uploads_data:/data/uploads
@@ -246,6 +250,8 @@ The following environment variables can be customized in `.env` or passed direct
 | `Authentication__Oidc__AuthorizationEndpoint` | (Auto-derived)        | Custom authorization endpoint URL (optional).                                |
 | `Authentication__Oidc__TokenEndpoint`         | (Auto-derived)        | Custom token exchange URL (optional).                                        |
 | `Authentication__Oidc__UserInfoEndpoint`      | (Auto-derived)        | Custom user info endpoint URL (optional).                                    |
+| `Lenser__Endpoint`                            | -                     | Optional Lenser server base URL to enable telemetry shipping.                |
+| `Lenser__IngestionKey`                        | -                     | Optional Lenser application ingestion key (`lns_in_...`).                    |
 
 > [!TIP]
 > For complete step-by-step instructions on setting up Google, Authentik, Keycloak, or Entra ID SSO, see the **[OIDC & OAuth2 Authentication Guide](oidc-authentication.md)**.
