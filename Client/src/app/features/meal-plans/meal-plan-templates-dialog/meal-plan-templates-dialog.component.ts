@@ -140,6 +140,8 @@ export class MealPlanTemplatesDialogComponent implements OnInit {
 
   protected deleteTemplate(template: MealPlanTemplateSummaryDto): void {
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Template',
         message: `Are you sure you want to delete the template "${template.name}"?`,

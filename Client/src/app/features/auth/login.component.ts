@@ -31,6 +31,7 @@ import {
   APP_BRAND_MARK_SRC,
   APP_LOGIN_SUBTITLE,
   APP_NAME,
+  APP_REGISTER_SUBTITLE,
 } from '../../app.branding';
 import { AuthProviderDto } from '../../core/models/auth.models';
 import { AuthService } from '../../core/services/auth/auth.service';
@@ -97,6 +98,7 @@ export class LoginComponent implements OnInit {
   protected readonly brandIcon = APP_BRAND_ICON;
   protected readonly brandMarkSrc = APP_BRAND_MARK_SRC;
   protected readonly loginSubtitle = APP_LOGIN_SUBTITLE;
+  protected readonly registerSubtitle = APP_REGISTER_SUBTITLE;
   protected readonly confirmPasswordErrorMatcher = new ConfirmPasswordErrorStateMatcher();
   protected readonly authService = inject(AuthService);
   protected readonly themeService = inject(ThemeService);
@@ -106,9 +108,7 @@ export class LoginComponent implements OnInit {
 
   protected readonly selectedTabIndex = signal<number>(0);
   protected readonly cardSubtitle = computed(() =>
-    this.selectedTabIndex() === 0
-      ? this.loginSubtitle
-      : 'Create an account to join your household cookbook, meal plans, and shopping lists',
+    this.selectedTabIndex() === 0 ? this.loginSubtitle : this.registerSubtitle,
   );
   protected readonly hideLoginPassword = signal<boolean>(true);
   protected readonly hideRegisterPassword = signal<boolean>(true);

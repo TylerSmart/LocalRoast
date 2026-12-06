@@ -282,6 +282,7 @@
 }
 
 .dismiss-recent-btn {
+  --compact-btn-size: 32px;
   width: 32px;
   height: 32px;
   padding: 4px;
@@ -538,6 +539,7 @@
 }
 
 .height-toggle-btn {
+  --compact-btn-size: 32px;
   width: 32px;
   height: 32px;
   padding: 4px;

@@ -109,6 +109,7 @@
   .preview-dialog-actions {
     padding: 0.65rem 1rem !important;
     gap: 0.45rem;
+    flex-wrap: wrap;
 
     .back-btn {
       padding-inline: 0.75rem;

@@ -12,3 +12,37 @@ export const APP_BRAND_MARK_SRC = 'branding/mark-current-color.svg';
 export const APP_BRAND_MARK_LIGHT_SRC = 'branding/mark-mono-black.svg';
 export const APP_LOGIN_SUBTITLE =
   'Sign in to access your household cookbook, meal plans, and shopping lists';
+export const APP_REGISTER_SUBTITLE =
+  'Create an account to join your household cookbook, meal plans, and shopping lists';
+export const APP_PWA_SUBTITLE = 'Add to your Home Screen for full-screen cooking & shopping';
+export const APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS: readonly string[] = ['/cook'];
+
+export const APP_PREVIEW_HEADING = 'LocalRoast Cookbook';
+export const APP_PREVIEW_CHIP = 'Ready to Cook';
+export const APP_PREVIEW_BODY =
+  'Preview how your Material 3 palette and typography look across recipes, meal plans, and shopping lists.';
+export const APP_PREVIEW_PRIMARY_ICON = 'add';
+export const APP_PREVIEW_PRIMARY_LABEL = 'New Recipe';
+export const APP_PREVIEW_SECONDARY_ICON = 'skillet';
+export const APP_PREVIEW_SECONDARY_LABEL = 'Cook Mode';
+
+export const APP_FONT_SAMPLES: Readonly<
+  Record<'roboto' | 'roboto-mono' | 'caveat' | 'share-tech' | 'pacifico', string>
+> = {
+  roboto: 'Crisp roasted garlic potatoes with lemon & thyme',
+  'roboto-mono': '2 tbsp olive oil · 400°F',
+  caveat: "Grandma's handwritten recipe notes",
+  'share-tech': 'PREP 15 MIN // COOK 30 MIN // SERVES 4',
+  pacifico: 'Sunday Morning Blueberry Pancakes',
+};
+
+export const APP_MCP_DESCRIPTION =
+  'Personal access tokens allow AI agents (such as Antigravity, Claude Desktop, or Open WebUI) to securely search, query, ingest recipes, curate food catalog items, plan meals, and manage live shopping lists via the Model Context Protocol (MCP).';
+export const APP_MCP_PLACEHOLDER = 'e.g. Antigravity Kitchen Assistant';
+export const APP_MCP_CAPABILITIES: readonly { readonly icon: string; readonly label: string }[] = [
+  { icon: 'menu_book', label: 'Cookbook & Search' },
+  { icon: 'inventory_2', label: 'Food Catalog' },
+  { icon: 'add_link', label: 'Recipe Ingestion' },
+  { icon: 'calendar_month', label: 'Meal Planning' },
+  { icon: 'shopping_cart', label: 'Live Shopping Lists' },
+];

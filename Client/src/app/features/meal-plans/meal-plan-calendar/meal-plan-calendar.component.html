@@ -5,6 +5,7 @@
       <h1 class="page-title">Meal Plan</h1>
       <mat-button-toggle-group
         [value]="viewMode()"
+        [hideSingleSelectionIndicator]="true"
         (change)="setViewMode($event.value)"
         aria-label="View mode"
         class="view-toggle"
@@ -210,7 +211,7 @@
                               type="button"
                               mat-icon-button
                               [matMenuTriggerFor]="entryMenu"
-                              class="entry-menu-btn"
+                              class="entry-menu-btn compact-icon-btn"
                               aria-label="Meal options"
                             >
                               <mat-icon>more_vert</mat-icon>
@@ -303,7 +304,7 @@
                   <button
                     type="button"
                     mat-icon-button
-                    class="quick-add-day-btn"
+                    class="quick-add-day-btn compact-icon-btn"
                     (click)="openAddEntryDialog({ date: day.date, slot: 'Dinner' })"
                     [attr.aria-label]="'Add meal to ' + header.dayLong"
                   >
@@ -327,7 +328,7 @@
                         <button
                           type="button"
                           mat-icon-button
-                          class="slot-add-btn"
+                          class="slot-add-btn compact-icon-btn"
                           (click)="openAddEntryDialog({ date: day.date, slot: slot.value })"
                           [attr.aria-label]="'Add to ' + header.dayShort + ' ' + slot.label"
                         >
@@ -362,7 +363,7 @@
                                     type="button"
                                     mat-icon-button
                                     [matMenuTriggerFor]="slotEntryMenu"
-                                    class="entry-menu-btn"
+                                    class="entry-menu-btn compact-icon-btn"
                                     aria-label="Meal options"
                                   >
                                     <mat-icon>more_vert</mat-icon>
@@ -509,7 +510,7 @@
                               type="button"
                               mat-icon-button
                               [matMenuTriggerFor]="desktopOndeckMenu"
-                              class="entry-menu-btn"
+                              class="entry-menu-btn compact-icon-btn"
                               aria-label="Meal options"
                             >
                               <mat-icon>more_vert</mat-icon>
@@ -608,7 +609,7 @@
                 <button
                   type="button"
                   mat-icon-button
-                  class="month-quick-add"
+                  class="month-quick-add compact-icon-btn"
                   (click)="$event.stopPropagation(); openAddEntryDialog({ date: cell.iso })"
                   [attr.aria-label]="'Add meal to ' + cell.iso"
                 >

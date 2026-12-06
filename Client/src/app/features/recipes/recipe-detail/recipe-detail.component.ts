@@ -586,6 +586,7 @@ export class RecipeDetailComponent implements OnInit {
       RecipeDetailDto
     >(RecipeOrganizationDialogComponent, {
       width: '520px',
+      maxWidth: '95vw',
       data: {
         recipeId: r.id,
         recipeTitle: r.title,
@@ -612,6 +613,7 @@ export class RecipeDetailComponent implements OnInit {
       RecipeShareDialogComponent,
       {
         width: '560px',
+        maxWidth: '95vw',
         data: {
           recipeId: r.id,
           recipeTitle: r.title,
@@ -797,6 +799,7 @@ export class RecipeDetailComponent implements OnInit {
     if (attachments.length === 0) return;
     this.dialog.open(RecipeAttachmentViewerDialogComponent, {
       data: { attachments, initialIndex },
+      width: '720px',
       maxWidth: '95vw',
       maxHeight: '90vh',
     });
@@ -838,6 +841,8 @@ export class RecipeDetailComponent implements OnInit {
     if (!r) return;
 
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Attachment',
         message: 'Are you sure you want to remove this attachment from the recipe?',
@@ -958,6 +963,8 @@ export class RecipeDetailComponent implements OnInit {
     }
 
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Recipe',
         message: `Are you sure you want to delete "${r.title}"?`,
@@ -1039,6 +1046,8 @@ export class RecipeDetailComponent implements OnInit {
     }
 
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Cook Log',
         message: 'Are you sure you want to delete this cook log entry?',

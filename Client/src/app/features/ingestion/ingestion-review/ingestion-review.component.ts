@@ -1334,6 +1334,8 @@ export class IngestionReviewComponent implements OnInit {
     }
 
     const ref = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Discard Ingestion Job?',
         message: `Are you sure you want to discard "${currentJob.displayTitle}"? Downloaded images and extracted draft data will be permanently removed.`,

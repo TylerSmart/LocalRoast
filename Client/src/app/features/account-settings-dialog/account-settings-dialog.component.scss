@@ -320,15 +320,23 @@
 
 @media (max-width: 600px) {
   .account-dialog-header {
-    padding: 12px 14px 10px;
+    padding: 12px 16px 10px;
     gap: 8px;
   }
 
+  .account-dialog-content {
+    padding: 8px 16px 14px !important;
+  }
+
+  .account-dialog-actions {
+    padding: 10px 16px 12px !important;
+  }
+
   .account-tabs ::ng-deep .mat-mdc-tab {
-    padding-inline: 0.55rem;
+    padding-inline: 0.45rem;
 
     .mdc-tab__text-label {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
     }
   }
 

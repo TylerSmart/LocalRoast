@@ -591,7 +591,7 @@ export class RecipeListComponent implements OnInit {
   openNewCollectionDialog(): void {
     const ref = this.dialog.open<CollectionDialogComponent, CollectionDialogData, CollectionDto>(
       CollectionDialogComponent,
-      { width: '420px', data: {} },
+      { width: '420px', maxWidth: '95vw', data: {} },
     );
     ref.afterClosed().subscribe((created) => {
       if (created) {
@@ -605,7 +605,7 @@ export class RecipeListComponent implements OnInit {
     event.stopPropagation();
     const ref = this.dialog.open<CollectionDialogComponent, CollectionDialogData, CollectionDto>(
       CollectionDialogComponent,
-      { width: '420px', data: { collection } },
+      { width: '420px', maxWidth: '95vw', data: { collection } },
     );
     ref.afterClosed().subscribe((updated) => {
       if (updated) {
@@ -618,6 +618,8 @@ export class RecipeListComponent implements OnInit {
   deleteCollection(collection: CollectionDto, event: Event): void {
     event.stopPropagation();
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Collection',
         message: `Are you sure you want to delete the collection "${collection.name}"? Recipes inside it will not be deleted.`,
@@ -664,6 +666,7 @@ export class RecipeListComponent implements OnInit {
   openNewTagDialog(defaultCategory: TagCategory = 'Custom'): void {
     const ref = this.dialog.open<TagDialogComponent, TagDialogData, TagDto>(TagDialogComponent, {
       width: '420px',
+      maxWidth: '95vw',
       data: { defaultCategory },
     });
     ref.afterClosed().subscribe((created) => {
@@ -677,6 +680,7 @@ export class RecipeListComponent implements OnInit {
     event.stopPropagation();
     const ref = this.dialog.open<TagDialogComponent, TagDialogData, TagDto>(TagDialogComponent, {
       width: '420px',
+      maxWidth: '95vw',
       data: { tag },
     });
     ref.afterClosed().subscribe((updated) => {
@@ -690,6 +694,8 @@ export class RecipeListComponent implements OnInit {
   deleteTag(tag: TagDto, event: Event): void {
     event.stopPropagation();
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Tag',
         message: `Are you sure you want to delete the tag "${tag.name}"? It will be removed from all recipes.`,

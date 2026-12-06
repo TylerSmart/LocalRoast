@@ -505,7 +505,11 @@
             <!-- Overview Card -->
             <mat-card class="editor-card">
               <mat-card-content class="editor-card-content">
-                <mat-form-field appearance="outline" class="form-field full-width">
+                <mat-form-field
+                  appearance="outline"
+                  class="form-field full-width"
+                  subscriptSizing="dynamic"
+                >
                   <mat-label>Recipe Title</mat-label>
                   <input
                     matInput
@@ -515,7 +519,11 @@
                   />
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" class="form-field full-width">
+                <mat-form-field
+                  appearance="outline"
+                  class="form-field full-width"
+                  subscriptSizing="dynamic"
+                >
                   <mat-label>Description / Notes</mat-label>
                   <textarea
                     matInput
@@ -530,7 +538,7 @@
 
                 <!-- Provenance Row -->
                 <div class="form-row three-cols">
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Cookbook Title</mat-label>
                     <input
                       matInput
@@ -539,7 +547,7 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Cookbook Page #</mat-label>
                     <input
                       matInput
@@ -549,7 +557,7 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Author / Source</mat-label>
                     <input matInput formControlName="sourceAuthor" placeholder="e.g. Julia Child" />
                   </mat-form-field>
@@ -571,7 +579,7 @@
 
                 <!-- Yield & Timing Row -->
                 <div class="form-row three-cols">
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Base Servings</mat-label>
                     <input
                       matInput
@@ -582,12 +590,12 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Prep Time (min)</mat-label>
                     <input matInput type="number" formControlName="prepTimeMinutes" min="0" />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Cook Time (min)</mat-label>
                     <input matInput type="number" formControlName="cookTimeMinutes" min="0" />
                   </mat-form-field>
@@ -595,7 +603,7 @@
 
                 <!-- Difficulty & Yield Display Row -->
                 <div class="form-row two-cols">
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Difficulty</mat-label>
                     <mat-select formControlName="difficulty">
                       <mat-option value="Easy">Easy</mat-option>
@@ -604,7 +612,7 @@
                     </mat-select>
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="form-field">
+                  <mat-form-field appearance="outline" class="form-field" subscriptSizing="dynamic">
                     <mat-label>Yield Display</mat-label>
                     <input
                       matInput
@@ -785,7 +793,11 @@
                       !ingGroup.get('matchedFoodItemId')?.value
                     ) {
                       <div class="new-item-row">
-                        <mat-form-field appearance="outline" class="form-field proposed-name-field">
+                        <mat-form-field
+                          appearance="outline"
+                          class="form-field proposed-name-field"
+                          subscriptSizing="dynamic"
+                        >
                           <mat-label>Canonical Food Item Name</mat-label>
                           <input
                             matInput
@@ -794,7 +806,11 @@
                           />
                         </mat-form-field>
 
-                        <mat-form-field appearance="outline" class="form-field category-field">
+                        <mat-form-field
+                          appearance="outline"
+                          class="form-field category-field"
+                          subscriptSizing="dynamic"
+                        >
                           <mat-label>Shopping category</mat-label>
                           <mat-select
                             formControlName="suggestedCategory"
@@ -818,12 +834,20 @@
 
                     <!-- Ingredient Input Details -->
                     <div class="ingredient-inputs-grid">
-                      <mat-form-field appearance="outline" class="form-field qty-field">
+                      <mat-form-field
+                        appearance="outline"
+                        class="form-field qty-field"
+                        subscriptSizing="dynamic"
+                      >
                         <mat-label>Qty</mat-label>
                         <input matInput type="number" step="any" formControlName="quantity" />
                       </mat-form-field>
 
-                      <mat-form-field appearance="outline" class="form-field unit-field">
+                      <mat-form-field
+                        appearance="outline"
+                        class="form-field unit-field"
+                        subscriptSizing="dynamic"
+                      >
                         <mat-label>Unit</mat-label>
                         <mat-select formControlName="unit">
                           <mat-option [value]="null">None</mat-option>
@@ -833,7 +857,11 @@
                         </mat-select>
                       </mat-form-field>
 
-                      <mat-form-field appearance="outline" class="form-field name-field">
+                      <mat-form-field
+                        appearance="outline"
+                        class="form-field name-field"
+                        subscriptSizing="dynamic"
+                      >
                         <mat-label>Display Name</mat-label>
                         <input
                           matInput
@@ -843,7 +871,11 @@
                         />
                       </mat-form-field>
 
-                      <mat-form-field appearance="outline" class="form-field note-field">
+                      <mat-form-field
+                        appearance="outline"
+                        class="form-field note-field"
+                        subscriptSizing="dynamic"
+                      >
                         <mat-label>Prep Note</mat-label>
                         <input
                           matInput

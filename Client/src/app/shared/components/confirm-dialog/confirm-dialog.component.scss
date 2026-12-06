@@ -1,8 +1,16 @@
 :host {
   display: block;
 }
-.dialog-title {
+
+.confirm-dialog-container {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  max-width: 100%;
+}
+
+.confirm-message {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--mat-sys-on-surface-variant);
 }

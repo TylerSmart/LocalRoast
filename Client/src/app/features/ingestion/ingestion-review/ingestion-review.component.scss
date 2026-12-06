@@ -761,6 +761,39 @@
   }
 }
 
+@media (max-width: 420px) {
+  .draft-editor-pane {
+    .editor-card .editor-card-content,
+    .inline-preview-pane {
+      padding: 0.85rem;
+    }
+  }
+
+  .ingredient-row-card,
+  .step-row-card {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .ingredient-inputs-grid {
+    grid-template-columns: minmax(0, 1fr);
+
+    .delete-btn {
+      grid-column: 1;
+      grid-row: auto;
+      justify-self: end;
+    }
+  }
+
+  .timers-subgroup .timer-input-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ingredient-replacements-editor .replacement-sub-row > .rep-field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 960px) {
   .mobile-pane-switcher {
     display: flex;

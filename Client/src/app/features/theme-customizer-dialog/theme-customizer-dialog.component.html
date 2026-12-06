@@ -10,7 +10,13 @@
         <p class="dialog-subtitle">Personalize your color palettes, theme mode, and typography.</p>
       </div>
     </div>
-    <button mat-icon-button type="button" aria-label="Close theme settings" (click)="close()">
+    <button
+      mat-icon-button
+      type="button"
+      class="close-btn"
+      aria-label="Close theme settings"
+      (click)="close()"
+    >
       <mat-icon>close</mat-icon>
     </button>
   </div>
@@ -238,21 +244,20 @@
       </div>
       <div class="preview-card" [style.font-family]="themeService.fontFamilyDef().fontFamily">
         <div class="preview-header">
-          <span class="preview-heading">{{ appName }} Cookbook</span>
-          <span class="preview-chip tertiary-chip">Ready to Cook</span>
+          <span class="preview-heading">{{ previewHeading }}</span>
+          <span class="preview-chip tertiary-chip">{{ previewChip }}</span>
         </div>
         <p class="preview-body">
-          Preview how your Material 3 palette and typography look across recipes, meal plans, and
-          shopping lists.
+          {{ previewBody }}
         </p>
         <div class="preview-actions">
           <span class="preview-btn primary-btn">
-            <mat-icon aria-hidden="true">add</mat-icon>
-            <span>New Recipe</span>
+            <mat-icon aria-hidden="true">{{ previewPrimaryIcon }}</mat-icon>
+            <span>{{ previewPrimaryLabel }}</span>
           </span>
           <span class="preview-btn secondary-btn">
-            <mat-icon aria-hidden="true">skillet</mat-icon>
-            <span>Cook Mode</span>
+            <mat-icon aria-hidden="true">{{ previewSecondaryIcon }}</mat-icon>
+            <span>{{ previewSecondaryLabel }}</span>
           </span>
         </div>
       </div>

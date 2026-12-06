@@ -1,3 +1,5 @@
+import { APP_FONT_SAMPLES } from '../../../app.branding';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -321,35 +323,35 @@ export const FONT_OPTIONS: readonly FontOption[] = [
     label: 'Roboto',
     category: 'Sans-Serif',
     fontFamily: "'Roboto', sans-serif",
-    previewSample: 'Crisp roasted garlic potatoes with lemon & thyme',
+    previewSample: APP_FONT_SAMPLES.roboto,
   },
   {
     id: 'roboto-mono',
     label: 'Roboto Mono',
     category: 'Monospace',
     fontFamily: "'Roboto Mono', monospace",
-    previewSample: '2 tbsp olive oil · 400°F',
+    previewSample: APP_FONT_SAMPLES['roboto-mono'],
   },
   {
     id: 'caveat',
     label: 'Caveat',
     category: 'Handwriting',
     fontFamily: "'Caveat', cursive",
-    previewSample: "Grandma's handwritten recipe notes",
+    previewSample: APP_FONT_SAMPLES.caveat,
   },
   {
     id: 'share-tech',
     label: 'Share Tech',
     category: 'Geometric',
     fontFamily: "'Share Tech', sans-serif",
-    previewSample: 'PREP 15 MIN // COOK 30 MIN // SERVES 4',
+    previewSample: APP_FONT_SAMPLES['share-tech'],
   },
   {
     id: 'pacifico',
     label: 'Pacifico',
     category: 'Script',
     fontFamily: "'Pacifico', cursive",
-    previewSample: 'Sunday Morning Blueberry Pancakes',
+    previewSample: APP_FONT_SAMPLES.pacifico,
   },
 ];
 

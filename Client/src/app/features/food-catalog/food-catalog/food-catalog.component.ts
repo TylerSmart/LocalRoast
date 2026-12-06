@@ -341,6 +341,7 @@ export class FoodCatalogComponent implements OnInit {
   openCreateDialog(): void {
     const dialogRef = this.dialog.open(FoodItemDialogComponent, {
       width: '460px',
+      maxWidth: '95vw',
       data: { initialName: this.searchQuery().trim() },
     });
 
@@ -357,6 +358,7 @@ export class FoodCatalogComponent implements OnInit {
   openEditDialog(item: FoodItemDto): void {
     const dialogRef = this.dialog.open(FoodItemDialogComponent, {
       width: '460px',
+      maxWidth: '95vw',
       data: { item },
     });
 
@@ -562,6 +564,8 @@ export class FoodCatalogComponent implements OnInit {
         : `Delete ${count} Items`;
 
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title,
         message,
@@ -624,6 +628,8 @@ export class FoodCatalogComponent implements OnInit {
     const confirmText = hasRecipes ? 'Unlink & Delete' : 'Delete';
 
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Food Item',
         message,

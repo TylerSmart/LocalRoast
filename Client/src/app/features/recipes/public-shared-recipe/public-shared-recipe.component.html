@@ -8,7 +8,11 @@
         [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
         aria-hidden="true"
       >
-        <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+        @if (brandMarkSrc) {
+          <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+        } @else {
+          <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
+        }
       </span>
       <span class="brand-title">{{ appName }}</span>
       <span class="shared-badge">Shared Recipe</span>
@@ -28,17 +32,57 @@
 
       <button
         mat-icon-button
-        (click)="toggleTheme()"
-        [attr.aria-label]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
-        matTooltip="Toggle color theme"
+        [matMenuTriggerFor]="themeMenu"
+        [attr.aria-label]="'Theme: ' + themeLabel()"
+        [matTooltip]="'Theme: ' + themeLabel()"
       >
-        <mat-icon>{{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+        <mat-icon>{{ themeIcon() }}</mat-icon>
       </button>
+      <mat-menu #themeMenu="matMenu">
+        <button
+          mat-menu-item
+          [class.active-menu-item]="themeService.mode() === 'light'"
+          (click)="themeService.setMode('light')"
+        >
+          <mat-icon>light_mode</mat-icon>
+          <span>Light</span>
+          @if (themeService.mode() === 'light') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
+        </button>
+        <button
+          mat-menu-item
+          [class.active-menu-item]="themeService.mode() === 'dark'"
+          (click)="themeService.setMode('dark')"
+        >
+          <mat-icon>dark_mode</mat-icon>
+          <span>Dark</span>
+          @if (themeService.mode() === 'dark') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
+        </button>
+        <button
+          mat-menu-item
+          [class.active-menu-item]="themeService.mode() === 'system'"
+          (click)="themeService.setMode('system')"
+        >
+          <mat-icon>brightness_auto</mat-icon>
+          <span>System</span>
+          @if (themeService.mode() === 'system') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
+        </button>
+        <mat-divider></mat-divider>
+        <button mat-menu-item (click)="themeService.openThemeSettingsDialog()">
+          <mat-icon>palette</mat-icon>
+          <span>Customize Theme...</span>
+        </button>
+      </mat-menu>
 
       @if (recipe()) {
         <button
           mat-stroked-button
-          class="print-btn"
+          class="print-btn compact-btn"
           (click)="printRecipe()"
           aria-label="Print recipe"
         >
@@ -261,6 +305,7 @@
             <span class="toolbar-label">Units:</span>
             <mat-button-toggle-group
               [ngModel]="targetSystem()"
+              [hideSingleSelectionIndicator]="true"
               (ngModelChange)="setUnitSystem($event)"
               aria-label="Measurement Unit System"
             >

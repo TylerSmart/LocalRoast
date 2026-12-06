@@ -1,32 +1,16 @@
 <div class="tokens-panel-container">
   <div class="panel-intro">
-    <p>
-      Personal access tokens allow AI agents (such as Antigravity, Claude Desktop, or Open WebUI) to
-      securely search, query, ingest recipes, curate food catalog items, plan meals, and manage live
-      shopping lists via the Model Context Protocol (MCP).
-    </p>
-    <div class="mcp-capabilities-row">
-      <span class="mcp-cap-chip">
-        <mat-icon aria-hidden="true">menu_book</mat-icon>
-        <span>Cookbook &amp; Search</span>
-      </span>
-      <span class="mcp-cap-chip">
-        <mat-icon aria-hidden="true">inventory_2</mat-icon>
-        <span>Food Catalog</span>
-      </span>
-      <span class="mcp-cap-chip">
-        <mat-icon aria-hidden="true">add_link</mat-icon>
-        <span>Recipe Ingestion</span>
-      </span>
-      <span class="mcp-cap-chip">
-        <mat-icon aria-hidden="true">calendar_month</mat-icon>
-        <span>Meal Planning</span>
-      </span>
-      <span class="mcp-cap-chip">
-        <mat-icon aria-hidden="true">shopping_cart</mat-icon>
-        <span>Live Shopping Lists</span>
-      </span>
-    </div>
+    <p>{{ mcpDescription }}</p>
+    @if (mcpCapabilities.length > 0) {
+      <div class="mcp-capabilities-row">
+        @for (cap of mcpCapabilities; track cap.label) {
+          <span class="mcp-cap-chip">
+            <mat-icon aria-hidden="true">{{ cap.icon }}</mat-icon>
+            <span>{{ cap.label }}</span>
+          </span>
+        }
+      </div>
+    }
   </div>
 
   <!-- One-Time Secret Reveal Banner -->
@@ -82,12 +66,7 @@
       <mat-form-field appearance="outline" class="field-name">
         <mat-label>Token Name</mat-label>
         <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">label</mat-icon>
-        <input
-          matInput
-          formControlName="name"
-          placeholder="e.g. Antigravity Kitchen Assistant"
-          maxlength="100"
-        />
+        <input matInput formControlName="name" [placeholder]="mcpPlaceholder" maxlength="100" />
         @if (tokenForm.controls.name.hasError('required')) {
           <mat-error>Token name is required</mat-error>
         } @else if (tokenForm.controls.name.hasError('minlength')) {
@@ -262,7 +241,7 @@
               <button
                 mat-icon-button
                 type="button"
-                class="delete-btn"
+                class="delete-btn btn-destructive-icon"
                 aria-label="Delete token"
                 [disabled]="busyTokenId() === token.id"
                 (click)="deleteToken(token)"

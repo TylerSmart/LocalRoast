@@ -127,7 +127,7 @@
           <button
             type="button"
             mat-stroked-button
-            class="kitchen-ai-general-btn"
+            class="kitchen-ai-general-btn compact-btn"
             (click)="openKitchenQuestion()"
           >
             <mat-icon>auto_awesome</mat-icon>
@@ -175,6 +175,7 @@
         <!-- Unit System Toggle -->
         <mat-button-toggle-group
           [value]="targetSystem()"
+          [hideSingleSelectionIndicator]="true"
           (change)="setUnitSystem($event.value)"
           class="unit-toggle"
           aria-label="Unit system"
@@ -185,7 +186,12 @@
         </mat-button-toggle-group>
 
         <!-- Log Cook Button -->
-        <button mat-flat-button color="accent" class="log-cook-btn" (click)="openCookLogDialog()">
+        <button
+          mat-flat-button
+          color="accent"
+          class="log-cook-btn compact-btn"
+          (click)="openCookLogDialog()"
+        >
           <mat-icon>rate_review</mat-icon>
           <span>Log Cook</span>
         </button>
@@ -283,7 +289,7 @@
         </div>
         <button
           mat-icon-button
-          class="dismiss-tweak-btn"
+          class="dismiss-tweak-btn compact-icon-btn"
           (click)="dismissNoteCallout()"
           aria-label="Dismiss previous cook note"
         >
@@ -689,7 +695,7 @@
                 @if (t.state === 'running') {
                   <button
                     mat-icon-button
-                    class="timer-action-btn"
+                    class="timer-action-btn compact-icon-btn"
                     (click)="kitchenTimerService.pauseTimer(t.id)"
                     matTooltip="Pause timer"
                     aria-label="Pause timer"
@@ -699,7 +705,7 @@
                 } @else if (t.state === 'paused') {
                   <button
                     mat-icon-button
-                    class="timer-action-btn"
+                    class="timer-action-btn compact-icon-btn"
                     (click)="kitchenTimerService.resumeTimer(t.id)"
                     matTooltip="Resume timer"
                     aria-label="Resume timer"
@@ -710,7 +716,7 @@
 
                 <button
                   mat-icon-button
-                  class="timer-action-btn"
+                  class="timer-action-btn compact-icon-btn"
                   (click)="kitchenTimerService.restartTimer(t.id)"
                   matTooltip="Restart timer"
                   aria-label="Restart timer"
@@ -720,7 +726,7 @@
 
                 <button
                   mat-icon-button
-                  class="timer-action-btn dismiss-btn"
+                  class="timer-action-btn compact-icon-btn dismiss-btn"
                   (click)="kitchenTimerService.cancelTimer(t.id)"
                   matTooltip="Cancel timer"
                   aria-label="Cancel timer"

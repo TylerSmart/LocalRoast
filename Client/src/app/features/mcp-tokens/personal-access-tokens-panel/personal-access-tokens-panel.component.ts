@@ -15,7 +15,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { APP_STORAGE_PREFIX } from '../../../app.branding';
+import {
+  APP_MCP_CAPABILITIES,
+  APP_MCP_DESCRIPTION,
+  APP_MCP_PLACEHOLDER,
+  APP_NAME,
+  APP_STORAGE_PREFIX,
+} from '../../../app.branding';
 import {
   CreatedPersonalAccessTokenDto,
   PersonalAccessTokenDto,
@@ -56,6 +62,10 @@ export class PersonalAccessTokensPanelComponent implements OnInit {
   private readonly tokenService = inject(PersonalAccessTokenService);
   private readonly snackBar = inject(MatSnackBar);
 
+  protected readonly appName = APP_NAME;
+  protected readonly mcpDescription = APP_MCP_DESCRIPTION;
+  protected readonly mcpPlaceholder = APP_MCP_PLACEHOLDER;
+  protected readonly mcpCapabilities = APP_MCP_CAPABILITIES;
   protected readonly expirationOptions = EXPIRATION_OPTIONS;
 
   protected readonly tokens = signal<PersonalAccessTokenDto[]>([]);
@@ -76,7 +86,7 @@ export class PersonalAccessTokensPanelComponent implements OnInit {
   });
 
   protected readonly mcpConfigSnippet = computed<string>(() => {
-    const token = this.newlyCreatedToken()?.plaintextToken ?? '<YOUR_LR_PAT_TOKEN>';
+    const token = this.newlyCreatedToken()?.plaintextToken ?? '<YOUR_PAT_TOKEN>';
     const serverKey = APP_STORAGE_PREFIX.replace(/[^a-z0-9_-]/gi, '') || 'app';
     const config = {
       mcpServers: {

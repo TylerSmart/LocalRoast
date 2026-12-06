@@ -352,11 +352,12 @@
 }
 
 .remove-preview-btn {
+  --compact-btn-size: 26px;
   position: absolute;
   top: 3px;
   right: 3px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;

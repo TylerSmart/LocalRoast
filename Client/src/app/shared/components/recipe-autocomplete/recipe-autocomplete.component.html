@@ -45,7 +45,7 @@
         type="button"
         (click)="clearInput($event)"
         aria-label="Clear recipe selection"
-        class="action-btn clear-btn"
+        class="action-btn compact-icon-btn clear-btn"
       >
         <mat-icon>close</mat-icon>
       </button>
@@ -58,7 +58,7 @@
       type="button"
       (click)="togglePanel($event)"
       [attr.aria-label]="'Toggle ' + (label() || 'recipe options')"
-      class="action-btn dropdown-chevron-btn"
+      class="action-btn compact-icon-btn dropdown-chevron-btn"
       [disabled]="disabled()"
       tabindex="-1"
     >

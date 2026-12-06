@@ -72,10 +72,80 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
         await Page.Locator("mat-button-toggle[value='month']").ClickAsync();
         await Expect(Page.Locator(".month-days-grid")).ToBeVisibleAsync();
         await AssertLayoutAsync(Page.Locator("app-shell"), "month");
-        if (width <= 600)
+        if (width <= 768)
         {
             await Expect(Page.Locator(".month-agenda-date:visible").First).ToBeVisibleAsync();
             await Expect(Page.Locator(".month-weekdays-row")).Not.ToBeVisibleAsync();
+        }
+    }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task CircularMobileButtonsAndActiveTimerTopBar_StayCircularAndUnclipped()
+    {
+        await RegisterAndLoginAsync();
+        var recipeId = await SeedRecipeAsync();
+        await SetViewportAsync(360, 800, "light");
+
+        await Page.GotoAsync($"{ServerUrl}/recipes/{recipeId}/cook");
+        var exitCookBtn = Page.Locator("button.exit-cook-btn");
+        await Expect(exitCookBtn).ToBeVisibleAsync();
+
+        var exitBox = await exitCookBtn.BoundingBoxAsync();
+        Assert.IsNotNull(exitBox);
+        Assert.IsTrue(
+            Math.Abs(exitBox.Width - exitBox.Height) <= 1.5f
+                && exitBox.Width >= 34f
+                && exitBox.Width <= 38f,
+            $"Cook Mode Exit button on 360px phone should be a 36x36 circle (got {exitBox.Width}x{exitBox.Height})."
+        );
+        var exitIconBox = await exitCookBtn.Locator("mat-icon").First.BoundingBoxAsync();
+        Assert.IsNotNull(exitIconBox);
+        Assert.IsTrue(
+            Math.Abs((exitIconBox.X + exitIconBox.Width / 2) - (exitBox.X + exitBox.Width / 2))
+                <= 2.5f
+                && Math.Abs(
+                    (exitIconBox.Y + exitIconBox.Height / 2) - (exitBox.Y + exitBox.Height / 2)
+                ) <= 2.5f,
+            "Cook Mode Exit button icon must be centered on 360px phone."
+        );
+
+        await Page.Locator("button.custom-timer-toggle-btn").ClickAsync();
+        await Page.Locator("button.start-custom-btn").ClickAsync();
+        await exitCookBtn.ClickAsync();
+        await Expect(Page.Locator("app-shell")).ToBeVisibleAsync();
+
+        var timerPill = Page.Locator(".top-bar .active-timer-nav-pill");
+        await Expect(timerPill).ToBeVisibleAsync();
+
+        var docOverflow = await Page.EvaluateAsync<bool>(
+            "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+        );
+        Assert.IsFalse(docOverflow, "Navbar with active timer pill overflowed 360px viewport.");
+
+        var topActionControls = Page.Locator(".top-bar .top-actions > *:visible");
+        var controlCount = await topActionControls.CountAsync();
+        for (var i = 0; i < controlCount; i++)
+        {
+            var ctrl = topActionControls.Nth(i);
+            var ctrlBox = await ctrl.BoundingBoxAsync();
+            Assert.IsNotNull(ctrlBox);
+            Assert.IsTrue(
+                ctrlBox.X >= -0.5f && ctrlBox.X + ctrlBox.Width <= 360.5f,
+                $"Top-bar control #{i} clipped 360px viewport ({ctrlBox.X}..{ctrlBox.X + ctrlBox.Width})."
+            );
+        }
+
+        var iconButtons = Page.Locator(".top-bar .top-actions button[mat-icon-button]:visible");
+        var iconCount = await iconButtons.CountAsync();
+        for (var i = 0; i < iconCount; i++)
+        {
+            var iconBtnBox = await iconButtons.Nth(i).BoundingBoxAsync();
+            Assert.IsNotNull(iconBtnBox);
+            Assert.IsTrue(
+                Math.Abs(iconBtnBox.Width - iconBtnBox.Height) <= 1.5f,
+                $"Navbar icon button #{i} must stay circular with active timer pill (got {iconBtnBox.Width}x{iconBtnBox.Height})."
+            );
         }
     }
 

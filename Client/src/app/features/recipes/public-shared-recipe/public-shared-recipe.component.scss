@@ -15,8 +15,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.65rem 1.5rem;
-  background-color: var(--mat-sys-surface-container-low);
+  padding: calc(0.65rem + env(safe-area-inset-top))
+    max(var(--app-page-gutter), env(safe-area-inset-right)) 0.65rem
+    max(var(--app-page-gutter), env(safe-area-inset-left));
+  background-color: var(--mat-sys-surface-container);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   position: sticky;
   top: 0;
@@ -72,6 +74,12 @@
       display: block;
       width: 28px;
       height: 28px;
+    }
+
+    .brand-fallback-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
     }
 
     .brand-title {
@@ -866,9 +874,11 @@
 
 @media (max-width: 768px) {
   .public-top-bar {
-    padding: 0.55rem 0.75rem;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    padding: calc(0.45rem + env(safe-area-inset-top))
+      max(var(--app-page-gutter), env(safe-area-inset-right)) 0.45rem
+      max(var(--app-page-gutter), env(safe-area-inset-left));
+    flex-wrap: nowrap;
+    gap: 0.4rem;
 
     .brand-strip .shared-badge {
       display: none;
@@ -908,6 +918,52 @@
 
     .multiplier-chips {
       justify-content: center;
+    }
+  }
+}
+
+.active-menu-item {
+  background-color: color-mix(in srgb, var(--mat-sys-primary-container) 50%, transparent);
+  color: var(--mat-sys-on-primary-container);
+
+  mat-icon {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.menu-check-icon {
+  margin-left: auto;
+  margin-right: 0 !important;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 480px) {
+  .public-top-bar .public-top-actions {
+    gap: 0.15rem;
+
+    .print-btn {
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      min-height: 36px !important;
+      padding: 0 !important;
+      gap: 0 !important;
+      aspect-ratio: 1 / 1;
+      border-radius: 50% !important;
+
+      ::ng-deep .mdc-button__label {
+        display: none !important;
+      }
+
+      span {
+        display: none;
+      }
+
+      mat-icon {
+        margin: 0 !important;
+      }
     }
   }
 }

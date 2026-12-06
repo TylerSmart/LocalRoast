@@ -373,6 +373,7 @@ export class AccountSettingsDialogComponent implements OnInit {
       ResetAppDataDialogComponent,
       {
         width: '540px',
+        maxWidth: '95vw',
         disableClose: true,
       },
     );

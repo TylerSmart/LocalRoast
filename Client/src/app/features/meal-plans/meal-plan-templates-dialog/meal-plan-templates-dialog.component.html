@@ -38,6 +38,7 @@
             <span class="mode-label">Stamp Mode:</span>
             <mat-button-toggle-group
               [value]="applyMode()"
+              [hideSingleSelectionIndicator]="true"
               (change)="applyMode.set($event.value)"
               aria-label="Stamp mode"
               class="compact-toggle"

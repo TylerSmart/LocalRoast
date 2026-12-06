@@ -1,43 +1,64 @@
-<h2 mat-dialog-title>
-  @switch (mode()) {
-    @case ('ingredient') {
-      <span class="dialog-title-content">
-        <mat-icon>nutrition</mat-icon>
-        <span>{{ data?.token ? 'Edit Ingredient Token' : 'Insert Ingredient Token' }}</span>
-      </span>
-    }
-    @case ('mixture') {
-      <span class="dialog-title-content">
-        <mat-icon>blender</mat-icon>
-        <span>{{ data?.token ? 'Edit Mixture Token' : 'Insert Mixture Token' }}</span>
-      </span>
-    }
-    @case ('fixed') {
-      <span class="dialog-title-content">
-        <mat-icon>inventory_2</mat-icon>
-        <span>{{ data?.token ? 'Edit Fixed Measurement' : 'Insert Fixed Measurement' }}</span>
-      </span>
-    }
-    @case ('dimension') {
-      <span class="dialog-title-content">
-        <mat-icon>straighten</mat-icon>
-        <span>{{ data?.token ? 'Edit Dimension Token' : 'Insert Dimension Token' }}</span>
-      </span>
-    }
-    @case ('timer') {
-      <span class="dialog-title-content">
-        <mat-icon>timer</mat-icon>
-        <span>{{ data?.token ? 'Edit Timer Token' : 'Insert Timer Token' }}</span>
-      </span>
-    }
-    @default {
-      <span class="dialog-title-content">
-        <mat-icon>device_thermostat</mat-icon>
-        <span>{{ data?.token ? 'Edit Temperature Token' : 'Insert Temperature Token' }}</span>
-      </span>
-    }
-  }
-</h2>
+<div class="dialog-header">
+  <div class="header-title">
+    <div class="header-icon-badge" aria-hidden="true">
+      <mat-icon>
+        @switch (mode()) {
+          @case ('ingredient') {
+            nutrition
+          }
+          @case ('mixture') {
+            blender
+          }
+          @case ('fixed') {
+            inventory_2
+          }
+          @case ('dimension') {
+            straighten
+          }
+          @case ('timer') {
+            timer
+          }
+          @default {
+            device_thermostat
+          }
+        }
+      </mat-icon>
+    </div>
+    <div class="header-text">
+      <h2 mat-dialog-title>
+        @switch (mode()) {
+          @case ('ingredient') {
+            {{ data?.token ? 'Edit Ingredient Token' : 'Insert Ingredient Token' }}
+          }
+          @case ('mixture') {
+            {{ data?.token ? 'Edit Mixture Token' : 'Insert Mixture Token' }}
+          }
+          @case ('fixed') {
+            {{ data?.token ? 'Edit Fixed Measurement' : 'Insert Fixed Measurement' }}
+          }
+          @case ('dimension') {
+            {{ data?.token ? 'Edit Dimension Token' : 'Insert Dimension Token' }}
+          }
+          @case ('timer') {
+            {{ data?.token ? 'Edit Timer Token' : 'Insert Timer Token' }}
+          }
+          @default {
+            {{ data?.token ? 'Edit Temperature Token' : 'Insert Temperature Token' }}
+          }
+        }
+      </h2>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    class="close-btn compact-icon-btn"
+    (click)="onCancel()"
+    aria-label="Close token dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 
 <mat-dialog-content>
   @if (mode() === 'ingredient') {
@@ -69,7 +90,12 @@
 
       <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
         <mat-label>Ingredient Name</mat-label>
-        <input matInput formControlName="ingredient" placeholder="e.g. eggs, butter, flour" />
+        <input
+          matInput
+          cdkFocusInitial
+          formControlName="ingredient"
+          placeholder="e.g. eggs, butter, flour"
+        />
         @if (selectedOption(); as sel) {
           @if (formatIngredientOptionLabel(sel); as totalHint) {
             <mat-hint>Recipe total: {{ totalHint }}</mat-hint>
@@ -126,7 +152,12 @@
     <form [formGroup]="mixtureForm" class="dialog-form">
       <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
         <mat-label>Mixture / Sub-portion Name</mat-label>
-        <input matInput formControlName="name" placeholder="e.g. garlic-lemon mixture, batter" />
+        <input
+          matInput
+          cdkFocusInitial
+          formControlName="name"
+          placeholder="e.g. garlic-lemon mixture, batter"
+        />
         <mat-hint>Scales with servings and converts US ↔ Metric</mat-hint>
       </mat-form-field>
       <div class="form-row form-row--three">
@@ -167,7 +198,12 @@
     <form [formGroup]="fixedForm" class="dialog-form">
       <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
         <mat-label>Vessel / Item Name (optional)</mat-label>
-        <input matInput formControlName="name" placeholder="e.g. Bundt pan, water, brine" />
+        <input
+          matInput
+          cdkFocusInitial
+          formControlName="name"
+          placeholder="e.g. Bundt pan, water, brine"
+        />
         <mat-hint>Converts US ↔ Metric without multiplying by servings</mat-hint>
       </mat-form-field>
       <div class="form-row form-row--three">
@@ -209,7 +245,14 @@
       <div class="form-row form-row--three">
         <mat-form-field appearance="outline" class="flex-1" subscriptSizing="dynamic">
           <mat-label>Size / Distance</mat-label>
-          <input matInput type="number" step="any" formControlName="value" placeholder="e.g. 12" />
+          <input
+            matInput
+            cdkFocusInitial
+            type="number"
+            step="any"
+            formControlName="value"
+            placeholder="e.g. 12"
+          />
         </mat-form-field>
         <mat-form-field appearance="outline" class="flex-1" subscriptSizing="dynamic">
           <mat-label>Max (opt.)</mat-label>
@@ -239,7 +282,14 @@
       <div class="form-row">
         <mat-form-field appearance="outline" class="flex-1" subscriptSizing="dynamic">
           <mat-label>Minutes</mat-label>
-          <input matInput type="number" min="0" formControlName="minutes" placeholder="0" />
+          <input
+            matInput
+            cdkFocusInitial
+            type="number"
+            min="0"
+            formControlName="minutes"
+            placeholder="0"
+          />
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="flex-1" subscriptSizing="dynamic">
@@ -292,6 +342,7 @@
           <mat-label>Fahrenheit (°F)</mat-label>
           <input
             matInput
+            cdkFocusInitial
             type="number"
             min="0"
             max="1000"
@@ -345,9 +396,14 @@
   }
 </mat-dialog-content>
 
-<mat-dialog-actions align="end">
+<mat-dialog-actions align="end" class="dialog-actions">
   @if (data?.token) {
-    <button mat-button color="warn" type="button" (click)="onDelete()">
+    <button
+      mat-button
+      type="button"
+      class="btn-destructive-text delete-token-btn"
+      (click)="onDelete()"
+    >
       <mat-icon>delete</mat-icon>
       <span>Remove Token</span>
     </button>

@@ -413,9 +413,12 @@
 
     .profile-card-header-trailing {
       display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: center;
       gap: 0.35rem;
-      flex-shrink: 0;
+      min-width: 0;
+      max-width: 100%;
       margin-top: -0.35rem;
       margin-right: -0.45rem;
     }

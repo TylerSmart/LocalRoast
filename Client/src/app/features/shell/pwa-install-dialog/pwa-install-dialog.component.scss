@@ -1,30 +1,5 @@
-.dialog-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-.header-title-group {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
 .header-icon-badge {
-  width: 40px;
-  height: 40px;
-  border-radius: 0.75rem;
-  display: grid;
-  place-items: center;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 50%, transparent);
-  flex-shrink: 0;
 
   &.has-svg-mark {
     position: relative;
@@ -63,28 +38,6 @@
   font-size: 22px;
   width: 22px;
   height: 22px;
-}
-
-.header-titles {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.dialog-title {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--mat-sys-on-surface);
-}
-
-.dialog-subtitle {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.35;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .install-steps-content {

@@ -8,10 +8,11 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
+import { APP_BRAND_ICON, APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
 import { RecipeStepDto, UnitSystem } from '../../../core/models/recipe.models';
 import {
   PublicRecipeIngredientDto,
@@ -69,6 +70,7 @@ export type PublicStepSectionGroup = ContiguousSectionGroup<PublicScaledStepItem
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
+    MatMenuModule,
     MatDividerModule,
     MatCheckboxModule,
     MatExpansionModule,
@@ -83,6 +85,7 @@ export type PublicStepSectionGroup = ContiguousSectionGroup<PublicScaledStepItem
 })
 export class PublicSharedRecipeComponent implements OnInit {
   protected readonly appName = APP_NAME;
+  protected readonly brandIcon = APP_BRAND_ICON;
   protected readonly brandMarkSrc = APP_BRAND_MARK_SRC;
 
   private readonly route = inject(ActivatedRoute);
@@ -365,6 +368,28 @@ export class PublicSharedRecipeComponent implements OnInit {
     const qtyAndUnit = scaled.formattedMeasurement;
     return qtyAndUnit ? `${qtyAndUnit} ${ing.displayName}` : ing.displayName;
   }
+
+  protected readonly themeIcon = computed(() => {
+    switch (this.themeService.mode()) {
+      case 'light':
+        return 'light_mode';
+      case 'dark':
+        return 'dark_mode';
+      default:
+        return 'brightness_auto';
+    }
+  });
+
+  protected readonly themeLabel = computed(() => {
+    switch (this.themeService.mode()) {
+      case 'light':
+        return 'Light';
+      case 'dark':
+        return 'Dark';
+      default:
+        return 'System';
+    }
+  });
 
   toggleTheme(): void {
     const current = this.themeService.isDark();

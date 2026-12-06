@@ -619,6 +619,8 @@ export class MealPlanCalendarComponent implements OnInit {
 
   protected deleteEntry(entry: MealPlanEntryDto): void {
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Remove Meal',
         message: `Remove "${entry.displayTitle}" from your meal plan?`,
@@ -721,6 +723,8 @@ export class MealPlanCalendarComponent implements OnInit {
 
   protected clearCurrentWeek(): void {
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Clear Week Meal Plan',
         message: `Clear all scheduled meals for ${formatWeekRangeLabel(this.activeWeekStart())}? (On-Deck meals will be preserved)`,

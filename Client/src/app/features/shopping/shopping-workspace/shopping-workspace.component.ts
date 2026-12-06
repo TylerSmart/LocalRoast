@@ -605,6 +605,8 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
     }
 
     const ref = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Clear Shopping List',
         message: `Clear all ${totalItems} item(s) from "${current.name}"? This removes active, checked-off, and excluded pantry items.`,
@@ -658,6 +660,8 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
     }
 
     const ref = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Shopping List',
         message: `Are you sure you want to delete "${current.name}" and all of its items?`,

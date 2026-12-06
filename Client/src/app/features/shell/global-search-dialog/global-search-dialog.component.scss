@@ -4,8 +4,7 @@
   width: 100%;
   max-width: 600px;
   background-color: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
+  border-radius: inherit;
   overflow: hidden;
   max-height: calc(100dvh - min(8vh, 64px) - 2rem);
 }
@@ -231,7 +230,7 @@
     gap: 6px;
 
     .dialog-search-input {
-      font-size: 0.95rem;
+      font-size: 1rem;
     }
   }
 

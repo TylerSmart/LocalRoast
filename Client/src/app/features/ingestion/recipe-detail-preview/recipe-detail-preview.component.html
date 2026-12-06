@@ -237,6 +237,7 @@
         <span class="toolbar-label">Units:</span>
         <mat-button-toggle-group
           [ngModel]="targetSystem()"
+          [hideSingleSelectionIndicator]="true"
           (ngModelChange)="targetSystem.set($event)"
           aria-label="Preview Measurement Unit System"
         >

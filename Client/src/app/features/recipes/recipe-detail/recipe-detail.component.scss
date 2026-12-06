@@ -1211,17 +1211,6 @@
 }
 
 @media (max-width: 768px) {
-  .detail-top-actions {
-    width: 100%;
-    justify-content: flex-start;
-
-    button:not([mat-icon-button]),
-    a:not([mat-icon-button]) {
-      font-size: 0.85rem;
-      padding-inline: 1rem;
-    }
-  }
-
   .recipe-body-grid {
     grid-template-columns: 1fr;
     gap: 1.25rem;

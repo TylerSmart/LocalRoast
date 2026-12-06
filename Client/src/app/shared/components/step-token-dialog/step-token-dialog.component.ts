@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, afterNextRender, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -99,6 +99,17 @@ export class StepTokenDialogComponent implements OnInit {
   protected readonly data = inject<StepTokenDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<StepTokenDialogComponent>);
   private readonly fb = inject(FormBuilder);
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    afterNextRender(() => {
+      (
+        this.hostRef.nativeElement.querySelector(
+          'input[cdkFocusInitial]',
+        ) as HTMLInputElement | null
+      )?.focus();
+    });
+  }
 
   protected readonly mode = signal<StepTokenType>(this.data?.mode ?? 'ingredient');
   protected readonly commonUnits = COMMON_UNITS;

@@ -771,7 +771,7 @@ export class RecipeEditorComponent implements OnInit {
   openNewCollectionDialog(): void {
     const ref = this.dialog.open<CollectionDialogComponent, CollectionDialogData, CollectionDto>(
       CollectionDialogComponent,
-      { width: '420px', data: {} },
+      { width: '420px', maxWidth: '95vw', data: {} },
     );
     ref.afterClosed().subscribe((created) => {
       if (created) {
@@ -785,7 +785,7 @@ export class RecipeEditorComponent implements OnInit {
     event.stopPropagation();
     const ref = this.dialog.open<CollectionDialogComponent, CollectionDialogData, CollectionDto>(
       CollectionDialogComponent,
-      { width: '420px', data: { collection } },
+      { width: '420px', maxWidth: '95vw', data: { collection } },
     );
     ref.afterClosed().subscribe((updated) => {
       if (updated) {
@@ -797,6 +797,8 @@ export class RecipeEditorComponent implements OnInit {
   deleteCollection(collection: CollectionDto, event: Event): void {
     event.stopPropagation();
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Collection',
         message: `Are you sure you want to delete "${collection.name}"? Recipes in this collection will not be deleted.`,
@@ -832,6 +834,7 @@ export class RecipeEditorComponent implements OnInit {
     const effectiveDefault = active !== 'All' ? active : defaultCategory;
     const ref = this.dialog.open<TagDialogComponent, TagDialogData, TagDto>(TagDialogComponent, {
       width: '420px',
+      maxWidth: '95vw',
       data: { defaultCategory: effectiveDefault },
     });
     ref.afterClosed().subscribe((created) => {
@@ -846,6 +849,7 @@ export class RecipeEditorComponent implements OnInit {
     event.stopPropagation();
     const ref = this.dialog.open<TagDialogComponent, TagDialogData, TagDto>(TagDialogComponent, {
       width: '420px',
+      maxWidth: '95vw',
       data: { tag },
     });
     ref.afterClosed().subscribe((updated) => {
@@ -858,6 +862,8 @@ export class RecipeEditorComponent implements OnInit {
   deleteTag(tag: TagDto, event: Event): void {
     event.stopPropagation();
     const confirmRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '420px',
+      maxWidth: '95vw',
       data: {
         title: 'Delete Tag',
         message: `Are you sure you want to delete the tag "${tag.name}"? It will be removed from all recipes.`,
@@ -1335,6 +1341,7 @@ export class RecipeEditorComponent implements OnInit {
   openCreateFoodItemForIngredient(index: number, initialText: string): void {
     const dialogRef = this.dialog.open(FoodItemDialogComponent, {
       width: '460px',
+      maxWidth: '95vw',
       data: { initialName: initialText.trim() },
     });
 

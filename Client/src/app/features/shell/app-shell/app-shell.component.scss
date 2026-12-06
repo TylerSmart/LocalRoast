@@ -384,7 +384,7 @@
   .desktop-nav {
     order: 1;
     flex-basis: 100%;
-    justify-content: space-between;
+    justify-content: center;
     padding-top: 0.4rem;
     border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
   }
@@ -432,12 +432,21 @@
   }
 
   .active-timer-nav-pill {
-    padding-inline: 0.55rem;
-    font-size: 0.82rem;
+    padding-inline: 0.5rem;
+    min-height: 36px;
+    height: 36px;
+    max-width: 112px;
+    overflow: hidden;
+    font-size: 0.8rem;
   }
 
   .top-bar:has(.active-timer-nav-pill) .brand-title {
     display: none;
+  }
+
+  .top-bar:has(.active-timer-nav-pill) {
+    gap: 0.15rem;
+    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
   }
 
   .main-content {
@@ -480,6 +489,12 @@
         font-size: 21px;
         width: 21px;
         height: 21px;
+      }
+
+      > span:not(.inbox-count-badge) {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       &.active-tab {

@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { NavigationEnd, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { filter, first } from 'rxjs';
-import { APP_NAME } from '../../../app.branding';
+import { APP_NAME, APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS } from '../../../app.branding';
 
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms?: string[];
@@ -270,8 +270,9 @@ export class PwaService {
       return;
     }
 
-    // Never interrupt hands-free Cook Mode with an update snackbar
-    if (this.router?.url.includes('/cook')) {
+    // Never interrupt active full-screen focus modes (e.g. Cook Mode, Board Canvas) with an update snackbar
+    const currentUrl = this.router?.url ?? '';
+    if (APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS.some((segment) => currentUrl.includes(segment))) {
       return;
     }
 

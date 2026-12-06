@@ -1,21 +1,40 @@
-<h2 mat-dialog-title class="dialog-title">
-  @if (data.isDestructive) {
-    <mat-icon color="warn" aria-hidden="true">warning</mat-icon>
-  }
-  <span>{{ data.title }}</span>
-</h2>
-<mat-dialog-content>
-  <p>{{ data.message }}</p>
-</mat-dialog-content>
-<mat-dialog-actions align="end">
-  <button mat-button (click)="dialogRef.close(false)">
-    {{ data.cancelText || 'Cancel' }}
-  </button>
-  <button
-    mat-flat-button
-    [color]="data.isDestructive ? 'warn' : 'primary'"
-    (click)="dialogRef.close(true)"
-  >
-    {{ data.confirmText || 'Confirm' }}
-  </button>
-</mat-dialog-actions>
+<div class="confirm-dialog-container">
+  <div class="dialog-header">
+    <div class="header-title-group">
+      <div class="header-icon-badge" [class.is-destructive]="data.isDestructive" aria-hidden="true">
+        <mat-icon>{{ data.isDestructive ? 'warning' : 'help_outline' }}</mat-icon>
+      </div>
+      <div class="header-titles">
+        <h2 mat-dialog-title class="dialog-title">{{ data.title }}</h2>
+      </div>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      class="close-btn"
+      (click)="dialogRef.close(false)"
+      aria-label="Close dialog"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-dialog-content class="dialog-content">
+    <p class="confirm-message">{{ data.message }}</p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end" class="dialog-actions">
+    <button mat-button type="button" (click)="dialogRef.close(false)">
+      {{ data.cancelText || 'Cancel' }}
+    </button>
+    <button
+      mat-flat-button
+      type="button"
+      [color]="data.isDestructive ? 'warn' : 'primary'"
+      [class.btn-destructive]="data.isDestructive"
+      (click)="dialogRef.close(true)"
+    >
+      {{ data.confirmText || 'Confirm' }}
+    </button>
+  </mat-dialog-actions>
+</div>

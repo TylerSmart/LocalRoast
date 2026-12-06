@@ -253,6 +253,7 @@ export class StepInstructionEditorComponent implements ControlValueAccessor, Aft
       },
       width: '580px',
       maxWidth: '95vw',
+      autoFocus: false,
     });
 
     dialogRef.afterClosed().subscribe((result) => {
@@ -306,6 +307,7 @@ export class StepInstructionEditorComponent implements ControlValueAccessor, Aft
       },
       width: '580px',
       maxWidth: '95vw',
+      autoFocus: false,
     });
 
     dialogRef.afterClosed().subscribe((result) => {
