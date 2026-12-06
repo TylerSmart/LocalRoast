@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#1a1715",
-  "theme_color": "#1a1715",
+  "background_color": "#121418",
+  "theme_color": "#121418",
   "categories": ["food", "lifestyle", "productivity"],
   "icons": [
     {

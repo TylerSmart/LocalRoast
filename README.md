@@ -108,7 +108,7 @@ Open `http://localhost:62781` (or your reverse-proxied HTTPS domain) in your bro
 - 🐳 **[Production Docker Deployment Guide (`docs/deployment/docker-deployment.md`)](docs/deployment/docker-deployment.md)**
 - 🚀 **[TrueNAS Scale Deployment Guide (`docs/deployment/truenas-scale.md`)](docs/deployment/truenas-scale.md)**
 - 🔐 **[OIDC & SSO Authentication Guide (`docs/deployment/oidc-authentication.md`)](docs/deployment/oidc-authentication.md)**
-- 🎨 **[Brand Suite & VectorCraft Master Assets (`docs/branding/`)](docs/branding/)**
+- 🎨 **[Brand Assets & Monochrome Guidelines (`docs/branding/README.md`)](docs/branding/README.md)**
 - 🛠️ **[Contributing & Development Guide (`docs/contributing.md`)](docs/contributing.md)**
 - 🏷️ **[Versioning & Release Guide (`docs/releasing.md`)](docs/releasing.md)** — Cutting versioned `v*.*.*` releases via Git tags or GitHub Releases to publish GHCR images.
 

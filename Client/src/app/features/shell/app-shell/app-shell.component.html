@@ -3,7 +3,12 @@
   <!-- Desktop / Header Top Bar -->
   <header class="top-bar">
     <a class="brand-section" routerLink="/recipes" [attr.aria-label]="appName + ' home'">
-      <span class="brand-badge" [class.has-svg-mark]="!!brandMarkSrc" aria-hidden="true">
+      <span
+        class="brand-badge"
+        [class.has-svg-mark]="!!brandMarkSrc"
+        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+        aria-hidden="true"
+      >
         @if (brandMarkSrc) {
           <img [src]="brandMarkSrc" alt="" class="brand-icon" />
         } @else {

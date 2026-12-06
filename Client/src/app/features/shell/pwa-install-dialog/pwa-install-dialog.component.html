@@ -1,7 +1,12 @@
 <div class="pwa-install-dialog-container">
   <div class="dialog-header" mat-dialog-title>
     <div class="header-title-group">
-      <span class="header-icon-badge" [class.has-svg-mark]="!!brandMarkSrc" aria-hidden="true">
+      <span
+        class="header-icon-badge"
+        [class.has-svg-mark]="!!brandMarkSrc"
+        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+        aria-hidden="true"
+      >
         @if (brandMarkSrc) {
           <img [src]="brandMarkSrc" alt="" class="brand-icon" />
         } @else {

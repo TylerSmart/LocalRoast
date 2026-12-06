@@ -70,8 +70,29 @@
   flex-shrink: 0;
 
   &.has-svg-mark {
-    background: #1a1715;
-    border-color: color-mix(in srgb, #faf6f0 14%, transparent);
+    position: relative;
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    border: none;
+    box-shadow: none;
+
+    > img {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &::after {
+      content: '';
+      display: block;
+      width: 78%;
+      height: 78%;
+      background-color: currentColor;
+      -webkit-mask: var(--brand-mark-url) center / contain no-repeat;
+      mask: var(--brand-mark-url) center / contain no-repeat;
+    }
   }
 }
 

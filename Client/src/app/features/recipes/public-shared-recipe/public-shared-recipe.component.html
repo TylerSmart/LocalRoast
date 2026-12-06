@@ -2,7 +2,12 @@
   <!-- Minimal Public Top Bar (Hidden in @media print) -->
   <header class="public-top-bar no-print">
     <div class="brand-strip">
-      <span class="brand-badge" aria-hidden="true">
+      <span
+        class="brand-badge"
+        [class.has-svg-mark]="!!brandMarkSrc"
+        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+        aria-hidden="true"
+      >
         <img [src]="brandMarkSrc" alt="" class="brand-icon" />
       </span>
       <span class="brand-title">{{ appName }}</span>
