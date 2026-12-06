@@ -34,8 +34,25 @@ DEFAULT_EMAIL = os.environ.get("LOCALROAST_RUNNER_EMAIL", "dev-runner@localroast
 DEFAULT_USER = os.environ.get("LOCALROAST_RUNNER_USER", "devrunner")
 DEFAULT_PASS = os.environ.get("LOCALROAST_RUNNER_PASS", "LocalRoast_DevRunner_2026!")
 
+def resolve_default_local_base_url() -> str:
+    launch_settings = REPO_ROOT / "API" / "Properties" / "launchSettings.json"
+    if launch_settings.exists():
+        try:
+            data = json.loads(launch_settings.read_text(encoding="utf-8-sig"))
+            app_url = (
+                data.get("profiles", {}).get("http", {}).get("applicationUrl") or ""
+            ).strip()
+            if app_url:
+                return app_url.split(";")[0].strip().rstrip("/")
+        except Exception:
+            pass
+    return "http://localhost:5150"
+
+
+DEFAULT_LOCAL_BASE_URL = resolve_default_local_base_url()
+
 _CONN: dict[str, Any] = {
-    "api_base": "http://localhost:5041/api",
+    "api_base": f"{DEFAULT_LOCAL_BASE_URL}/api",
     "explicit_token": None,
     "mcp_config": None,
     "verified_token": None,
@@ -227,7 +244,7 @@ STOP_HEADS = {
 def normalize_api_base(raw_url: str) -> str:
     u = (raw_url or "").strip().rstrip("/")
     if not u:
-        return "http://localhost:5041/api"
+        return f"{DEFAULT_LOCAL_BASE_URL}/api"
     lower = u.lower()
     if lower.endswith("/api/mcp"):
         u = u[:-4]
@@ -337,7 +354,7 @@ def configure_connection(args: argparse.Namespace) -> None:
     if mcp_cfg:
         mcp_url, mcp_tok = parse_mcp_config(mcp_cfg)
 
-    resolved_url = cli_url or mcp_url or "http://localhost:5041"
+    resolved_url = cli_url or mcp_url or DEFAULT_LOCAL_BASE_URL
     resolved_tok = cli_tok or mcp_tok
     if mcp_cfg and not resolved_url:
         raise ValueError(f"Could not find server URL in MCP config '{mcp_cfg}'.")
@@ -403,7 +420,7 @@ def get_token(force_refresh: bool = False) -> str:
                     cache_map = {str(k): str(v) for k, v in raw_cache["tokens"].items() if v}
                 if (
                     raw_cache.get("token")
-                    and api_base == "http://localhost:5041/api"
+                    and api_base in (f"{DEFAULT_LOCAL_BASE_URL}/api", "http://localhost:5041/api")
                     and api_base not in cache_map
                 ):
                     cache_map[api_base] = str(raw_cache["token"])
@@ -2507,7 +2524,7 @@ def build_parser() -> argparse.ArgumentParser:
     conn_parent.add_argument(
         "--url",
         default=argparse.SUPPRESS,
-        help="LocalRoast base URL (overrides MCP config URL; default: http://localhost:5041)",
+        help="LocalRoast base URL (overrides MCP config URL; default: API/Properties/launchSettings.json http URL or http://localhost:5150)",
     )
     conn_parent.add_argument(
         "--token",

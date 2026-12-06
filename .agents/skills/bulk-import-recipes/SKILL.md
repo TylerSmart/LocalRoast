@@ -24,17 +24,17 @@ Imports queued `IngestionJob`s into LocalRoast (either **local dev** or a remote
    - After your bulk wave(s) complete, switch your Antigravity chat model to **Neon**.
    - Run `repair_review_workflow.py` via [`repair-review-recipes`](../repair-review-recipes/SKILL.md). It first runs a 0-token C# re-check (auto-publishing anything cleared by updated validator rules or newly published sub-recipes) and then drives up to **3 stateful back-and-forth repair rounds** per remaining recipe against live C# diagnostics.
 
-*(Optional: pass `"runRepairInWave": true` to `bulk_import_workflow.py` if you ever want single-round inline repair in the same wave.)*
+_(Optional: pass `"runRepairInWave": true` to `bulk_import_workflow.py` if you ever want single-round inline repair in the same wave.)_
 
 ## Targets & Authentication
 
-1. **Local Development (`http://localhost:5041`, default)**:
+1. **Local Development (`http://localhost:5150`, default)**:
    - Start SQL Server & the Release API:
      ```powershell
      .\scripts\ensure-local-infra.ps1
      dotnet run --project API/App.API.csproj -c Release --launch-profile http
      ```
-   - No config needed; scripts auto-authenticate against `localhost:5041` with the local dev runner account and call `/api/bulk-import/*`.
+   - No config needed; scripts auto-authenticate against `localhost:5150` with the local dev runner account and call `/api/bulk-import/*`.
 2. **Production / Remote Deployment (via MCP Config)**:
    - Use any standard LocalRoast MCP JSON snippet containing your server `url` and `Authorization: Bearer lr_pat_...` Personal Access Token (pass either a file path — e.g. `localroast.mcp.local.json`, gitignored — or inline JSON via `mcpConfig`):
      ```json
@@ -61,6 +61,7 @@ Imports queued `IngestionJob`s into LocalRoast (either **local dev** or a remote
 ## Running Waves via `run_workflow`
 
 ### 1. Local Pilot / Production Waves
+
 ```json
 {
   "ScriptPath": "d:/Personal/LocalRoast/.agents/skills/bulk-import-recipes/scripts/bulk_import_workflow.py",
@@ -75,10 +76,13 @@ Imports queued `IngestionJob`s into LocalRoast (either **local dev** or a remote
   }
 }
 ```
+
 Set `"pilotBenchmark": true` and `"waveSize": 30` for an initial 30-recipe benchmark.
 
 ### 2. Production Deployment: Upload ATK EPUB + Run Waves via MCP Config
+
 To push the ATK EPUB (dish photos + queued jobs, idempotently skipping any recipes already queued or published on the target server) and immediately run the first 150-recipe wave against production:
+
 ```json
 {
   "ScriptPath": "d:/Personal/LocalRoast/.agents/skills/bulk-import-recipes/scripts/bulk_import_workflow.py",
@@ -102,7 +106,8 @@ To push the ATK EPUB (dish photos + queued jobs, idempotently skipping any recip
   }
 }
 ```
-*(After all EPUB jobs are uploaded once, omit `"enqueueEpub"` — or leave it `false` — on subsequent 150-recipe waves until remaining `Queued` jobs reach `0`.)*
+
+_(After all EPUB jobs are uploaded once, omit `"enqueueEpub"` — or leave it `false` — on subsequent 150-recipe waves until remaining `Queued` jobs reach `0`.)_
 
 ## Standalone CLI Helper Usage
 

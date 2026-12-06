@@ -33,7 +33,7 @@ Sweeps `ReadyForReview` `IngestionJob`s from LocalRoast (**local dev** or remote
 
 - Reuses [`bulk_import_helper.py`](../bulk-import-recipes/scripts/bulk_import_helper.py) (`plan-repairs` + `submit-one`) and [`extraction-prompt.md`](../bulk-import-recipes/resources/extraction-prompt.md).
 - Supports identical connection options to `bulk-import-recipes`:
-  - **Local Dev (`http://localhost:5041`)**: omit `mcpConfig` and `apiUrl`.
+  - **Local Dev (`http://localhost:5150`)**: omit `mcpConfig` and `apiUrl`.
   - **Production / Remote**: pass `"mcpConfig": "localroast.mcp.local.json"` (or inline MCP JSON object/string containing your `lr_pat_...` Bearer token).
 
 ## Running via `run_workflow`

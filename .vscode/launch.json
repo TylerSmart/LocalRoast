@@ -12,7 +12,7 @@
       "name": "Attach to API (.NET)",
       "type": "coreclr",
       "request": "attach",
-      "processName": "App.API"
+      "processId": "${command:pickProcess}"
     },
     {
       "name": "Launch API (.NET Core)",
@@ -23,19 +23,16 @@
       "args": [],
       "cwd": "${workspaceFolder}/API",
       "stopAtEntry": false,
-      "serverReadyAction": {
-        "action": "openExternally",
-        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
-      },
       "env": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5150"
       }
     },
     {
       "name": "Launch Client (Chrome)",
       "type": "chrome",
       "request": "launch",
-      "url": "http://localhost:4200",
+      "url": "http://localhost:4739",
       "webRoot": "${workspaceFolder}/Client",
       "sourceMaps": true,
       "smartStep": true,
@@ -51,7 +48,7 @@
       "name": "Launch Client (Edge)",
       "type": "msedge",
       "request": "launch",
-      "url": "http://localhost:4200",
+      "url": "http://localhost:4739",
       "webRoot": "${workspaceFolder}/Client",
       "sourceMaps": true,
       "smartStep": true,
@@ -67,7 +64,7 @@
       "name": "Launch Client (Chrome, dev server already running)",
       "type": "chrome",
       "request": "launch",
-      "url": "http://localhost:4200",
+      "url": "http://localhost:4739",
       "webRoot": "${workspaceFolder}/Client",
       "sourceMaps": true,
       "smartStep": true,
@@ -83,7 +80,7 @@
       "type": "chrome",
       "request": "attach",
       "port": 9222,
-      "url": "http://localhost:4200",
+      "url": "http://localhost:4739",
       "webRoot": "${workspaceFolder}/Client",
       "sourceMaps": true,
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
@@ -131,12 +128,12 @@
   ],
   "compounds": [
     {
-      "name": "Full Stack (watch)",
-      "configurations": ["API (watch + attach)", "Launch Client (Chrome)"]
-    },
-    {
       "name": "Full Stack (API + Client)",
       "configurations": ["Launch API (.NET Core)", "Launch Client (Chrome)"]
+    },
+    {
+      "name": "Full Stack (watch)",
+      "configurations": ["API (watch + attach)", "Launch Client (Chrome)"]
     }
   ]
 }

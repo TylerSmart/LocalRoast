@@ -48,7 +48,7 @@ We are committed to providing a welcoming, inclusive, and harassment-free enviro
 
 ### Setting Up Local Infrastructure
 
-For local development, Microsoft SQL Server runs in Docker on port `14333` while the .NET API and Angular client run natively on your host machine.
+For local development, Microsoft SQL Server runs in Docker on port `14793` while the .NET API and Angular client run natively on your host machine.
 
 Run the setup script from the repository root:
 
@@ -68,7 +68,7 @@ dotnet run --project API/App.API.csproj
 dotnet watch --project API/App.API.csproj run
 ```
 
-The API listens on `http://localhost:5041` (and `https://localhost:7127` when using the `https` profile). Interactive Scalar API documentation is available at `http://localhost:5041/api/scalar` (OpenAPI JSON at `/api/openapi/v1.json`).
+The API listens on `http://localhost:5041` (and `https://localhost:7127` when using the `https` profile). Interactive Scalar API documentation is available at `http://localhost:5150/api/scalar` (OpenAPI JSON at `/api/openapi/v1.json`).
 
 ### Running the Frontend (Angular)
 
@@ -78,7 +78,7 @@ npm install
 npm start
 ```
 
-The Angular dev server starts at `http://localhost:4200/` and proxies `/api` requests to `http://localhost:5041`.
+The Angular dev server starts at `http://localhost:4739/` and proxies `/api` requests to `http://localhost:5041`.
 
 ### VS Code Watch & Hot Reload
 
@@ -222,6 +222,7 @@ python -m unittest discover -s scripts -p "test_evaluate_atk_ingestion.py"
   - `web` is page or PDF copy: site chrome, shouted headings, glyph bullets and 72-column hard wraps.
 
   Non-canonical styles go through the production source-sectioning request first; each result records `structuredSource` and `sectioningSeconds`, and `summary.json` records whether sectioning succeeded. Scoring always compares against the parsed cookbook recipe, so findings are comparable across styles.
+
 - `--ollama-options '{"num_gpu":24,"seed":42}'` is an explicitly recorded experiment for options LocalRoast cannot express, not a change to application/server defaults. Values in it override the corresponding LocalRoast request options. `--no-build` is only appropriate when the evaluator and referenced projects are already current.
 - See [Recommended Local LLM Model Settings](llm-model-settings.md) for measured per-model settings (`gemma4:e2b`, `gemma4:e4b`, `gemma4:12b`, `gemma4:26b-a4b`) and Ollama server configuration. Every model uses the tagged pipeline: two extraction requests per recipe (ingredients, then amount and timer tags), plus one sectioning request for non-canonical sources; keep the server limited to one concurrent request and one loaded model. The application never enables thinking or rewrites household settings on your behalf.
 - The evaluator uses an explicit 16,384-token context unless `--context-window` is given. Application requests honor the household's configured context window and CPU-only setting for all models. See the model guide for measured context recommendations; thinking models can need 32,768 tokens on long recipes.

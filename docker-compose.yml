@@ -9,7 +9,7 @@ services:
       MSSQL_SA_PASSWORD: LocalRoast_Local_Dev_1
       MSSQL_PID: Developer
     ports:
-      - "14333:1433"
+      - "14793:1433"
     volumes:
       - local-roast-sqlserver:/var/opt/mssql
     healthcheck:

@@ -1094,11 +1094,29 @@ def format_recipe_for_localroast(r, collection_id=None):
     }
 
 
+def resolve_default_local_base_url():
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    launch_settings = os.path.join(repo_root, "API", "Properties", "launchSettings.json")
+    if os.path.isfile(launch_settings):
+        try:
+            with open(launch_settings, "r", encoding="utf-8-sig") as f:
+                data = json.load(f)
+            app_url = (data.get("profiles", {}).get("http", {}).get("applicationUrl") or "").strip()
+            if app_url:
+                return app_url.split(";")[0].strip().rstrip("/")
+        except Exception:
+            pass
+    return "http://localhost:5150"
+
+
+DEFAULT_LOCAL_BASE_URL = resolve_default_local_base_url()
+
+
 def normalize_api_base(api_url):
     """Ensure API URL ends with /api (stripping any /api/mcp or /mcp suffix)."""
     u = (api_url or "").strip().rstrip("/")
     if not u:
-        return "http://localhost:5041/api"
+        return f"{DEFAULT_LOCAL_BASE_URL}/api"
     lower = u.lower()
     if lower.endswith("/api/mcp"):
         u = u[:-4]
@@ -1689,7 +1707,7 @@ def main():
     parser.add_argument(
         "--url",
         default=None,
-        help="LocalRoast base URL (overrides MCP config URL; default: http://localhost:5041)",
+        help="LocalRoast base URL (overrides MCP config URL; default: API/Properties/launchSettings.json http URL or http://localhost:5150)",
     )
     parser.add_argument("--email", "--username", dest="email", help="LocalRoast account email")
     parser.add_argument("--password", help="LocalRoast password")
@@ -1789,7 +1807,12 @@ def main():
         if mcp_cfg_path:
             mcp_url, mcp_tok = parse_mcp_config(mcp_cfg_path)
 
-        raw_api_url = args.url or os.environ.get("LOCALROAST_API") or mcp_url or "http://localhost:5041"
+        raw_api_url = (
+            args.url
+            or os.environ.get("LOCALROAST_API")
+            or mcp_url
+            or DEFAULT_LOCAL_BASE_URL
+        )
         api_base = normalize_api_base(raw_api_url)
         token = _strip_bearer(args.token) or _strip_bearer(env_token) or mcp_tok
         if not token:

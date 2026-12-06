@@ -1,13 +1,13 @@
 {
   "/api/hubs": {
-    "target": "http://localhost:5041",
+    "target": "http://localhost:5150",
     "secure": false,
     "changeOrigin": true,
     "ws": true,
     "logLevel": "silent"
   },
   "/api": {
-    "target": "http://localhost:5041",
+    "target": "http://localhost:5150",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "silent",
@@ -15,7 +15,7 @@
     "proxyTimeout": 600000
   },
   "/HealthCheck.svc": {
-    "target": "http://localhost:5041",
+    "target": "http://localhost:5150",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "silent"

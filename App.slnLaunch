@@ -10,7 +10,7 @@
       {
         "Path": "Client\\App.Client.esproj",
         "Action": "Start",
-        "DebugTarget": "launch"
+        "DebugTarget": "localhost (Chrome)"
       }
     ]
   }

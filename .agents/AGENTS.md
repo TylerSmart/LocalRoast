@@ -7,23 +7,23 @@
 - **Backend:** .NET 10 (`net10.0`), ASP.NET Core Web API, Entity Framework Core 10 (SQL Server in dev/prod, EF InMemory in integration tests), Serilog, Scalar OpenAPI (`/api/scalar`).
 - **Frontend:** Angular 22 (`Client/`), Angular Material 3 + Material Symbols Outlined (`material-symbols-outlined`), TypeScript (strict), Signals, SCSS.
 - **Ports:**
-  - Local SQL Server (Docker): `localhost,14333` (started via `.\scripts\ensure-local-infra.ps1`)
-  - Local .NET API: `http://localhost:5041` / `https://localhost:7127`
+  - Local SQL Server (Docker): `localhost,14793` (started via `.\scripts\ensure-local-infra.ps1`)
+  - Local .NET API: `http://localhost:5150` / `https://localhost:7795`
   - Local Angular Dev Server: `http://localhost:4200` (proxies `/api` to `http://localhost:5041`)
 
 ---
 
 ## 2. Repository Map
 
-| Path | Responsibility |
-| :--- | :--- |
-| `docs/prd.md` | **Source of Truth** for product requirements, domain entities, and roadmap milestones (in downstream forks). |
-| `Core/` (`App.Core`) | Domain interfaces (`I*Service`, `IUserContext`), immutable `record` DTOs/Requests, and `DomainExceptions`. **Zero EF Core or HTTP dependencies.** |
-| `Data/` (`App.Data`) | `AppDbContext`, EF entities (`Entities/`), fluent configs (`Configurations/`), `AuditSaveChangesInterceptor`, migrations (`Migrations/`), and data-backed services (`Services/`). |
-| `Infrastructure/` (`App.Infrastructure`) | Auth token generation (`JwtTokenService`), password hashing, external OIDC (`OidcService`), and external integrations. |
-| `API/` (`App.API`) | Thin `ControllerBase` HTTP adapters (`Controllers/`), auth handlers (`DualBearerAuthenticationHandler`), OpenAPI/Scalar setup, and SPA static hosting. |
-| `Client/` (`App.Client`) | Angular 22 SPA (`src/app/app.branding.ts` for app branding, `src/app/core/` for services/models/guards/interceptors, `src/app/features/` for lazy-loaded views & dialogs). |
-| `Tests/` | `Tests/Core.UnitTests`, `Tests/Infrastructure.UnitTests`, `Tests/API.IntegrationTests`, `Tests/Client.E2ETests`. |
+| Path                                     | Responsibility                                                                                                                                                                    |
+| :--------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/prd.md`                            | **Source of Truth** for product requirements, domain entities, and roadmap milestones (in downstream forks).                                                                      |
+| `Core/` (`App.Core`)                     | Domain interfaces (`I*Service`, `IUserContext`), immutable `record` DTOs/Requests, and `DomainExceptions`. **Zero EF Core or HTTP dependencies.**                                 |
+| `Data/` (`App.Data`)                     | `AppDbContext`, EF entities (`Entities/`), fluent configs (`Configurations/`), `AuditSaveChangesInterceptor`, migrations (`Migrations/`), and data-backed services (`Services/`). |
+| `Infrastructure/` (`App.Infrastructure`) | Auth token generation (`JwtTokenService`), password hashing, external OIDC (`OidcService`), and external integrations.                                                            |
+| `API/` (`App.API`)                       | Thin `ControllerBase` HTTP adapters (`Controllers/`), auth handlers (`DualBearerAuthenticationHandler`), OpenAPI/Scalar setup, and SPA static hosting.                            |
+| `Client/` (`App.Client`)                 | Angular 22 SPA (`src/app/app.branding.ts` for app branding, `src/app/core/` for services/models/guards/interceptors, `src/app/features/` for lazy-loaded views & dialogs).        |
+| `Tests/`                                 | `Tests/Core.UnitTests`, `Tests/Infrastructure.UnitTests`, `Tests/API.IntegrationTests`, `Tests/Client.E2ETests`.                                                                  |
 
 ---
 
