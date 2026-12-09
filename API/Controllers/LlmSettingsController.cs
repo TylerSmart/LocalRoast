@@ -9,7 +9,12 @@ namespace App.API.Controllers;
 
 [ApiController]
 [Route("llm-settings")]
-[Authorize]
+[Authorize(
+    Policy = App.API
+        .Authentication
+        .AuthenticationServiceCollectionExtensions
+        .AdminAuthorizationPolicy
+)]
 public sealed class LlmSettingsController(ILlmSettingsService settingsService) : ControllerBase
 {
     [HttpGet]

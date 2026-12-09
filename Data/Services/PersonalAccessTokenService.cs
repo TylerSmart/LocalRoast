@@ -246,12 +246,22 @@ public sealed class PersonalAccessTokenService(
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        var effectiveRole =
+            token.User.IsAdmin
+            && (
+                string.IsNullOrWhiteSpace(token.User.Role)
+                || string.Equals(token.User.Role, AppRoles.User, StringComparison.OrdinalIgnoreCase)
+            )
+                ? AppRoles.Admin
+                : (string.IsNullOrWhiteSpace(token.User.Role) ? AppRoles.User : token.User.Role);
+
         return new ValidatedPersonalAccessTokenUser(
             TokenId: token.Id,
             UserId: token.User.Id,
             Email: token.User.Email,
             Username: token.User.Username,
-            IsAdmin: token.User.IsAdmin
+            IsAdmin: token.User.IsAdmin,
+            Role: effectiveRole
         );
     }
 

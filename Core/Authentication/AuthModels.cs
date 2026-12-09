@@ -21,7 +21,8 @@ public sealed record AuthResponse(
     string Username,
     DateTimeOffset? ExpiresAt,
     string? ThemeSettings = null,
-    bool IsAdmin = false
+    bool IsAdmin = false,
+    string Role = AppRoles.User
 );
 
 public sealed record CurrentUserDto(
@@ -29,7 +30,8 @@ public sealed record CurrentUserDto(
     string Email,
     string Username,
     string? ThemeSettings = null,
-    bool IsAdmin = false
+    bool IsAdmin = false,
+    string Role = AppRoles.User
 );
 
 public sealed record ExternalAuthRequest(

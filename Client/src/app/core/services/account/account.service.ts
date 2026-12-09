@@ -15,7 +15,7 @@ import {
 import { AuthResponse } from '../../models/auth.models';
 import { clearPwaRuntimeDataCaches } from '../pwa/pwa.service';
 
-export type AccountSettingsTab = 'profile' | 'password' | 'tokens' | 'data' | 'invites';
+export type AccountSettingsTab = 'profile' | 'password' | 'tokens' | 'data' | 'users' | 'invites';
 
 @Service()
 export class AccountService {
@@ -65,7 +65,7 @@ export class AccountService {
       await import('../../../features/account-settings-dialog/account-settings-dialog.component');
     return this.dialog.open(AccountSettingsDialogComponent, {
       data: { initialTab },
-      width: '640px',
+      width: '720px',
       maxWidth: '95vw',
       panelClass: 'account-settings-dialog-panel',
       autoFocus: false,

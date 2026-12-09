@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { RecipeDetailDto } from '../../../core/models/recipe.models';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { AiKitchenHelperService } from '../../../core/services/ai-helpers/ai-kitchen-helper.service';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
@@ -198,6 +199,18 @@ describe('RecipeDetailComponent', () => {
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: AiKitchenHelperService, useValue: mockAiHelperService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

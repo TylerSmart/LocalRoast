@@ -125,15 +125,17 @@
             <mat-icon>edit</mat-icon>
             <span>Edit Recipe</span>
           </a>
-          <button
-            mat-menu-item
-            class="delete-recipe-menu-item destructive-menu-item"
-            (click)="deleteRecipe()"
-            aria-label="Delete recipe"
-          >
-            <mat-icon>delete</mat-icon>
-            <span>Delete Recipe</span>
-          </button>
+          @if (isAdmin()) {
+            <button
+              mat-menu-item
+              class="delete-recipe-menu-item destructive-menu-item"
+              (click)="deleteRecipe()"
+              aria-label="Delete recipe"
+            >
+              <mat-icon>delete</mat-icon>
+              <span>Delete Recipe</span>
+            </button>
+          }
         </mat-menu>
       </div>
     }
@@ -842,15 +844,17 @@
                       </span>
                     </div>
                   </button>
-                  <button
-                    mat-icon-button
-                    type="button"
-                    class="delete-attachment-btn"
-                    (click)="deleteAttachment(att.id, $event)"
-                    matTooltip="Delete Attachment"
-                  >
-                    <mat-icon>delete_outline</mat-icon>
-                  </button>
+                  @if (isAdmin()) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="delete-attachment-btn"
+                      (click)="deleteAttachment(att.id, $event)"
+                      matTooltip="Delete Attachment"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  }
                 </div>
               }
             </div>

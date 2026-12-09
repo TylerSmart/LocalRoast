@@ -70,6 +70,8 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPersonalAccessTokenService, PersonalAccessTokenService>();
         services.AddScoped<IUserInviteService, UserInviteService>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
+        services.AddScoped<IUserDeletionHandler, LocalRoastUserDeletionHandler>();
         services.AddScoped<IFoodCatalogService, FoodCatalogService>();
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<ICookLogService, CookLogService>();

@@ -57,10 +57,20 @@ public sealed class PersonalAccessTokenAuthenticationHandler(
             new("token_type", "pat"),
             new("pat_id", validated.TokenId.ToString()),
         };
-        if (validated.IsAdmin)
+        var effectiveRole = string.IsNullOrWhiteSpace(validated.Role)
+            ? (validated.IsAdmin ? AppRoles.Admin : AppRoles.User)
+            : validated.Role;
+
+        claims.Add(new Claim(ClaimTypes.Role, effectiveRole));
+        claims.Add(new Claim("role", effectiveRole));
+
+        if (
+            validated.IsAdmin
+            && !string.Equals(effectiveRole, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
+        )
         {
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
-            claims.Add(new Claim("role", "Admin"));
+            claims.Add(new Claim(ClaimTypes.Role, AppRoles.Admin));
+            claims.Add(new Claim("role", AppRoles.Admin));
         }
 
         var identity = new ClaimsIdentity(claims, Scheme.Name);

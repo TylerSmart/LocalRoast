@@ -5,6 +5,7 @@ import {
   OnInit,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,6 +17,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CreatedUserInviteDto, UserInviteDto } from '../../../core/models/user-invite.models';
+import { AppRoleDefinition } from '../../../core/models/user-management.models';
 import { UserInviteService } from '../../../core/services/user-invite/user-invite.service';
 
 export interface InviteExpirationOption {
@@ -28,6 +30,21 @@ export const INVITE_EXPIRATION_OPTIONS: InviteExpirationOption[] = [
   { label: '7 days', days: 7 },
   { label: '30 days', days: 30 },
   { label: '90 days', days: 90 },
+];
+
+const DEFAULT_ROLE_OPTIONS: AppRoleDefinition[] = [
+  {
+    name: 'User',
+    displayName: 'User',
+    description: 'Standard application access',
+    isAdmin: false,
+  },
+  {
+    name: 'Admin',
+    displayName: 'Admin',
+    description: 'Full administrative access, user management, and system settings',
+    isAdmin: true,
+  },
 ];
 
 @Component({
@@ -52,6 +69,13 @@ export class UserInvitesPanelComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly expirationOptions = INVITE_EXPIRATION_OPTIONS;
+
+  readonly availableRoles = input<AppRoleDefinition[]>([]);
+
+  protected readonly roleOptions = computed<AppRoleDefinition[]>(() => {
+    const provided = this.availableRoles();
+    return provided.length > 0 ? provided : DEFAULT_ROLE_OPTIONS;
+  });
 
   protected readonly invites = signal<UserInviteDto[]>([]);
   protected readonly isLoading = signal<boolean>(true);
@@ -79,6 +103,7 @@ export class UserInvitesPanelComponent implements OnInit {
   readonly inviteForm = this.fb.nonNullable.group({
     label: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     email: ['', [Validators.email, Validators.maxLength(256)]],
+    role: ['User'],
     expirationDays: [7],
   });
 
@@ -112,7 +137,7 @@ export class UserInvitesPanelComponent implements OnInit {
       return;
     }
 
-    const { label, email, expirationDays } = this.inviteForm.getRawValue();
+    const { label, email, role, expirationDays } = this.inviteForm.getRawValue();
     const trimmedEmail = email.trim();
 
     this.isCreating.set(true);
@@ -121,6 +146,7 @@ export class UserInvitesPanelComponent implements OnInit {
         label: label.trim(),
         email: trimmedEmail.length > 0 ? trimmedEmail : null,
         expirationDays,
+        role,
       })
       .subscribe({
         next: (created) => {
@@ -130,7 +156,7 @@ export class UserInvitesPanelComponent implements OnInit {
             created.invite,
             ...list.filter((item) => item.id !== created.invite.id),
           ]);
-          this.inviteForm.reset({ label: '', email: '', expirationDays: 7 });
+          this.inviteForm.reset({ label: '', email: '', role: 'User', expirationDays: 7 });
           this.snackBar.open('Invitation link generated.', 'Close', {
             duration: 4000,
           });

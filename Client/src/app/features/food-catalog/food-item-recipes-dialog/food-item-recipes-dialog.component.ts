@@ -27,6 +27,7 @@ import {
   UnlinkFoodItemRecipesResultDto,
 } from '../../../core/models/food-catalog.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 
 export interface FoodItemRecipesDialogData {
   foodItem: FoodItemDto;
@@ -86,6 +87,8 @@ export class FoodItemRecipesDialogComponent implements OnInit {
   protected readonly data = inject<FoodItemRecipesDialogData>(MAT_DIALOG_DATA);
   protected readonly dialogRef = inject(MatDialogRef<FoodItemRecipesDialogComponent>);
   private readonly foodCatalogService = inject(FoodCatalogService);
+  private readonly authService = inject(AuthService);
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 

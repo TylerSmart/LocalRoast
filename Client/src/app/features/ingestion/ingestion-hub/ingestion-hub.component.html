@@ -38,36 +38,38 @@
         Import recipes from web URLs, pasted text, photos, or PDFs using local LLM extraction.
       </p>
     </div>
-    <div class="header-actions">
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="toggleIngestionState()"
-        [disabled]="isTogglingIngestion()"
-        [class.paused-btn]="!isIngestionEnabled()"
-        class="toggle-ingestion-btn"
-        [matTooltip]="
-          isIngestionEnabled()
-            ? 'Pause LLM background ingestion'
-            : 'Resume LLM background ingestion'
-        "
-        aria-label="Toggle LLM background ingestion"
-      >
-        <mat-icon>{{ isIngestionEnabled() ? 'pause_circle' : 'play_circle' }}</mat-icon>
-        <span>{{ isIngestionEnabled() ? 'Pause Ingestion' : 'Resume Ingestion' }}</span>
-      </button>
+    @if (isAdmin()) {
+      <div class="header-actions">
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="toggleIngestionState()"
+          [disabled]="isTogglingIngestion()"
+          [class.paused-btn]="!isIngestionEnabled()"
+          class="toggle-ingestion-btn"
+          [matTooltip]="
+            isIngestionEnabled()
+              ? 'Pause LLM background ingestion'
+              : 'Resume LLM background ingestion'
+          "
+          aria-label="Toggle LLM background ingestion"
+        >
+          <mat-icon>{{ isIngestionEnabled() ? 'pause_circle' : 'play_circle' }}</mat-icon>
+          <span>{{ isIngestionEnabled() ? 'Pause Ingestion' : 'Resume Ingestion' }}</span>
+        </button>
 
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="openLlmSettings()"
-        class="llm-settings-btn"
-        aria-label="Open LLM provider settings"
-      >
-        <mat-icon>smart_toy</mat-icon>
-        <span>LLM Settings</span>
-      </button>
-    </div>
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="openLlmSettings()"
+          class="llm-settings-btn"
+          aria-label="Open LLM provider settings"
+        >
+          <mat-icon>smart_toy</mat-icon>
+          <span>LLM Settings</span>
+        </button>
+      </div>
+    }
   </div>
 
   @if (!isIngestionEnabled()) {
@@ -90,17 +92,19 @@
           }
         </div>
       </div>
-      <button
-        mat-flat-button
-        color="warn"
-        type="button"
-        class="banner-resume-btn"
-        (click)="toggleIngestionState()"
-        [disabled]="isTogglingIngestion()"
-      >
-        <mat-icon>play_circle</mat-icon>
-        <span>Resume</span>
-      </button>
+      @if (isAdmin()) {
+        <button
+          mat-flat-button
+          color="warn"
+          type="button"
+          class="banner-resume-btn"
+          (click)="toggleIngestionState()"
+          [disabled]="isTogglingIngestion()"
+        >
+          <mat-icon>play_circle</mat-icon>
+          <span>Resume</span>
+        </button>
+      }
     </div>
   }
 
@@ -519,10 +523,12 @@
         </div>
       </div>
       <div class="banner-actions">
-        <button mat-stroked-button type="button" (click)="openLlmSettings()">
-          <mat-icon>settings</mat-icon>
-          <span>LLM Settings</span>
-        </button>
+        @if (isAdmin()) {
+          <button mat-stroked-button type="button" (click)="openLlmSettings()">
+            <mat-icon>settings</mat-icon>
+            <span>LLM Settings</span>
+          </button>
+        }
         <button
           mat-flat-button
           color="primary"

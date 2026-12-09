@@ -4,7 +4,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { FoodItemDto, FoodItemQueryParameters } from '../../../core/models/food-catalog.models';
+import { signal } from '@angular/core';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { FoodCatalogComponent } from './food-catalog.component';
 
 describe('FoodCatalogComponent', () => {
@@ -84,6 +86,18 @@ describe('FoodCatalogComponent', () => {
         { provide: FoodCatalogService, useValue: mockCatalogService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -235,6 +249,18 @@ describe('FoodCatalogComponent', () => {
         { provide: FoodCatalogService, useValue: mockCatalogService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -340,6 +366,18 @@ describe('FoodCatalogComponent', () => {
         { provide: FoodCatalogService, useValue: mockCatalogService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

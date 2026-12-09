@@ -6,12 +6,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class UserInviteService(AppDbContext dbContext, TimeProvider? timeProvider = null)
-    : IUserInviteService
+public sealed class UserInviteService(
+    AppDbContext dbContext,
+    TimeProvider? timeProvider = null,
+    IRoleCatalog? roleCatalog = null
+) : IUserInviteService
 {
     private const int MaxActiveInvites = 50;
     private static readonly EmailAddressAttribute EmailValidator = new();
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly IRoleCatalog _roleCatalog = roleCatalog ?? new DefaultRoleCatalog();
 
     public async Task<IReadOnlyList<UserInviteDto>> GetInvitesAsync(
         Guid adminUserId,
@@ -74,6 +78,15 @@ public sealed class UserInviteService(AppDbContext dbContext, TimeProvider? time
             );
         }
 
+        var requestedRole = string.IsNullOrWhiteSpace(request.Role) ? AppRoles.User : request.Role;
+        if (!_roleCatalog.TryGetRole(requestedRole, out var roleDefinition))
+        {
+            throw new DomainValidationException(
+                "The selected role is not valid for this application.",
+                "Invalid role"
+            );
+        }
+
         var now = _timeProvider.GetUtcNow();
         var activeCount = await dbContext.UserInvites.CountAsync(
             i => i.RevokedAt == null && i.RedeemedAt == null && i.ExpiresAt > now,
@@ -116,6 +129,7 @@ public sealed class UserInviteService(AppDbContext dbContext, TimeProvider? time
             Label = trimmedLabel,
             Email = trimmedEmail,
             NormalizedEmail = normalizedEmail,
+            Role = roleDefinition.Name,
             TokenPrefix = generated.TokenPrefix,
             TokenHash = generated.TokenHash,
             ExpiresAt = now.AddDays(request.ExpirationDays),
@@ -196,7 +210,10 @@ public sealed class UserInviteService(AppDbContext dbContext, TimeProvider? time
             throw new NotFoundException("The authenticated user could not be found.");
         }
 
-        if (!user.IsAdmin)
+        if (
+            !user.IsAdmin
+            && !string.Equals(user.Role, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
+        )
         {
             throw new ForbiddenException(
                 "Administrator privileges are required to manage user invitations."
@@ -218,6 +235,7 @@ public sealed class UserInviteService(AppDbContext dbContext, TimeProvider? time
             RedeemedAt: invite.RedeemedAt,
             RedeemedByUsername: invite.RedeemedByUser?.Username,
             RevokedAt: invite.RevokedAt,
-            IsActive: IsInviteActive(invite, now)
+            IsActive: IsInviteActive(invite, now),
+            Role: string.IsNullOrWhiteSpace(invite.Role) ? AppRoles.User : invite.Role
         );
 }

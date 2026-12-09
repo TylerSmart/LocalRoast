@@ -36,6 +36,7 @@ import type {
   IngestionJobSummaryDto,
 } from '../../../core/models/ingestion.models';
 import { IngestionRealtimeService } from '../../../core/services/ingestion/ingestion-realtime.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { LlmSettingsService } from '../../../core/services/llm-settings/llm-settings.service';
 import {
@@ -109,6 +110,8 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   private readonly ingestionService = inject(IngestionService);
   private readonly ingestionRealtime = inject(IngestionRealtimeService);
   private readonly llmSettingsService = inject(LlmSettingsService);
+  private readonly authService = inject(AuthService);
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private initializedFromRoute = false;
   private lastRouteTabParam: string | null = null;
 
@@ -296,7 +299,9 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.setupRouteQueryParams();
-    this.loadLlmSettings();
+    if (this.isAdmin()) {
+      this.loadLlmSettings();
+    }
     this.setupPolling();
     this.setupRealtime();
   }
@@ -476,7 +481,9 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
       });
 
     this.ingestionRealtime.reconnected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.loadLlmSettings();
+      if (this.isAdmin()) {
+        this.loadLlmSettings();
+      }
       this.executeRefresh(true);
     });
 
@@ -640,6 +647,10 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   }
 
   loadLlmSettings(): void {
+    if (!this.isAdmin()) {
+      return;
+    }
+
     this.llmSettingsService
       .getSettings()
       .pipe(takeUntilDestroyed(this.destroyRef))

@@ -84,6 +84,7 @@ describe('UserInvitesPanelComponent', () => {
       label: 'Guest',
       email: 'guest@example.com',
       expirationDays: 7,
+      role: 'User',
     });
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.invite-link-value')?.textContent).toContain(

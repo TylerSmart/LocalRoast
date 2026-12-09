@@ -13,6 +13,7 @@ import type {
   LlmActiveWorkloadDto,
 } from '../../../core/models/ingestion.models';
 import { IngestionRealtimeService } from '../../../core/services/ingestion/ingestion-realtime.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { LlmSettingsService } from '../../../core/services/llm-settings/llm-settings.service';
 import { IngestionHubComponent } from './ingestion-hub.component';
@@ -231,6 +232,18 @@ describe('IngestionHubComponent', () => {
         { provide: IngestionService, useValue: mockIngestionService },
         { provide: IngestionRealtimeService, useValue: mockIngestionRealtimeService },
         { provide: LlmSettingsService, useValue: mockLlmSettingsService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -695,6 +708,18 @@ describe('IngestionHubComponent', () => {
         { provide: IngestionService, useValue: mockIngestionService },
         { provide: IngestionRealtimeService, useValue: mockIngestionRealtimeService },
         { provide: LlmSettingsService, useValue: mockLlmSettingsService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -737,6 +762,18 @@ describe('IngestionHubComponent', () => {
         { provide: IngestionService, useValue: mockIngestionService },
         { provide: IngestionRealtimeService, useValue: mockIngestionRealtimeService },
         { provide: LlmSettingsService, useValue: mockLlmSettingsService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -770,6 +807,18 @@ describe('IngestionHubComponent', () => {
         { provide: IngestionService, useValue: mockIngestionService },
         { provide: IngestionRealtimeService, useValue: mockIngestionRealtimeService },
         { provide: LlmSettingsService, useValue: mockLlmSettingsService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -818,6 +867,18 @@ describe('IngestionHubComponent', () => {
         { provide: IngestionService, useValue: mockIngestionService },
         { provide: IngestionRealtimeService, useValue: mockIngestionRealtimeService },
         { provide: LlmSettingsService, useValue: mockLlmSettingsService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

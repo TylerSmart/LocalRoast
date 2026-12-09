@@ -138,7 +138,11 @@ describe('AuthService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockUser);
 
-    expect(service.currentUser()).toEqual(mockUser);
+    expect(service.currentUser()).toEqual({
+      ...mockUser,
+      isAdmin: false,
+      role: 'User',
+    });
     expect(service.isAuthenticated()).toBe(true);
   });
 
@@ -199,6 +203,7 @@ describe('AuthService', () => {
       username: 'chef',
       themeSettings: '{"mode":"dark"}',
       isAdmin: false,
+      role: 'User',
     });
     expect(rehydrated.isAuthenticated()).toBe(true);
   });
@@ -331,6 +336,7 @@ describe('AuthService', () => {
       username: 'jwtchef',
       themeSettings: null,
       isAdmin: false,
+      role: 'User',
     });
   });
 

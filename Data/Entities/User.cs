@@ -1,3 +1,5 @@
+using App.Core.Authentication;
+
 namespace App.Data.Entities;
 
 public sealed class User : IAuditable
@@ -21,6 +23,8 @@ public sealed class User : IAuditable
     public string? ThemeSettings { get; set; }
 
     public bool IsAdmin { get; set; }
+
+    public string Role { get; set; } = AppRoles.User;
 
     public DateTimeOffset CreatedAt { get; set; }
 

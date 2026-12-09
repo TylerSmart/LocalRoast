@@ -32,5 +32,6 @@ public sealed record ValidatedPersonalAccessTokenUser(
     Guid UserId,
     string Email,
     string Username,
-    bool IsAdmin = false
+    bool IsAdmin = false,
+    string Role = AppRoles.User
 );

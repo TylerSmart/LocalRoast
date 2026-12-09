@@ -452,15 +452,17 @@
                     >
                       <mat-icon>edit</mat-icon>
                     </button>
-                    <button
-                      type="button"
-                      class="chip-manage-btn delete-btn"
-                      (click)="deleteCollection(coll, $event)"
-                      [attr.aria-label]="'Delete collection ' + coll.name"
-                      matTooltip="Delete collection"
-                    >
-                      <mat-icon>delete_outline</mat-icon>
-                    </button>
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        class="chip-manage-btn delete-btn"
+                        (click)="deleteCollection(coll, $event)"
+                        [attr.aria-label]="'Delete collection ' + coll.name"
+                        matTooltip="Delete collection"
+                      >
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    }
                   }
                 </div>
               }
@@ -584,15 +586,17 @@
                             >
                               <mat-icon>edit</mat-icon>
                             </button>
-                            <button
-                              type="button"
-                              class="chip-manage-btn delete-btn"
-                              (click)="deleteTag(tag, $event)"
-                              [attr.aria-label]="'Delete tag ' + tag.name"
-                              matTooltip="Delete tag"
-                            >
-                              <mat-icon>delete_outline</mat-icon>
-                            </button>
+                            @if (isAdmin()) {
+                              <button
+                                type="button"
+                                class="chip-manage-btn delete-btn"
+                                (click)="deleteTag(tag, $event)"
+                                [attr.aria-label]="'Delete tag ' + tag.name"
+                                matTooltip="Delete tag"
+                              >
+                                <mat-icon>delete_outline</mat-icon>
+                              </button>
+                            }
                           }
                         </div>
                       }

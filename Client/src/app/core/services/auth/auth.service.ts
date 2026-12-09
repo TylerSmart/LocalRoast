@@ -273,13 +273,15 @@ export class AuthService {
   setSession(auth: AuthResponse): void {
     const existing = this.currentUserState();
     const fallbackThemeSettings = existing?.id === auth.id ? existing.themeSettings : null;
+    const isAdmin = Boolean(auth.isAdmin);
     const nextUser: CurrentUserDto = {
       id: auth.id,
       email: auth.email,
       username: auth.username,
       themeSettings:
         auth.themeSettings !== undefined ? auth.themeSettings : (fallbackThemeSettings ?? null),
-      isAdmin: Boolean(auth.isAdmin),
+      isAdmin,
+      role: auth.role || (isAdmin ? 'Admin' : 'User'),
     };
 
     this.tokenState.set(auth.token);
@@ -302,6 +304,19 @@ export class AuthService {
     });
   }
 
+  hasRole(...roles: string[]): boolean {
+    const user = this.currentUserState();
+    if (!user) {
+      return false;
+    }
+    const effectiveRole = (user.role || (user.isAdmin ? 'Admin' : 'User')).toLowerCase();
+    return roles.some(
+      (role) =>
+        role.toLowerCase() === effectiveRole ||
+        (Boolean(user.isAdmin) && role.toLowerCase() === 'admin'),
+    );
+  }
+
   clearSession(): void {
     this.stopRecoveryTimer();
     this.bootedWhileUnreachable = false;
@@ -318,8 +333,13 @@ export class AuthService {
   }
 
   private applyLoadedUser(user: CurrentUserDto): void {
-    this.currentUserState.set(user);
-    this.writeStoredUser(user);
+    const normalized: CurrentUserDto = {
+      ...user,
+      isAdmin: Boolean(user.isAdmin),
+      role: user.role || (user.isAdmin ? 'Admin' : 'User'),
+    };
+    this.currentUserState.set(normalized);
+    this.writeStoredUser(normalized);
   }
 
   private markBackendUnreachable(): void {
@@ -412,12 +432,14 @@ export class AuthService {
         typeof parsed.email === 'string' &&
         typeof parsed.username === 'string'
       ) {
+        const isAdmin = Boolean(parsed.isAdmin);
         return {
           id: parsed.id,
           email: parsed.email,
           username: parsed.username,
           themeSettings: parsed.themeSettings ?? null,
-          isAdmin: Boolean(parsed.isAdmin),
+          isAdmin,
+          role: parsed.role || (isAdmin ? 'Admin' : 'User'),
         };
       }
     } catch {
@@ -473,6 +495,7 @@ export class AuthService {
         ) ??
         email?.split('@')[0];
       const isAdmin = this.hasAdminRoleClaim(claims);
+      const role = this.readRoleClaim(claims) ?? (isAdmin ? 'Admin' : 'User');
 
       if (id && email && username) {
         return {
@@ -481,6 +504,7 @@ export class AuthService {
           username,
           themeSettings: null,
           isAdmin,
+          role,
         };
       }
     } catch {
@@ -493,6 +517,23 @@ export class AuthService {
   private readStringClaim(claims: Record<string, unknown>, key: string): string | null {
     const value = claims[key];
     return typeof value === 'string' && value.trim().length > 0 ? value : null;
+  }
+
+  private readRoleClaim(claims: Record<string, unknown>): string | null {
+    const keys = ['role', 'roles', 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+    for (const key of keys) {
+      const value = claims[key];
+      if (typeof value === 'string' && value.trim().length > 0) {
+        return value.trim();
+      }
+      if (Array.isArray(value)) {
+        const first = value.find((item) => typeof item === 'string' && item.trim().length > 0);
+        if (typeof first === 'string') {
+          return first.trim();
+        }
+      }
+    }
+    return null;
   }
 
   private hasAdminRoleClaim(claims: Record<string, unknown>): boolean {

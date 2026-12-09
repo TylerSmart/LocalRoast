@@ -48,7 +48,7 @@ import {
   ResetAppDataDialogComponent,
   ResetAppDataDialogResult,
 } from './reset-app-data-dialog/reset-app-data-dialog.component';
-import { UserInvitesPanelComponent } from '../user-invites/user-invites-panel/user-invites-panel.component';
+import { UsersManagementPanelComponent } from '../users-management/users-management-panel/users-management-panel.component';
 
 export interface AccountSettingsDialogData {
   initialTab?: AccountSettingsTab;
@@ -89,7 +89,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
     MatTabsModule,
     MatProgressSpinnerModule,
     PersonalAccessTokensPanelComponent,
-    UserInvitesPanelComponent,
+    UsersManagementPanelComponent,
   ],
   templateUrl: './account-settings-dialog.component.html',
   styleUrl: './account-settings-dialog.component.scss',
@@ -480,6 +480,7 @@ export class AccountSettingsDialogComponent implements OnInit {
 
   private getInitialTabIndex(tab?: AccountSettingsTab): number {
     switch (tab) {
+      case 'users':
       case 'invites':
         return 4;
       case 'data':

@@ -1,3 +1,4 @@
+using App.Core.Authentication;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,6 +19,8 @@ public sealed class UserInviteConfiguration : IEntityTypeConfiguration<UserInvit
         builder.Property(i => i.Email).HasMaxLength(256);
 
         builder.Property(i => i.NormalizedEmail).HasMaxLength(256);
+
+        builder.Property(i => i.Role).IsRequired().HasMaxLength(50).HasDefaultValue(AppRoles.User);
 
         builder.Property(i => i.TokenPrefix).IsRequired().HasMaxLength(32);
 

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using App.Core.Authentication;
 using App.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,9 @@ public sealed class AdminAuthorizationHandler(IServiceScopeFactory scopeFactory)
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var isAdmin = await db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsAdmin);
+        var isAdmin = await db
+            .Users.AsNoTracking()
+            .AnyAsync(u => u.Id == userId && (u.IsAdmin || u.Role == AppRoles.Admin));
         if (isAdmin)
         {
             context.Succeed(requirement);

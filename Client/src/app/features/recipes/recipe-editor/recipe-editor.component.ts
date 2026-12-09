@@ -42,6 +42,7 @@ import {
   TagDto,
 } from '../../../core/models/taxonomy.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { MediaService } from '../../../core/services/media/media.service';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
@@ -175,6 +176,8 @@ export class RecipeEditorComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly recipeService = inject(RecipeService);
+  private readonly authService = inject(AuthService);
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private readonly catalogService = inject(FoodCatalogService);
   private readonly mediaService = inject(MediaService);
   private readonly taxonomyService = inject(TaxonomyService);

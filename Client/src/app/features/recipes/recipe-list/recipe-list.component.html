@@ -70,16 +70,18 @@
             <mat-icon>edit</mat-icon>
             <span>Edit Collection</span>
           </button>
-          <button
-            mat-menu-item
-            type="button"
-            class="delete-collection-btn destructive-menu-item"
-            (click)="deleteCollection(c, $event)"
-            [attr.aria-label]="'Delete collection ' + c.name"
-          >
-            <mat-icon>delete_outline</mat-icon>
-            <span>Delete Collection</span>
-          </button>
+          @if (isAdmin()) {
+            <button
+              mat-menu-item
+              type="button"
+              class="delete-collection-btn destructive-menu-item"
+              (click)="deleteCollection(c, $event)"
+              [attr.aria-label]="'Delete collection ' + c.name"
+            >
+              <mat-icon>delete_outline</mat-icon>
+              <span>Delete Collection</span>
+            </button>
+          }
         </mat-menu>
       </div>
     }
@@ -274,16 +276,18 @@
                             <mat-icon>edit</mat-icon>
                             <span>Edit Tag</span>
                           </button>
-                          <button
-                            mat-menu-item
-                            type="button"
-                            class="delete-tag-btn destructive-menu-item"
-                            (click)="deleteTag(t, $event)"
-                            [attr.aria-label]="'Delete tag ' + t.name"
-                          >
-                            <mat-icon>delete_outline</mat-icon>
-                            <span>Delete Tag</span>
-                          </button>
+                          @if (isAdmin()) {
+                            <button
+                              mat-menu-item
+                              type="button"
+                              class="delete-tag-btn destructive-menu-item"
+                              (click)="deleteTag(t, $event)"
+                              [attr.aria-label]="'Delete tag ' + t.name"
+                            >
+                              <mat-icon>delete_outline</mat-icon>
+                              <span>Delete Tag</span>
+                            </button>
+                          }
                         </mat-menu>
                       </div>
                     }

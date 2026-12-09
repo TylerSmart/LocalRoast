@@ -139,7 +139,7 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="dialog-actions">
-  @if (recipes().length > 0 && !unlinkedResult()) {
+  @if (isAdmin() && recipes().length > 0 && !unlinkedResult()) {
     <button
       mat-stroked-button
       type="button"

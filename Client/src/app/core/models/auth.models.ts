@@ -18,6 +18,7 @@ export interface AuthResponse {
   expiresAt: string | null;
   themeSettings?: string | null;
   isAdmin?: boolean;
+  role?: string;
 }
 
 export interface CurrentUserDto {
@@ -26,6 +27,7 @@ export interface CurrentUserDto {
   username: string;
   themeSettings?: string | null;
   isAdmin?: boolean;
+  role?: string;
 }
 
 export type RegistrationMode = 'Open' | 'FirstUserOnly' | 'InviteOnly' | 'Disabled';

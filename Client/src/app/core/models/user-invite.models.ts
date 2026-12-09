@@ -12,6 +12,7 @@ export interface UserInviteDto {
   isRevoked: boolean;
   isRedeemed: boolean;
   isExpired: boolean;
+  role?: string;
 }
 
 export interface CreatedUserInviteDto {
@@ -23,4 +24,5 @@ export interface CreateUserInviteRequest {
   label: string;
   email?: string | null;
   expirationDays?: number;
+  role?: string;
 }

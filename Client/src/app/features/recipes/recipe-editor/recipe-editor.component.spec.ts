@@ -12,7 +12,9 @@ import {
 import { CollectionDto, TagDto } from '../../../core/models/taxonomy.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
 import { MediaService } from '../../../core/services/media/media.service';
+import { signal } from '@angular/core';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import { RecipeEditorComponent } from './recipe-editor.component';
 
@@ -61,6 +63,18 @@ describe('RecipeEditorComponent', () => {
         { provide: TaxonomyService, useValue: mockTaxonomyService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

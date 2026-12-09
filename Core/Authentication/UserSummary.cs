@@ -5,5 +5,6 @@ public sealed record UserSummary(
     string Email,
     string Username,
     string? ThemeSettings = null,
-    bool IsAdmin = false
+    bool IsAdmin = false,
+    string Role = AppRoles.User
 );

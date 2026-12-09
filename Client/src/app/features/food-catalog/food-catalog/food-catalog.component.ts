@@ -31,6 +31,7 @@ import {
   MergeFoodItemsResultDto,
 } from '../../../core/models/food-catalog.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import {
   parseBooleanFlagParam,
   parseEnumParam,
@@ -91,6 +92,8 @@ export class FoodCatalogComponent implements OnInit {
   );
 
   private readonly catalogService = inject(FoodCatalogService);
+  private readonly authService = inject(AuthService);
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);

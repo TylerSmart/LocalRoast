@@ -68,6 +68,16 @@
         }
       </mat-form-field>
 
+      <mat-form-field appearance="outline" class="field-role">
+        <mat-label>Assigned Role</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">shield_person</mat-icon>
+        <mat-select formControlName="role" data-testid="invite-role-select">
+          @for (role of roleOptions(); track role.name) {
+            <mat-option [value]="role.name">{{ role.displayName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
       <mat-form-field appearance="outline" class="field-expiration">
         <mat-label>Expires In</mat-label>
         <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">schedule</mat-icon>
@@ -165,6 +175,8 @@
                 @if (invite.email) {
                   <span class="invite-email-chip">{{ invite.email }}</span>
                 }
+
+                <span class="invite-role-chip">{{ invite.role || 'User' }}</span>
 
                 @if (invite.isRedeemed || invite.redeemedAt) {
                   <span class="status-badge badge-redeemed">Redeemed</span>

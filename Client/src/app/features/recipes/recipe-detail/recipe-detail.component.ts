@@ -85,6 +85,7 @@ import {
   KitchenQuestionDialogData,
 } from '../kitchen-question-dialog/kitchen-question-dialog.component';
 import { Title } from '@angular/platform-browser';
+import { AuthService } from '../../../core/services/auth/auth.service';
 
 export interface ScaledIngredientItem {
   ingredient: RecipeIngredientDto;
@@ -133,6 +134,8 @@ export class RecipeDetailComponent implements OnInit {
   private readonly foodCatalogService = inject(FoodCatalogService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly authService = inject(AuthService);
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   protected readonly aiHelper = inject(AiKitchenHelperService);
   private readonly title = inject(Title);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);

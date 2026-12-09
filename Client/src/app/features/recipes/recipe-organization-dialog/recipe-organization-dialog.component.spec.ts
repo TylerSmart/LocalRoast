@@ -3,7 +3,9 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { of } from 'rxjs';
 import { RecipeDetailDto } from '../../../core/models/recipe.models';
 import { CollectionDto, TagDto } from '../../../core/models/taxonomy.models';
+import { signal } from '@angular/core';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import {
   RecipeOrganizationDialogComponent,
@@ -66,6 +68,18 @@ describe('RecipeOrganizationDialogComponent', () => {
         { provide: MatDialog, useValue: { open: vi.fn() } },
         { provide: TaxonomyService, useValue: mockTaxonomyService },
         { provide: RecipeService, useValue: mockRecipeService },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

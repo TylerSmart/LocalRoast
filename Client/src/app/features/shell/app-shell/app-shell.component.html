@@ -215,11 +215,11 @@
         @if (authService.currentUser()?.isAdmin) {
           <button
             mat-menu-item
-            data-testid="user-invites-menu-item"
-            (click)="accountService.openAccountSettingsDialog('invites')"
+            data-testid="users-menu-item"
+            (click)="accountService.openAccountSettingsDialog('users')"
           >
-            <mat-icon>person_add</mat-icon>
-            <span>User Invites</span>
+            <mat-icon>group</mat-icon>
+            <span>Users</span>
           </button>
         }
         <button mat-menu-item (click)="accountService.openAccountSettingsDialog()">

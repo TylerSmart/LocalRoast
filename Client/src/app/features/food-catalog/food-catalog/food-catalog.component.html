@@ -8,15 +8,17 @@
       </p>
     </div>
     <div class="header-actions">
-      <button
-        mat-stroked-button
-        class="merge-duplicates-btn"
-        (click)="openMergeDialog()"
-        aria-label="Merge duplicate food items"
-      >
-        <mat-icon>call_merge</mat-icon>
-        <span>Merge Duplicates</span>
-      </button>
+      @if (isAdmin()) {
+        <button
+          mat-stroked-button
+          class="merge-duplicates-btn"
+          (click)="openMergeDialog()"
+          aria-label="Merge duplicate food items"
+        >
+          <mat-icon>call_merge</mat-icon>
+          <span>Merge Duplicates</span>
+        </button>
+      }
       <button
         mat-flat-button
         color="primary"
@@ -152,74 +154,76 @@
         }
       </div>
     } @else {
-      <!-- Multi-Select & Bulk Actions Bar -->
-      <div
-        class="catalog-selection-bar"
-        [class.has-selection]="selectedCount() > 0"
-        data-testid="food-catalog-selection-bar"
-      >
-        <div class="selection-bar-left">
-          <mat-checkbox
-            data-testid="food-catalog-select-all"
-            [checked]="allVisibleSelected()"
-            [indeterminate]="someVisibleSelected()"
-            (change)="toggleSelectAllOnPage($event.checked)"
-            [disabled]="isBulkDeleting()"
-          >
-            @if (selectedCount() > 0) {
-              <span>{{ selectedCount() }} selected</span>
-            } @else {
-              <span>Select all on page</span>
-            }
-          </mat-checkbox>
-
-          @if (unusedOnPageCount() > 0) {
-            <button
-              mat-stroked-button
-              type="button"
-              class="select-unused-btn"
-              data-testid="food-catalog-select-unused"
-              (click)="selectUnusedOnPage()"
+      @if (isAdmin()) {
+        <!-- Multi-Select & Bulk Actions Bar -->
+        <div
+          class="catalog-selection-bar"
+          [class.has-selection]="selectedCount() > 0"
+          data-testid="food-catalog-selection-bar"
+        >
+          <div class="selection-bar-left">
+            <mat-checkbox
+              data-testid="food-catalog-select-all"
+              [checked]="allVisibleSelected()"
+              [indeterminate]="someVisibleSelected()"
+              (change)="toggleSelectAllOnPage($event.checked)"
               [disabled]="isBulkDeleting()"
             >
-              <mat-icon>filter_none</mat-icon>
-              <span>Select unused ({{ unusedOnPageCount() }})</span>
-            </button>
+              @if (selectedCount() > 0) {
+                <span>{{ selectedCount() }} selected</span>
+              } @else {
+                <span>Select all on page</span>
+              }
+            </mat-checkbox>
+
+            @if (unusedOnPageCount() > 0) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="select-unused-btn"
+                data-testid="food-catalog-select-unused"
+                (click)="selectUnusedOnPage()"
+                [disabled]="isBulkDeleting()"
+              >
+                <mat-icon>filter_none</mat-icon>
+                <span>Select unused ({{ unusedOnPageCount() }})</span>
+              </button>
+            }
+          </div>
+
+          @if (selectedCount() > 0) {
+            <div class="selection-bar-actions">
+              <button
+                mat-button
+                type="button"
+                data-testid="food-catalog-clear-selection"
+                (click)="clearSelection()"
+                [disabled]="isBulkDeleting()"
+              >
+                Clear
+              </button>
+              <button
+                mat-flat-button
+                type="button"
+                class="delete-selected-btn"
+                data-testid="food-catalog-delete-selected"
+                (click)="deleteSelectedItems()"
+                [disabled]="isBulkDeleting()"
+                [attr.aria-label]="'Delete ' + selectedCount() + ' selected food items'"
+              >
+                @if (isBulkDeleting()) {
+                  <mat-spinner diameter="16" class="inline-spinner"></mat-spinner>
+                } @else {
+                  <mat-icon>delete</mat-icon>
+                }
+                <span>{{
+                  isBulkDeleting() ? 'Deleting...' : 'Delete Selected (' + selectedCount() + ')'
+                }}</span>
+              </button>
+            </div>
           }
         </div>
-
-        @if (selectedCount() > 0) {
-          <div class="selection-bar-actions">
-            <button
-              mat-button
-              type="button"
-              data-testid="food-catalog-clear-selection"
-              (click)="clearSelection()"
-              [disabled]="isBulkDeleting()"
-            >
-              Clear
-            </button>
-            <button
-              mat-flat-button
-              type="button"
-              class="delete-selected-btn"
-              data-testid="food-catalog-delete-selected"
-              (click)="deleteSelectedItems()"
-              [disabled]="isBulkDeleting()"
-              [attr.aria-label]="'Delete ' + selectedCount() + ' selected food items'"
-            >
-              @if (isBulkDeleting()) {
-                <mat-spinner diameter="16" class="inline-spinner"></mat-spinner>
-              } @else {
-                <mat-icon>delete</mat-icon>
-              }
-              <span>{{
-                isBulkDeleting() ? 'Deleting...' : 'Delete Selected (' + selectedCount() + ')'
-              }}</span>
-            </button>
-          </div>
-        }
-      </div>
+      }
 
       <!-- Food Items List -->
       <div class="catalog-grid">
@@ -231,15 +235,17 @@
           >
             <div class="item-content">
               <div class="item-header">
-                <mat-checkbox
-                  class="item-select-checkbox"
-                  data-testid="food-item-select-checkbox"
-                  [checked]="isSelected(item.id)"
-                  [disabled]="isBulkDeleting()"
-                  (keydown)="onCheckboxKeyDown($event)"
-                  (change)="toggleItemSelection(item, $event.checked)"
-                  [aria-label]="'Select ' + item.name"
-                ></mat-checkbox>
+                @if (isAdmin()) {
+                  <mat-checkbox
+                    class="item-select-checkbox"
+                    data-testid="food-item-select-checkbox"
+                    [checked]="isSelected(item.id)"
+                    [disabled]="isBulkDeleting()"
+                    (keydown)="onCheckboxKeyDown($event)"
+                    (change)="toggleItemSelection(item, $event.checked)"
+                    [aria-label]="'Select ' + item.name"
+                  ></mat-checkbox>
+                }
                 <div class="name-block">
                   <h3 class="item-name">{{ item.name }}</h3>
                   <span class="item-category" data-testid="food-item-category">
@@ -333,16 +339,18 @@
                     <mat-icon>more_vert</mat-icon>
                   </button>
                   <mat-menu #foodItemMenu="matMenu" xPosition="before">
-                    <button
-                      mat-menu-item
-                      type="button"
-                      class="merge-item-btn"
-                      (click)="openMergeDialog(item)"
-                      aria-label="Merge duplicate items into this"
-                    >
-                      <mat-icon>call_merge</mat-icon>
-                      <span>Merge Duplicates</span>
-                    </button>
+                    @if (isAdmin()) {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        class="merge-item-btn"
+                        (click)="openMergeDialog(item)"
+                        aria-label="Merge duplicate items into this"
+                      >
+                        <mat-icon>call_merge</mat-icon>
+                        <span>Merge Duplicates</span>
+                      </button>
+                    }
                     <button
                       mat-menu-item
                       type="button"
@@ -353,17 +361,19 @@
                       <mat-icon>edit</mat-icon>
                       <span>Edit Item</span>
                     </button>
-                    <mat-divider></mat-divider>
-                    <button
-                      mat-menu-item
-                      type="button"
-                      class="delete-food-item-btn destructive-menu-item"
-                      (click)="deleteItem(item)"
-                      aria-label="Delete food item"
-                    >
-                      <mat-icon>delete</mat-icon>
-                      <span>Delete Item</span>
-                    </button>
+                    @if (isAdmin()) {
+                      <mat-divider></mat-divider>
+                      <button
+                        mat-menu-item
+                        type="button"
+                        class="delete-food-item-btn destructive-menu-item"
+                        (click)="deleteItem(item)"
+                        aria-label="Delete food item"
+                      >
+                        <mat-icon>delete</mat-icon>
+                        <span>Delete Item</span>
+                      </button>
+                    }
                   </mat-menu>
                 </div>
               </div>

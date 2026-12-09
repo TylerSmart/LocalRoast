@@ -39,6 +39,7 @@ import {
   TagDto,
 } from '../../../core/models/taxonomy.models';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import { formatMinutes } from '../../../core/utils/culinary-math';
 import {
@@ -119,6 +120,8 @@ export class RecipeListComponent implements OnInit {
   }
 
   private readonly recipeService = inject(RecipeService);
+  private readonly authService = inject(AuthService);
+  readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private readonly taxonomyService = inject(TaxonomyService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);

@@ -13,12 +13,14 @@ public sealed class AuthService(
     IOidcService oidcService,
     IOptions<JwtOptions> jwtOptions,
     IOptions<RegistrationOptions> registrationOptions,
-    TimeProvider? timeProvider = null
+    TimeProvider? timeProvider = null,
+    IRoleCatalog? roleCatalog = null
 ) : IAuthService
 {
     private readonly JwtOptions _jwtOptions = jwtOptions.Value;
     private readonly RegistrationOptions _registrationOptions = registrationOptions.Value;
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly IRoleCatalog _roleCatalog = roleCatalog ?? new DefaultRoleCatalog();
 
     public IReadOnlyList<AuthProviderDto> GetAuthProviders()
     {
@@ -197,6 +199,7 @@ public sealed class AuthService(
 
         var now = _timeProvider.GetUtcNow();
         var passwordHash = passwordHasher.HashPassword(request.Password);
+        var (assignedRole, assignedIsAdmin) = ResolveAssignedRole(hasAnyUser, inviteToRedeem);
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -205,12 +208,8 @@ public sealed class AuthService(
             Username = request.Username.Trim(),
             NormalizedUsername = normalizedUsername,
             PasswordHash = passwordHash,
-            IsAdmin =
-                !hasAnyUser
-                || (
-                    _registrationOptions.Mode == RegistrationMode.Open
-                    && _registrationOptions.GrantAdminOnOpenRegistration
-                ),
+            Role = assignedRole,
+            IsAdmin = assignedIsAdmin,
             CreatedAt = now,
             CreatedBy = "System",
             ModifiedAt = now,
@@ -227,12 +226,14 @@ public sealed class AuthService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        var role = ResolveEffectiveRole(user);
         var userSummary = new UserSummary(
             user.Id,
             user.Email,
             user.Username,
             user.ThemeSettings,
-            user.IsAdmin
+            user.IsAdmin,
+            role
         );
         var token = jwtTokenService.GenerateToken(userSummary);
 
@@ -243,7 +244,8 @@ public sealed class AuthService(
             Username: user.Username,
             ExpiresAt: GetExpiresAt(),
             ThemeSettings: user.ThemeSettings,
-            IsAdmin: user.IsAdmin
+            IsAdmin: user.IsAdmin,
+            Role: role
         );
     }
 
@@ -273,12 +275,14 @@ public sealed class AuthService(
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        var role = ResolveEffectiveRole(user);
         var userSummary = new UserSummary(
             user.Id,
             user.Email,
             user.Username,
             user.ThemeSettings,
-            user.IsAdmin
+            user.IsAdmin,
+            role
         );
         var token = jwtTokenService.GenerateToken(userSummary);
 
@@ -289,7 +293,8 @@ public sealed class AuthService(
             Username: user.Username,
             ExpiresAt: GetExpiresAt(),
             ThemeSettings: user.ThemeSettings,
-            IsAdmin: user.IsAdmin
+            IsAdmin: user.IsAdmin,
+            Role: role
         );
     }
 
@@ -312,7 +317,8 @@ public sealed class AuthService(
             user.Email,
             user.Username,
             user.ThemeSettings,
-            user.IsAdmin
+            user.IsAdmin,
+            ResolveEffectiveRole(user)
         );
     }
 
@@ -359,7 +365,8 @@ public sealed class AuthService(
             Username: userSummary.Username,
             ExpiresAt: GetExpiresAt(),
             ThemeSettings: userSummary.ThemeSettings,
-            IsAdmin: userSummary.IsAdmin
+            IsAdmin: userSummary.IsAdmin,
+            Role: userSummary.Role
         );
     }
 
@@ -412,7 +419,8 @@ public sealed class AuthService(
                 user.Email,
                 user.Username,
                 user.ThemeSettings,
-                user.IsAdmin
+                user.IsAdmin,
+                ResolveEffectiveRole(user)
             );
         }
 
@@ -447,6 +455,7 @@ public sealed class AuthService(
         }
 
         var now = _timeProvider.GetUtcNow();
+        var (assignedRole, assignedIsAdmin) = ResolveAssignedRole(hasAnyUser, inviteToRedeem);
         user = new User
         {
             Id = Guid.NewGuid(),
@@ -457,12 +466,8 @@ public sealed class AuthService(
             ExternalProvider = principal.Provider,
             ExternalSubjectId = principal.SubjectId,
             PasswordHash = string.Empty,
-            IsAdmin =
-                !hasAnyUser
-                || (
-                    _registrationOptions.Mode == RegistrationMode.Open
-                    && _registrationOptions.GrantAdminOnOpenRegistration
-                ),
+            Role = assignedRole,
+            IsAdmin = assignedIsAdmin,
             CreatedAt = now,
             CreatedBy = principal.Provider,
             ModifiedAt = now,
@@ -484,7 +489,8 @@ public sealed class AuthService(
             user.Email,
             user.Username,
             user.ThemeSettings,
-            user.IsAdmin
+            user.IsAdmin,
+            ResolveEffectiveRole(user)
         );
     }
 
@@ -616,10 +622,52 @@ public sealed class AuthService(
         if (earliestUserId == user.Id)
         {
             user.IsAdmin = true;
+            user.Role = AppRoles.Admin;
             return true;
         }
 
         return false;
+    }
+
+    private (string Role, bool IsAdmin) ResolveAssignedRole(
+        bool hasAnyUser,
+        UserInvite? inviteToRedeem
+    )
+    {
+        if (
+            !hasAnyUser
+            || (
+                _registrationOptions.Mode == RegistrationMode.Open
+                && _registrationOptions.GrantAdminOnOpenRegistration
+            )
+        )
+        {
+            return (AppRoles.Admin, true);
+        }
+
+        if (inviteToRedeem is not null)
+        {
+            var roleDef = _roleCatalog.GetRequiredRoleOrDefault(inviteToRedeem.Role);
+            return (roleDef.Name, roleDef.IsAdmin);
+        }
+
+        return (AppRoles.User, false);
+    }
+
+    private static string ResolveEffectiveRole(User user)
+    {
+        if (
+            user.IsAdmin
+            && (
+                string.IsNullOrWhiteSpace(user.Role)
+                || string.Equals(user.Role, AppRoles.User, StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            return AppRoles.Admin;
+        }
+
+        return string.IsNullOrWhiteSpace(user.Role) ? AppRoles.User : user.Role;
     }
 
     private DateTimeOffset? GetExpiresAt() =>

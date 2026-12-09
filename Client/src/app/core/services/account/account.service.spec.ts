@@ -103,7 +103,7 @@ describe('AccountService', () => {
       expect.anything(),
       expect.objectContaining({
         data: { initialTab: 'profile' },
-        width: '640px',
+        width: '720px',
       }),
     );
   });
@@ -157,7 +157,7 @@ describe('AccountService', () => {
       expect.anything(),
       expect.objectContaining({
         data: { initialTab: 'tokens' },
-        width: '640px',
+        width: '720px',
       }),
     );
   });

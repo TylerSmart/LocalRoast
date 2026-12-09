@@ -35,10 +35,20 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
 
-        if (user.IsAdmin)
+        var effectiveRole = string.IsNullOrWhiteSpace(user.Role)
+            ? (user.IsAdmin ? AppRoles.Admin : AppRoles.User)
+            : user.Role;
+
+        claims.Add(new Claim(ClaimTypes.Role, effectiveRole));
+        claims.Add(new Claim("role", effectiveRole));
+
+        if (
+            user.IsAdmin
+            && !string.Equals(effectiveRole, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
+        )
         {
-            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
-            claims.Add(new Claim("role", "Admin"));
+            claims.Add(new Claim(ClaimTypes.Role, AppRoles.Admin));
+            claims.Add(new Claim("role", AppRoles.Admin));
         }
 
         DateTime? expires =

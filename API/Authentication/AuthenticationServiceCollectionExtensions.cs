@@ -28,6 +28,10 @@ public static class AuthenticationServiceCollectionExtensions
             Microsoft.AspNetCore.Authorization.IAuthorizationHandler,
             AdminAuthorizationHandler
         >();
+        services.AddSingleton<
+            Microsoft.AspNetCore.Authorization.IAuthorizationHandler,
+            RoleAuthorizationHandler
+        >();
         services.AddMemoryCache();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));

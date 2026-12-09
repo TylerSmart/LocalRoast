@@ -4,7 +4,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { FoodItemDto, FoodItemRecipeUsageDto } from '../../../core/models/food-catalog.models';
+import { signal } from '@angular/core';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AuthService } from '../../../core/services/auth/auth.service';
 import {
   FoodItemRecipesDialogComponent,
   FoodItemRecipesDialogData,
@@ -97,6 +99,18 @@ describe('FoodItemRecipesDialogComponent', () => {
         { provide: FoodCatalogService, useValue: mockCatalogService },
         { provide: Router, useValue: mockRouter },
         { provide: MatSnackBar, useValue: mockSnackBar },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({
+              id: 'u-1',
+              email: 'a@example.com',
+              username: 'alice',
+              isAdmin: true,
+              role: 'Admin',
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

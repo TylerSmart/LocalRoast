@@ -1,3 +1,4 @@
+using App.Core.Authentication;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -36,6 +37,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.ThemeSettings).HasMaxLength(4000);
 
         builder.Property(u => u.IsAdmin).IsRequired().HasDefaultValue(false);
+
+        builder.Property(u => u.Role).IsRequired().HasMaxLength(50).HasDefaultValue(AppRoles.User);
 
         builder.Property(u => u.CreatedBy).IsRequired().HasMaxLength(256);
 

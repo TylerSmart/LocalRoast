@@ -44,14 +44,18 @@ public sealed class RegistrationAndInvitesE2ETests : E2ETestBase
         );
         Assert.IsFalse(hasOverflow, "Invite-only login view must not overflow at 360px width.");
 
-        // 3. Admin opens User Invites via user menu and creates an invite link
+        // 3. Admin opens Users via user menu and creates an invite link
         await Page.Locator("button.user-profile-btn").ClickAsync();
-        var invitesMenuItem = Page.GetByTestId("user-invites-menu-item");
-        await Expect(invitesMenuItem).ToBeVisibleAsync();
-        await invitesMenuItem.ClickAsync();
+        var usersMenuItem = Page.GetByTestId("users-menu-item");
+        await Expect(usersMenuItem).ToBeVisibleAsync();
+        await usersMenuItem.ClickAsync();
 
         var accountDialog = Page.Locator("app-account-settings-dialog");
         await Expect(accountDialog).ToBeVisibleAsync();
+        var usersPanel = accountDialog.Locator("app-users-management-panel");
+        await Expect(usersPanel).ToBeVisibleAsync();
+        await Expect(usersPanel.GetByTestId("managed-user-row-owneradmin")).ToBeVisibleAsync();
+
         var invitesPanel = accountDialog.Locator("app-user-invites-panel");
         await Expect(invitesPanel).ToBeVisibleAsync();
 
@@ -86,18 +90,64 @@ public sealed class RegistrationAndInvitesE2ETests : E2ETestBase
         await Expect(strangerPage)
             .ToHaveURLAsync(new Regex(".*/recipes.*"), new() { Timeout = 15000 });
 
-        // Invited user must NOT see Admin-only User Invites menu item or Invites tab
+        // Invited user must NOT see Admin-only Users menu item or Users tab
         await strangerPage.Locator("button.user-profile-btn").ClickAsync();
-        await Expect(strangerPage.GetByTestId("user-invites-menu-item")).ToHaveCountAsync(0);
+        await Expect(strangerPage.GetByTestId("users-menu-item")).ToHaveCountAsync(0);
         await strangerPage
             .Locator("button[role='menuitem']", new() { HasText = "Account Settings" })
             .ClickAsync();
         var memberDialog = strangerPage.Locator("app-account-settings-dialog");
         await Expect(memberDialog).ToBeVisibleAsync();
-        await Expect(memberDialog.Locator(".mat-mdc-tab", new() { HasText = "Invites" }))
+        await Expect(memberDialog.Locator(".mat-mdc-tab", new() { HasText = "Users" }))
             .ToHaveCountAsync(0);
 
-        // 5. Third visitor attempting to reuse the same invite link sees error banner and blocked signup
+        // 5. Admin refreshes Users panel, sees familymember, promotes role to Admin & back to User, and checks 360px overflow
+        await accountDialog.Locator("button.close-btn").ClickAsync();
+        await Page.Locator("button.user-profile-btn").ClickAsync();
+        await Page.GetByTestId("users-menu-item").ClickAsync();
+
+        await Expect(usersPanel.GetByTestId("managed-user-row-familymember")).ToBeVisibleAsync();
+        var memberRoleSelect = usersPanel.GetByTestId("user-role-select-familymember");
+        await memberRoleSelect.ClickAsync();
+        await Page.Locator(".cdk-overlay-pane mat-option", new() { HasText = "Admin" })
+            .ClickAsync();
+        await Expect(Page.Locator(".cdk-overlay-pane mat-option")).ToHaveCountAsync(0);
+        await Expect(memberRoleSelect).ToHaveAttributeAsync("aria-disabled", "false");
+        await Expect(memberRoleSelect).ToContainTextAsync("Admin");
+        await Expect(
+                Page.Locator(
+                    "mat-snack-bar-container",
+                    new() { HasText = "Updated familymember role to Admin" }
+                )
+            )
+            .ToBeVisibleAsync();
+
+        // Demote back to User (after overlay has completely closed)
+        await memberRoleSelect.ClickAsync();
+        var userOption = Page.Locator(".cdk-overlay-pane mat-option", new() { HasText = "User" });
+        await Expect(userOption).ToBeVisibleAsync();
+        await userOption.ClickAsync();
+        await Expect(Page.Locator(".cdk-overlay-pane mat-option")).ToHaveCountAsync(0);
+        await Expect(memberRoleSelect).ToContainTextAsync("User");
+        await Expect(
+                Page.Locator(
+                    "mat-snack-bar-container",
+                    new() { HasText = "Updated familymember role to User" }
+                )
+            )
+            .ToBeVisibleAsync();
+
+        // Verify Users dialog layout at 360px mobile viewport has zero horizontal overflow
+        await Page.SetViewportSizeAsync(360, 800);
+        var dialogHasOverflow = await Page.EvaluateAsync<bool>(
+            "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+        );
+        Assert.IsFalse(
+            dialogHasOverflow,
+            "Users management view must not overflow at 360px width."
+        );
+
+        // 6. Third visitor attempting to reuse the same invite link sees error banner and blocked signup
         var (_, thirdPage) = await CreateIsolatedPageAsync("third-visitor");
         await thirdPage.GotoAsync(inviteUrl);
         await Expect(thirdPage.Locator(".error-banner"))

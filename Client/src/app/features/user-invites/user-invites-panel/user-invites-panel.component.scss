@@ -110,7 +110,7 @@
 
   .create-form {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(140px, 0.52fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(130px, 0.68fr) minmax(130px, 0.68fr);
     gap: 12px;
     align-items: start;
 
@@ -256,7 +256,8 @@
           color: var(--mat-sys-on-surface-variant);
         }
 
-        .invite-email-chip {
+        .invite-email-chip,
+        .invite-role-chip {
           font-size: 0.75rem;
           padding: 2px 8px;
           border-radius: 9999px;
@@ -264,6 +265,10 @@
           color: var(--mat-sys-on-surface-variant);
           border: 1px solid var(--mat-sys-outline-variant);
           overflow-wrap: anywhere;
+        }
+
+        .invite-role-chip {
+          font-weight: 600;
         }
 
         .status-badge {

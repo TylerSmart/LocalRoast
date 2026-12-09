@@ -32,6 +32,15 @@ public sealed class AccountService(
             return null;
         }
 
+        var role =
+            user.IsAdmin
+            && (
+                string.IsNullOrWhiteSpace(user.Role)
+                || string.Equals(user.Role, AppRoles.User, StringComparison.OrdinalIgnoreCase)
+            )
+                ? AppRoles.Admin
+                : (string.IsNullOrWhiteSpace(user.Role) ? AppRoles.User : user.Role);
+
         return new AccountDto(
             Id: user.Id,
             Email: user.Email,
@@ -39,7 +48,8 @@ public sealed class AccountService(
             HasPassword: !string.IsNullOrEmpty(user.PasswordHash),
             ExternalProvider: user.ExternalProvider,
             ThemeSettings: user.ThemeSettings,
-            IsAdmin: user.IsAdmin
+            IsAdmin: user.IsAdmin,
+            Role: role
         );
     }
 
@@ -148,7 +158,8 @@ public sealed class AccountService(
             user.Email,
             user.Username,
             user.ThemeSettings,
-            user.IsAdmin
+            user.IsAdmin,
+            user.Role
         );
     }
 
@@ -193,7 +204,8 @@ public sealed class AccountService(
             user.Email,
             user.Username,
             user.ThemeSettings,
-            user.IsAdmin
+            user.IsAdmin,
+            user.Role
         );
     }
 
@@ -235,10 +247,19 @@ public sealed class AccountService(
         string email,
         string username,
         string? themeSettings,
-        bool isAdmin
+        bool isAdmin,
+        string role
     )
     {
-        var summary = new UserSummary(id, email, username, themeSettings, isAdmin);
+        var effectiveRole =
+            isAdmin
+            && (
+                string.IsNullOrWhiteSpace(role)
+                || string.Equals(role, AppRoles.User, StringComparison.OrdinalIgnoreCase)
+            )
+                ? AppRoles.Admin
+                : (string.IsNullOrWhiteSpace(role) ? AppRoles.User : role);
+        var summary = new UserSummary(id, email, username, themeSettings, isAdmin, effectiveRole);
         var token = jwtTokenService.GenerateToken(summary);
         DateTimeOffset? expiresAt =
             _jwtOptions.ExpirationMinutes > 0
@@ -252,7 +273,8 @@ public sealed class AccountService(
             Username: username,
             ExpiresAt: expiresAt,
             ThemeSettings: themeSettings,
-            IsAdmin: isAdmin
+            IsAdmin: isAdmin,
+            Role: effectiveRole
         );
     }
 }

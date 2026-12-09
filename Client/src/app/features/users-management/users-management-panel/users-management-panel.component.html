@@ -1,0 +1,169 @@
+<div class="users-management-container">
+  <!-- Registered Users Section -->
+  <section class="users-section" data-testid="registered-users-section">
+    <div class="section-header">
+      <div class="section-heading-group">
+        <h3 class="section-title">Registered Users</h3>
+        @if (users().length > 0) {
+          <span class="count-pill">{{ users().length }}</span>
+        }
+        @if (isLoading()) {
+          <mat-spinner diameter="18"></mat-spinner>
+        }
+      </div>
+
+      @if (users().length > 2) {
+        <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+          <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
+          <input
+            matInput
+            placeholder="Filter users..."
+            [value]="searchQuery()"
+            (input)="updateSearchQuery($any($event.target).value)"
+            aria-label="Filter registered users"
+          />
+          @if (searchQuery()) {
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              aria-label="Clear user filter"
+              (click)="updateSearchQuery('')"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+        </mat-form-field>
+      }
+    </div>
+
+    <p class="section-subtitle">
+      Manage user access levels and roles across this instance. Role changes take effect
+      immediately.
+    </p>
+
+    @if (loadError()) {
+      <div class="alert-banner alert-error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ loadError() }}</span>
+        <button mat-button type="button" (click)="loadOverview()">Retry</button>
+      </div>
+    } @else if (!isLoading() && filteredUsers().length === 0) {
+      <div class="empty-users-state">
+        <mat-icon class="empty-icon" aria-hidden="true">group_off</mat-icon>
+        <p class="empty-text">No matching users found.</p>
+      </div>
+    } @else if (!isLoading()) {
+      <div class="users-list">
+        @for (user of filteredUsers(); track user.id) {
+          <div
+            class="user-row"
+            [class.is-self]="user.id === currentUserId()"
+            [attr.data-testid]="'managed-user-row-' + user.username"
+          >
+            <div class="user-identity">
+              <div class="user-avatar" aria-hidden="true">
+                {{ user.username.charAt(0).toUpperCase() }}
+              </div>
+              <div class="user-details">
+                <div class="user-name-line">
+                  <span class="user-username">{{ user.username }}</span>
+                  @if (user.id === currentUserId()) {
+                    <span class="badge badge-you">You</span>
+                  }
+                  <span class="badge badge-provider">
+                    {{ user.externalProvider || (user.hasPassword ? 'Local' : 'External') }}
+                  </span>
+                </div>
+                <span class="user-email">{{ user.email }}</span>
+                <div class="user-meta-line">
+                  <span>Joined {{ user.createdAt | date: 'mediumDate' }}</span>
+                  @if (user.activeTokenCount > 0) {
+                    <span>
+                      {{ user.activeTokenCount }} active
+                      {{ user.activeTokenCount === 1 ? 'token' : 'tokens' }}
+                    </span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="user-controls">
+              <mat-form-field
+                appearance="outline"
+                class="role-select-field"
+                subscriptSizing="dynamic"
+                [matTooltip]="
+                  user.id === currentUserId()
+                    ? 'Your own administrator role cannot be removed here'
+                    : ''
+                "
+              >
+                <mat-label>Role</mat-label>
+                <mat-select
+                  [value]="user.role"
+                  [disabled]="user.id === currentUserId() || busyUserId() === user.id"
+                  [attr.data-testid]="'user-role-select-' + user.username"
+                  [attr.aria-label]="'Role for ' + user.username"
+                  (selectionChange)="changeUserRole(user, $event.value)"
+                >
+                  @for (role of availableRoles(); track role.name) {
+                    <mat-option [value]="role.name" [matTooltip]="role.description">
+                      {{ role.displayName }}
+                    </mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              @if (pendingDeleteUserId() === user.id) {
+                <div class="delete-confirm-group">
+                  <button
+                    mat-flat-button
+                    color="warn"
+                    type="button"
+                    class="confirm-delete-btn"
+                    [attr.data-testid]="'confirm-delete-user-btn-' + user.username"
+                    [disabled]="busyUserId() === user.id"
+                    (click)="confirmDeleteUser(user)"
+                  >
+                    Remove
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="busyUserId() === user.id"
+                    (click)="cancelDeleteUser()"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              } @else {
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="btn-destructive-icon delete-user-btn"
+                  [attr.data-testid]="'delete-user-btn-' + user.username"
+                  [attr.aria-label]="'Remove user ' + user.username"
+                  [disabled]="user.id === currentUserId() || busyUserId() === user.id"
+                  [matTooltip]="
+                    user.id === currentUserId()
+                      ? 'You cannot delete your own account'
+                      : 'Remove user'
+                  "
+                  (click)="requestDeleteUser(user)"
+                >
+                  <mat-icon>person_remove</mat-icon>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Invitations Section -->
+  <section class="invitations-section" data-testid="user-invitations-section">
+    <app-user-invites-panel [availableRoles]="availableRoles()" />
+  </section>
+</div>

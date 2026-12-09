@@ -1,3 +1,5 @@
+using App.Core.Authentication;
+
 namespace App.Data.Entities;
 
 public sealed class UserInvite : IAuditable
@@ -11,6 +13,8 @@ public sealed class UserInvite : IAuditable
     public string? Email { get; set; }
 
     public string? NormalizedEmail { get; set; }
+
+    public string Role { get; set; } = AppRoles.User;
 
     public string TokenPrefix { get; set; } = string.Empty;
 

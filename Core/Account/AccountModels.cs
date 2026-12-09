@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using App.Core.Authentication;
 
 namespace App.Core.Account;
 
@@ -10,7 +11,8 @@ public sealed record AccountDto(
     bool HasPassword,
     string? ExternalProvider,
     string? ThemeSettings = null,
-    bool IsAdmin = false
+    bool IsAdmin = false,
+    string Role = AppRoles.User
 );
 
 public sealed record UpdateProfileRequest(
