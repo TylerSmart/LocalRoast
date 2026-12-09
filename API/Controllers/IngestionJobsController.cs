@@ -1,9 +1,11 @@
+using App.API.Http;
 using App.Core.Common;
 using App.Core.Exceptions;
 using App.Core.Ingestion;
 using App.Core.Recipes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -65,6 +67,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("urls")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(
         typeof(IReadOnlyList<IngestionJobSummaryDto>),
         StatusCodes.Status202Accepted
@@ -94,6 +97,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("text")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(IngestionJobSummaryDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> EnqueueRawText(
@@ -120,6 +124,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("images")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(67_108_864)]
     [ProducesResponseType(typeof(IngestionJobSummaryDto), StatusCodes.Status202Accepted)]
@@ -182,6 +187,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("pdf")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(28_311_552)]
     [ProducesResponseType(typeof(IngestionJobSummaryDto), StatusCodes.Status202Accepted)]
@@ -242,6 +248,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("pdf/bulk")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(134_217_728)]
     [ProducesResponseType(
@@ -469,6 +476,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("{id:guid}/retry")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(IngestionJobSummaryDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -553,6 +561,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("retry-waiting")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(RetryWaitingJobsResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> RetryAllWaitingJobs(CancellationToken cancellationToken)
     {
@@ -561,6 +570,7 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("retry-batch")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(RetryBatchJobsResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> RetryBatchJobs(
         [FromBody] RetryBatchJobsRequest request,
@@ -613,6 +623,13 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
     }
 
     [HttpPost("{id:guid}/submit-extraction")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(SubmitExternalExtractionResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

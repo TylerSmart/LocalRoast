@@ -1,7 +1,9 @@
+using App.API.Http;
 using App.Core.Exceptions;
 using App.Core.Ingestion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -19,6 +21,12 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpGet("model-profiles")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
     [ProducesResponseType(typeof(IReadOnlyList<LlmModelProfileDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetModelProfiles(CancellationToken cancellationToken)
     {
@@ -27,6 +35,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpPost("model-profiles")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmModelProfileDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -65,6 +80,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpPut("model-profiles/{id:guid}")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmModelProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -120,6 +142,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpDelete("model-profiles/{id:guid}")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -158,6 +187,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpPut]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmSettingsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateSettings(
@@ -184,6 +220,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpPut("workflows")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmSettingsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateWorkflows(
@@ -210,6 +253,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpPost("test")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmConnectionTestResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -248,6 +298,13 @@ public sealed class LlmSettingsController(ILlmSettingsService settingsService) :
     }
 
     [HttpPost("set-ingestion-enabled")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmSettingsDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> SetIngestionEnabled(
         [FromQuery] bool enabled,

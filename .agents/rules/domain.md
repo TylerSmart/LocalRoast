@@ -6,6 +6,16 @@
 - **Container / TrueNAS Port:** `62781:8080` (`docker-compose` production mapping).
 - **Persistent Media Path:** `/data/uploads` in production containers (`/mnt/tank/localroast/uploads` on TrueNAS Scale), storing downloaded cover photos, WebP thumbnails, cook log photos, and uploaded ingestion PDFs/images outside SQL Server.
 
+- **`User` (`IAuditable`):**
+  - Stores local credentials (`Email`, `NormalizedEmail`, `Username`, `NormalizedUsername`, `PasswordHash`), `IsAdmin` privilege flag (granted automatically to the first registered user), and optional external OIDC identity (`ExternalProvider`, `ExternalSubjectId`).
+  - Persists user-level UI preferences in `ThemeSettings` (JSON up to 4000 chars) via `AccountController` (`/api/account/theme`).
+- **`UserInvite` (`IAuditable`):**
+  - Stores single-use, expiring, SHA-256 hashed invitation tokens (`inv_...` prefix, `TokenPrefix`, `TokenHash`, optional `Email`/`NormalizedEmail`, `ExpiresAt`, `RedeemedAt`, `RedeemedByUserId`, `RevokedAt`) created by Admin users via `/api/account/invites`.
+  - Controls account onboarding when `Authentication:Registration:Mode` is `FirstUserOnly` (Production default) or `InviteOnly`.
+- **`PersonalAccessToken` (`IAuditable`):**
+  - Stores SHA-256 hashed API/MCP tokens (`lr_pat_...` prefix, `TokenPrefix`, `TokenHash`, `ExpiresAt`, `RevokedAt`, `LastUsedAt`) scoped to `UserId`.
+  - Authenticated by `PersonalAccessTokenAuthenticationHandler` for `/api/mcp` Streamable HTTP MCP endpoints and `/api/bulk-import`.
+
 ---
 
 ## 2. Built-In Shared Slices

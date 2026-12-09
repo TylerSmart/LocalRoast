@@ -87,6 +87,13 @@
         <p>{{ cardSubtitle() }}</p>
       </div>
 
+      @if (hasValidInvite()) {
+        <div class="invite-banner" role="status" data-testid="invite-verified-banner">
+          <mat-icon aria-hidden="true">mark_email_read</mat-icon>
+          <span>Invitation verified — create your account below.</span>
+        </div>
+      }
+
       @if (errorMessage()) {
         <div class="error-banner" role="alert">
           <mat-icon aria-hidden="true">error_outline</mat-icon>
@@ -101,242 +108,253 @@
         </div>
       }
 
-      <mat-tab-group
-        class="auth-tabs"
-        [selectedIndex]="selectedTabIndex()"
-        (selectedIndexChange)="onTabChange($event)"
-        mat-stretch-tabs="true"
-        [disablePagination]="true"
-        [dynamicHeight]="true"
-        animationDuration="0ms"
-      >
-        <!-- Sign In Tab -->
-        <mat-tab label="Sign In">
-          <form
-            [formGroup]="loginForm"
-            (ngSubmit)="onLoginSubmit()"
-            class="tab-form"
-            aria-label="Sign in form"
-            novalidate
-          >
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Email Address</mat-label>
-              <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
-              <input
-                matInput
-                type="email"
-                formControlName="email"
-                placeholder="you@example.com"
-                autocomplete="email"
-                required
-              />
-              @if (
-                loginForm.controls.email.hasError('required') && loginForm.controls.email.touched
-              ) {
-                <mat-error>Email is required</mat-error>
-              }
-              @if (loginForm.controls.email.hasError('email') && loginForm.controls.email.touched) {
-                <mat-error>Enter a valid email address</mat-error>
-              }
-            </mat-form-field>
+      <ng-template #signInFormTemplate>
+        <form
+          [formGroup]="loginForm"
+          (ngSubmit)="onLoginSubmit()"
+          class="tab-form"
+          aria-label="Sign in form"
+          novalidate
+        >
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Email Address</mat-label>
+            <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
+            <input
+              matInput
+              type="email"
+              formControlName="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+            @if (
+              loginForm.controls.email.hasError('required') && loginForm.controls.email.touched
+            ) {
+              <mat-error>Email is required</mat-error>
+            }
+            @if (loginForm.controls.email.hasError('email') && loginForm.controls.email.touched) {
+              <mat-error>Enter a valid email address</mat-error>
+            }
+          </mat-form-field>
 
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Password</mat-label>
-              <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">lock</mat-icon>
-              <input
-                matInput
-                [type]="hideLoginPassword() ? 'password' : 'text'"
-                formControlName="password"
-                autocomplete="current-password"
-                required
-              />
-              <button
-                mat-icon-button
-                matSuffix
-                type="button"
-                (click)="hideLoginPassword.set(!hideLoginPassword())"
-                [attr.aria-label]="hideLoginPassword() ? 'Show password' : 'Hide password'"
-                [attr.aria-pressed]="!hideLoginPassword()"
-              >
-                <mat-icon>{{ hideLoginPassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
-              </button>
-              @if (
-                loginForm.controls.password.hasError('required') &&
-                loginForm.controls.password.touched
-              ) {
-                <mat-error>Password is required</mat-error>
-              }
-            </mat-form-field>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Password</mat-label>
+            <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">lock</mat-icon>
+            <input
+              matInput
+              [type]="hideLoginPassword() ? 'password' : 'text'"
+              formControlName="password"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              (click)="hideLoginPassword.set(!hideLoginPassword())"
+              [attr.aria-label]="hideLoginPassword() ? 'Show password' : 'Hide password'"
+              [attr.aria-pressed]="!hideLoginPassword()"
+            >
+              <mat-icon>{{ hideLoginPassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+            </button>
+            @if (
+              loginForm.controls.password.hasError('required') &&
+              loginForm.controls.password.touched
+            ) {
+              <mat-error>Password is required</mat-error>
+            }
+          </mat-form-field>
 
-            <div class="form-actions">
-              <button
-                mat-flat-button
-                color="primary"
-                type="submit"
-                class="submit-btn"
-                [disabled]="authService.isLoading() || isProcessingOAuth()"
-              >
-                @if (authService.isLoading()) {
-                  <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
-                  <span>Signing in...</span>
-                } @else {
-                  <span>Sign In</span>
+          <div class="form-actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              class="submit-btn"
+              [disabled]="authService.isLoading() || isProcessingOAuth()"
+            >
+              @if (authService.isLoading()) {
+                <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+                <span>Signing in...</span>
+              } @else {
+                <span>Sign In</span>
+              }
+            </button>
+          </div>
+        </form>
+      </ng-template>
+
+      @if (canRegister()) {
+        <mat-tab-group
+          class="auth-tabs"
+          [selectedIndex]="selectedTabIndex()"
+          (selectedIndexChange)="onTabChange($event)"
+          mat-stretch-tabs="true"
+          [disablePagination]="true"
+          [dynamicHeight]="true"
+          animationDuration="0ms"
+        >
+          <!-- Sign In Tab -->
+          <mat-tab label="Sign In">
+            <ng-container *ngTemplateOutlet="signInFormTemplate" />
+          </mat-tab>
+
+          <!-- Register Tab -->
+          <mat-tab label="Create Account">
+            <form
+              [formGroup]="registerForm"
+              (ngSubmit)="onRegisterSubmit()"
+              class="tab-form"
+              aria-label="Create account form"
+              novalidate
+            >
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Username</mat-label>
+                <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">person</mat-icon>
+                <input
+                  matInput
+                  type="text"
+                  formControlName="username"
+                  placeholder="Choose a username"
+                  autocomplete="username"
+                  required
+                />
+                @if (
+                  registerForm.controls.username.hasError('required') &&
+                  registerForm.controls.username.touched
+                ) {
+                  <mat-error>Username is required</mat-error>
                 }
-              </button>
-            </div>
-          </form>
-        </mat-tab>
-
-        <!-- Register Tab -->
-        <mat-tab label="Create Account">
-          <form
-            [formGroup]="registerForm"
-            (ngSubmit)="onRegisterSubmit()"
-            class="tab-form"
-            aria-label="Create account form"
-            novalidate
-          >
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Username</mat-label>
-              <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">person</mat-icon>
-              <input
-                matInput
-                type="text"
-                formControlName="username"
-                placeholder="Choose a username"
-                autocomplete="username"
-                required
-              />
-              @if (
-                registerForm.controls.username.hasError('required') &&
-                registerForm.controls.username.touched
-              ) {
-                <mat-error>Username is required</mat-error>
-              }
-              @if (
-                registerForm.controls.username.hasError('minlength') &&
-                registerForm.controls.username.touched
-              ) {
-                <mat-error>Username must be at least 3 characters</mat-error>
-              }
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Email Address</mat-label>
-              <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
-              <input
-                matInput
-                type="email"
-                formControlName="email"
-                placeholder="you@example.com"
-                autocomplete="email"
-                required
-              />
-              @if (
-                registerForm.controls.email.hasError('required') &&
-                registerForm.controls.email.touched
-              ) {
-                <mat-error>Email is required</mat-error>
-              }
-              @if (
-                registerForm.controls.email.hasError('email') && registerForm.controls.email.touched
-              ) {
-                <mat-error>Enter a valid email address</mat-error>
-              }
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Password</mat-label>
-              <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">lock</mat-icon>
-              <input
-                matInput
-                [type]="hideRegisterPassword() ? 'password' : 'text'"
-                formControlName="password"
-                autocomplete="new-password"
-                required
-              />
-              <button
-                mat-icon-button
-                matSuffix
-                type="button"
-                (click)="hideRegisterPassword.set(!hideRegisterPassword())"
-                [attr.aria-label]="hideRegisterPassword() ? 'Show password' : 'Hide password'"
-                [attr.aria-pressed]="!hideRegisterPassword()"
-              >
-                <mat-icon>{{ hideRegisterPassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
-              </button>
-              @if (
-                registerForm.controls.password.hasError('required') &&
-                registerForm.controls.password.touched
-              ) {
-                <mat-error>Password is required</mat-error>
-              }
-              @if (
-                registerForm.controls.password.hasError('minlength') &&
-                registerForm.controls.password.touched
-              ) {
-                <mat-error>Password must be at least 6 characters</mat-error>
-              }
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Confirm Password</mat-label>
-              <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">
-                verified_user
-              </mat-icon>
-              <input
-                matInput
-                [type]="hideConfirmPassword() ? 'password' : 'text'"
-                formControlName="confirmPassword"
-                [errorStateMatcher]="confirmPasswordErrorMatcher"
-                autocomplete="new-password"
-                required
-              />
-              <button
-                mat-icon-button
-                matSuffix
-                type="button"
-                (click)="hideConfirmPassword.set(!hideConfirmPassword())"
-                [attr.aria-label]="
-                  hideConfirmPassword() ? 'Show confirm password' : 'Hide confirm password'
-                "
-                [attr.aria-pressed]="!hideConfirmPassword()"
-              >
-                <mat-icon>{{ hideConfirmPassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
-              </button>
-              @if (
-                registerForm.controls.confirmPassword.hasError('required') &&
-                registerForm.controls.confirmPassword.touched
-              ) {
-                <mat-error>Confirm your password</mat-error>
-              } @else if (
-                registerForm.hasError('passwordMismatch') &&
-                (registerForm.controls.confirmPassword.touched ||
-                  registerForm.controls.confirmPassword.dirty)
-              ) {
-                <mat-error>Passwords do not match</mat-error>
-              }
-            </mat-form-field>
-
-            <div class="form-actions">
-              <button
-                mat-flat-button
-                color="primary"
-                type="submit"
-                class="submit-btn"
-                [disabled]="authService.isLoading() || isProcessingOAuth()"
-              >
-                @if (authService.isLoading()) {
-                  <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
-                  <span>Creating Account...</span>
-                } @else {
-                  <span>Create Account</span>
+                @if (
+                  registerForm.controls.username.hasError('minlength') &&
+                  registerForm.controls.username.touched
+                ) {
+                  <mat-error>Username must be at least 3 characters</mat-error>
                 }
-              </button>
-            </div>
-          </form>
-        </mat-tab>
-      </mat-tab-group>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Email Address</mat-label>
+                <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
+                <input
+                  matInput
+                  type="email"
+                  formControlName="email"
+                  placeholder="you@example.com"
+                  autocomplete="email"
+                  required
+                />
+                @if (
+                  registerForm.controls.email.hasError('required') &&
+                  registerForm.controls.email.touched
+                ) {
+                  <mat-error>Email is required</mat-error>
+                }
+                @if (
+                  registerForm.controls.email.hasError('email') &&
+                  registerForm.controls.email.touched
+                ) {
+                  <mat-error>Enter a valid email address</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Password</mat-label>
+                <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">lock</mat-icon>
+                <input
+                  matInput
+                  [type]="hideRegisterPassword() ? 'password' : 'text'"
+                  formControlName="password"
+                  autocomplete="new-password"
+                  required
+                />
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  (click)="hideRegisterPassword.set(!hideRegisterPassword())"
+                  [attr.aria-label]="hideRegisterPassword() ? 'Show password' : 'Hide password'"
+                  [attr.aria-pressed]="!hideRegisterPassword()"
+                >
+                  <mat-icon>{{
+                    hideRegisterPassword() ? 'visibility' : 'visibility_off'
+                  }}</mat-icon>
+                </button>
+                @if (
+                  registerForm.controls.password.hasError('required') &&
+                  registerForm.controls.password.touched
+                ) {
+                  <mat-error>Password is required</mat-error>
+                }
+                @if (
+                  registerForm.controls.password.hasError('minlength') &&
+                  registerForm.controls.password.touched
+                ) {
+                  <mat-error>Password must be at least 6 characters</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Confirm Password</mat-label>
+                <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">
+                  verified_user
+                </mat-icon>
+                <input
+                  matInput
+                  [type]="hideConfirmPassword() ? 'password' : 'text'"
+                  formControlName="confirmPassword"
+                  [errorStateMatcher]="confirmPasswordErrorMatcher"
+                  autocomplete="new-password"
+                  required
+                />
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  (click)="hideConfirmPassword.set(!hideConfirmPassword())"
+                  [attr.aria-label]="
+                    hideConfirmPassword() ? 'Show confirm password' : 'Hide confirm password'
+                  "
+                  [attr.aria-pressed]="!hideConfirmPassword()"
+                >
+                  <mat-icon>{{ hideConfirmPassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+                </button>
+                @if (
+                  registerForm.controls.confirmPassword.hasError('required') &&
+                  registerForm.controls.confirmPassword.touched
+                ) {
+                  <mat-error>Confirm your password</mat-error>
+                } @else if (
+                  registerForm.hasError('passwordMismatch') &&
+                  (registerForm.controls.confirmPassword.touched ||
+                    registerForm.controls.confirmPassword.dirty)
+                ) {
+                  <mat-error>Passwords do not match</mat-error>
+                }
+              </mat-form-field>
+
+              <div class="form-actions">
+                <button
+                  mat-flat-button
+                  color="primary"
+                  type="submit"
+                  class="submit-btn"
+                  [disabled]="authService.isLoading() || isProcessingOAuth()"
+                >
+                  @if (authService.isLoading()) {
+                    <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+                    <span>Creating Account...</span>
+                  } @else {
+                    <span>Create Account</span>
+                  }
+                </button>
+              </div>
+            </form>
+          </mat-tab>
+        </mat-tab-group>
+      } @else {
+        <ng-container *ngTemplateOutlet="signInFormTemplate" />
+      }
 
       @if (externalProviders().length > 0) {
         <div class="divider">or continue with</div>
@@ -361,7 +379,11 @@
       }
 
       <div class="auth-card-footer">
-        @if (selectedTabIndex() === 0) {
+        @if (!canRegister()) {
+          <span class="registration-closed-note" data-testid="registration-closed-note">
+            {{ registrationClosedNotice() }}
+          </span>
+        } @else if (selectedTabIndex() === 0) {
           <span>New to {{ appName }}?</span>
           <button mat-button type="button" class="switch-tab-btn" (click)="onTabChange(1)">
             Create an account

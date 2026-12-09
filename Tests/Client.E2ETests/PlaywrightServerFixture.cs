@@ -13,10 +13,14 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
 
     public string ServerUrl { get; private set; } = string.Empty;
 
-    public static async Task<PlaywrightServerFixture> StartAsync()
+    public static Task<PlaywrightServerFixture> StartAsync() => StartAsync(extraArguments: null);
+
+    public static async Task<PlaywrightServerFixture> StartAsync(
+        IReadOnlyList<string>? extraArguments
+    )
     {
         var fixture = new PlaywrightServerFixture();
-        await fixture.InitializeAsync();
+        await fixture.InitializeAsync(extraArguments);
         return fixture;
     }
 
@@ -50,7 +54,7 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
         }
     }
 
-    private async Task InitializeAsync()
+    private async Task InitializeAsync(IReadOnlyList<string>? extraArguments = null)
     {
         var port = GetFreePort();
         ServerUrl = $"http://127.0.0.1:{port}";
@@ -92,11 +96,15 @@ public sealed class PlaywrightServerFixture : IAsyncDisposable
         );
         Directory.CreateDirectory(_tempUploadsPath);
 
+        var extraArgs = extraArguments is { Count: > 0 }
+            ? $" {string.Join(" ", extraArguments)}"
+            : string.Empty;
+
         var psi = new ProcessStartInfo
         {
             FileName = "dotnet",
             Arguments =
-                $"exec \"{apiDllPath}\" --urls \"{ServerUrl}\" --environment Testing --UseInMemoryDatabase=true --InMemoryDatabaseName={inMemoryDbName} --webroot \"{webRootPath}\" --Jwt:SecretKey=super-secret-key-that-is-at-least-32-bytes-long-for-tests --Jwt:Issuer=App --Jwt:Audience=App --MediaStorage:UploadsPath=\"{_tempUploadsPath}\"",
+                $"exec \"{apiDllPath}\" --urls \"{ServerUrl}\" --environment Testing --UseInMemoryDatabase=true --InMemoryDatabaseName={inMemoryDbName} --webroot \"{webRootPath}\" --Authentication:Jwt:Secret=super-secret-key-that-is-at-least-32-bytes-long-for-tests --Authentication:Jwt:Issuer=App --Authentication:Jwt:Audience=App --MediaStorage:UploadsPath=\"{_tempUploadsPath}\" --Ingestion:AllowPrivateNetworkScrapeUrls=true --Authentication:Registration:Mode=Open --Authentication:Registration:GrantAdminOnOpenRegistration=true --RateLimiting:AuthPermitLimit=1000 --RateLimiting:AuthReadPermitLimit=1000 --RateLimiting:SensitiveWritePermitLimit=1000 --RateLimiting:GlobalApiPermitLimit=5000{extraArgs}",
             WorkingDirectory = Path.Combine(solutionDir, "API"),
             UseShellExecute = false,
             CreateNoWindow = true,

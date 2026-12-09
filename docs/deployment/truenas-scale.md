@@ -115,6 +115,9 @@ services:
       # 0 = persistent sign-in until logout/browser data clear; set positive minutes for finite expiry
       Authentication__Jwt__ExpirationMinutes: 0
 
+      # Registration & Onboarding Policy (FirstUserOnly | InviteOnly | Disabled | Open)
+      Authentication__Registration__Mode: "FirstUserOnly"
+
       # Optional: External OIDC / SSO (Google, Authentik, Keycloak, Entra ID)
       # Authentication__Oidc__Enabled: "true"
       # Authentication__Oidc__ProviderName: "Google"

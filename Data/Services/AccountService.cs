@@ -38,7 +38,8 @@ public sealed class AccountService(
             Username: user.Username,
             HasPassword: !string.IsNullOrEmpty(user.PasswordHash),
             ExternalProvider: user.ExternalProvider,
-            ThemeSettings: user.ThemeSettings
+            ThemeSettings: user.ThemeSettings,
+            IsAdmin: user.IsAdmin
         );
     }
 
@@ -142,7 +143,13 @@ public sealed class AccountService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return CreateAuthResponse(user.Id, user.Email, user.Username, user.ThemeSettings);
+        return CreateAuthResponse(
+            user.Id,
+            user.Email,
+            user.Username,
+            user.ThemeSettings,
+            user.IsAdmin
+        );
     }
 
     public async Task<AuthResponse> ChangePasswordAsync(
@@ -181,7 +188,13 @@ public sealed class AccountService(
         user.PasswordHash = passwordHasher.HashPassword(request.NewPassword);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return CreateAuthResponse(user.Id, user.Email, user.Username, user.ThemeSettings);
+        return CreateAuthResponse(
+            user.Id,
+            user.Email,
+            user.Username,
+            user.ThemeSettings,
+            user.IsAdmin
+        );
     }
 
     public async Task<string> UpdateThemeSettingsAsync(
@@ -221,10 +234,11 @@ public sealed class AccountService(
         Guid id,
         string email,
         string username,
-        string? themeSettings
+        string? themeSettings,
+        bool isAdmin
     )
     {
-        var summary = new UserSummary(id, email, username, themeSettings);
+        var summary = new UserSummary(id, email, username, themeSettings, isAdmin);
         var token = jwtTokenService.GenerateToken(summary);
         DateTimeOffset? expiresAt =
             _jwtOptions.ExpirationMinutes > 0
@@ -237,7 +251,8 @@ public sealed class AccountService(
             Email: email,
             Username: username,
             ExpiresAt: expiresAt,
-            ThemeSettings: themeSettings
+            ThemeSettings: themeSettings,
+            IsAdmin: isAdmin
         );
     }
 }

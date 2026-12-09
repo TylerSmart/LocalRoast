@@ -35,6 +35,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.ThemeSettings).HasMaxLength(4000);
 
+        builder.Property(u => u.IsAdmin).IsRequired().HasDefaultValue(false);
+
         builder.Property(u => u.CreatedBy).IsRequired().HasMaxLength(256);
 
         builder.Property(u => u.ModifiedBy).IsRequired().HasMaxLength(256);

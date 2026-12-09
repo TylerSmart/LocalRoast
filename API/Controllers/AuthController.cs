@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using App.API.Http;
 using App.Core.Authentication;
 using App.Core.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -12,42 +14,85 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 {
     [HttpGet("providers")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthRead)]
     [ProducesResponseType(typeof(IReadOnlyList<AuthProviderDto>), StatusCodes.Status200OK)]
     public IActionResult GetAuthProviders()
     {
         return Ok(authService.GetAuthProviders());
     }
 
+    [HttpGet("registration-status")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthRead)]
+    [ProducesResponseType(typeof(RegistrationStatusDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRegistrationStatus(
+        [FromQuery] string? invite = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Ok(await authService.GetRegistrationStatusAsync(invite, cancellationToken));
+    }
+
     [HttpPost("external-callback")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ExternalCallback(
         [FromBody] ExternalAuthRequest request,
         CancellationToken cancellationToken
     )
     {
-        var response = await authService.ExternalCallbackAsync(request, cancellationToken);
-        if (response is null)
+        try
         {
-            return Unauthorized(
+            var response = await authService.ExternalCallbackAsync(request, cancellationToken);
+            if (response is null)
+            {
+                return Unauthorized(
+                    new ProblemDetails
+                    {
+                        Status = StatusCodes.Status401Unauthorized,
+                        Title = "External authentication failed",
+                        Detail = "Could not validate credentials with the external provider.",
+                    }
+                );
+            }
+
+            return Ok(response);
+        }
+        catch (ForbiddenException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
                 new ProblemDetails
                 {
-                    Status = StatusCodes.Status401Unauthorized,
-                    Title = "External authentication failed",
-                    Detail = "Could not validate credentials with the external provider.",
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "Registration closed",
+                    Detail = ex.Message,
                 }
             );
         }
-
-        return Ok(response);
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
     }
 
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register(
         [FromBody] RegisterRequest request,
@@ -58,6 +103,29 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         {
             var response = await authService.RegisterAsync(request, cancellationToken);
             return Ok(response);
+        }
+        catch (ForbiddenException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "Registration closed",
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
         }
         catch (ConflictException ex)
         {
@@ -74,6 +142,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login(

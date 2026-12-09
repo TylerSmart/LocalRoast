@@ -202,14 +202,26 @@
           </div>
         </div>
         <mat-divider></mat-divider>
-        <button mat-menu-item (click)="llmSettingsService.openLlmSettingsDialog()">
-          <mat-icon>smart_toy</mat-icon>
-          <span>LLM Provider Settings</span>
-        </button>
+        @if (authService.currentUser()?.isAdmin) {
+          <button mat-menu-item (click)="llmSettingsService.openLlmSettingsDialog()">
+            <mat-icon>smart_toy</mat-icon>
+            <span>LLM Provider Settings</span>
+          </button>
+        }
         <button mat-menu-item (click)="accountService.openAccountSettingsDialog('tokens')">
           <mat-icon>hub</mat-icon>
           <span>MCP &amp; API Tokens</span>
         </button>
+        @if (authService.currentUser()?.isAdmin) {
+          <button
+            mat-menu-item
+            data-testid="user-invites-menu-item"
+            (click)="accountService.openAccountSettingsDialog('invites')"
+          >
+            <mat-icon>person_add</mat-icon>
+            <span>User Invites</span>
+          </button>
+        }
         <button mat-menu-item (click)="accountService.openAccountSettingsDialog()">
           <mat-icon>manage_accounts</mat-icon>
           <span>Account Settings</span>

@@ -21,7 +21,8 @@ public sealed class IngestionService(
     IIngestionRealtimeNotifier? realtimeNotifier = null,
     IIngestionRecipePipeline? recipePipeline = null,
     IRecipeEmbeddingService? recipeEmbeddingService = null,
-    ILogger<IngestionService>? logger = null
+    ILogger<IngestionService>? logger = null,
+    IngestionUrlSecurityOptions? urlSecurityOptions = null
 ) : IIngestionService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -546,15 +547,10 @@ public sealed class IngestionService(
 
             var trimmed = urlStr.Trim();
 
-            if (
-                !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-            )
-            {
-                throw new DomainValidationException(
-                    $"Invalid URL: '{trimmed}'. URLs must begin with http:// or https://."
-                );
-            }
+            var uri = UrlSecurityValidator.ValidateHttpUrlSyntaxAndHost(
+                trimmed,
+                urlSecurityOptions?.AllowPrivateNetworkScrapeUrls ?? false
+            );
 
             var displayTitle = (uri.Host + uri.AbsolutePath).TrimEnd('/');
 

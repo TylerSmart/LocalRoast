@@ -7,6 +7,7 @@ using App.Core.Maintenance;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -50,6 +51,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
     }
 
     [HttpPut("profile")]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -111,6 +113,7 @@ public sealed class AccountController(IAccountService accountService) : Controll
     }
 
     [HttpPut("password")]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -209,8 +212,16 @@ public sealed class AccountController(IAccountService accountService) : Controll
     }
 
     [HttpPost("reset-data")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(ResetAppDataResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ResetAppData(
         [FromServices] IAppDataMaintenanceService maintenanceService,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ResetAppDataRequest? request = null,
@@ -228,9 +239,17 @@ public sealed class AccountController(IAccountService accountService) : Controll
     }
 
     [HttpGet("backup/export")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Produces("application/zip")]
     [ProducesResponseType(typeof(FileStreamResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public Task<IActionResult> ExportBackup(
         [FromServices] IAppDataMaintenanceService maintenanceService,
         [FromQuery] bool includeMedia = true,
@@ -252,6 +271,13 @@ public sealed class AccountController(IAccountService accountService) : Controll
     }
 
     [HttpPost("backup/import")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(AppDataBackupHttpHelper.MaxBackupUploadBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = AppDataBackupHttpHelper.MaxBackupUploadBytes)]

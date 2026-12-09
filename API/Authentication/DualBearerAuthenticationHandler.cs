@@ -36,7 +36,11 @@ public sealed class DualBearerAuthenticationHandler(
             token = authorizationHeader["Bearer ".Length..].Trim();
         }
         else if (
-            Request.Query.TryGetValue("access_token", out var accessTokenFromQuery)
+            (
+                Request.Path.StartsWithSegments("/hubs")
+                || Request.Path.StartsWithSegments("/api/hubs")
+            )
+            && Request.Query.TryGetValue("access_token", out var accessTokenFromQuery)
             && !string.IsNullOrWhiteSpace(accessTokenFromQuery)
         )
         {
@@ -76,9 +80,11 @@ public sealed class DualBearerAuthenticationHandler(
 
             if (string.Equals(jwt.Issuer, _jwtOptions.Issuer, StringComparison.OrdinalIgnoreCase))
             {
-                var secretKey = string.IsNullOrWhiteSpace(_jwtOptions.Secret)
-                    ? "App_Development_Super_Secret_Jwt_Key_2026!#*$"
-                    : _jwtOptions.Secret;
+                if (string.IsNullOrWhiteSpace(_jwtOptions.Secret))
+                {
+                    Logger.LogWarning("JWT secret is not configured; rejecting local JWT token.");
+                    return AuthenticateResult.Fail("JWT secret is not configured.");
+                }
 
                 var validationParameters = new TokenValidationParameters
                 {
@@ -87,7 +93,9 @@ public sealed class DualBearerAuthenticationHandler(
                     ValidateAudience = true,
                     ValidAudience = _jwtOptions.Audience,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+                    IssuerSigningKey = new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(_jwtOptions.Secret)
+                    ),
                     RequireExpirationTime = _jwtOptions.ExpirationMinutes > 0,
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromMinutes(1),
@@ -152,13 +160,18 @@ public sealed class DualBearerAuthenticationHandler(
 
     private AuthenticationTicket CreateExternalTicket(UserSummary user)
     {
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim("sub", user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim(ClaimTypes.Name, user.Username),
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new("sub", user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Name, user.Username),
         };
+
+        if (user.IsAdmin)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
+        }
 
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);

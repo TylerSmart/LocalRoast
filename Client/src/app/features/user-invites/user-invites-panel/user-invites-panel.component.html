@@ -1,0 +1,235 @@
+<div class="invites-panel-container">
+  <div class="panel-intro">
+    <p>
+      Generate single-use, expiring invitation links so trusted people can create an account when
+      public registration is closed.
+    </p>
+  </div>
+
+  <!-- One-Time Invite Link Reveal Banner -->
+  @if (inviteLinkUrl(); as link) {
+    <div class="secret-reveal-banner" role="alert">
+      <div class="banner-header">
+        <mat-icon class="warning-icon" aria-hidden="true">link</mat-icon>
+        <div class="banner-text">
+          <strong class="banner-title">Invitation Link Ready</strong>
+          <span class="banner-subtitle">
+            Share this link with the recipient now. You won't be able to view the secret link again
+            after closing this banner.
+          </span>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Dismiss invite link banner"
+          class="dismiss-btn"
+          (click)="dismissRevealBanner()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <div class="secret-value-wrapper">
+        <code class="invite-link-value">{{ link }}</code>
+        <button
+          mat-stroked-button
+          type="button"
+          class="copy-secret-btn"
+          aria-label="Copy invitation link"
+          (click)="copyInviteLink()"
+        >
+          <mat-icon>content_copy</mat-icon>
+          <span>Copy Invite Link</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Generate Invite Form -->
+  <section class="create-invite-section">
+    <h3 class="section-title">Create Invitation</h3>
+
+    @if (createError()) {
+      <div class="alert-banner alert-error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ createError() }}</span>
+      </div>
+    }
+
+    <form [formGroup]="inviteForm" (ngSubmit)="createInvite()" class="create-form">
+      <mat-form-field appearance="outline" class="field-label">
+        <mat-label>Invitation Label</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">badge</mat-icon>
+        <input matInput formControlName="label" placeholder="e.g. Family Member" maxlength="100" />
+        @if (inviteForm.controls.label.hasError('required')) {
+          <mat-error>Label is required</mat-error>
+        } @else if (inviteForm.controls.label.hasError('minlength')) {
+          <mat-error>Label must be at least 2 characters</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="field-expiration">
+        <mat-label>Expires In</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">schedule</mat-icon>
+        <mat-select formControlName="expirationDays">
+          @for (option of expirationOptions; track option.days) {
+            <mat-option [value]="option.days">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="field-email">
+        <mat-label>Restrict to Email (Optional)</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
+        <input
+          matInput
+          type="email"
+          formControlName="email"
+          placeholder="recipient@example.com"
+          maxlength="256"
+        />
+        @if (inviteForm.controls.email.hasError('email')) {
+          <mat-error>Enter a valid email address</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="form-actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          class="generate-btn"
+          [disabled]="isCreating() || inviteForm.invalid"
+        >
+          @if (isCreating()) {
+            <mat-spinner diameter="18"></mat-spinner>
+          }
+          @if (isCreating()) {
+            <span>Generating...</span>
+          }
+          @if (!isCreating()) {
+            <mat-icon>person_add</mat-icon>
+          }
+          @if (!isCreating()) {
+            <span>Generate Invite Link</span>
+          }
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Invites Inventory -->
+  <section class="invites-inventory-section">
+    <div class="inventory-header">
+      <h3 class="section-title">Issued Invitations</h3>
+      @if (invites().length > 0) {
+        <span class="invite-count-pill">{{ invites().length }}</span>
+      }
+      @if (isLoading()) {
+        <mat-spinner diameter="18"></mat-spinner>
+      }
+    </div>
+
+    @if (loadError()) {
+      <div class="alert-banner alert-error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ loadError() }}</span>
+        <button mat-button type="button" (click)="loadInvites()">Retry</button>
+      </div>
+    } @else if (!isLoading() && invites().length === 0) {
+      <div class="empty-invites-state">
+        <mat-icon class="empty-icon" aria-hidden="true">mail_lock</mat-icon>
+        <p class="empty-text">No invitations created yet.</p>
+        <p class="empty-subtext">Generate an invite link above to onboard another user.</p>
+      </div>
+    } @else {
+      <div class="invites-list">
+        @for (invite of invites(); track invite.id) {
+          <div
+            class="invite-item"
+            [class.is-revoked]="invite.isRevoked || !!invite.revokedAt"
+            [class.is-redeemed]="invite.isRedeemed || !!invite.redeemedAt"
+            [class.is-expired]="
+              invite.isExpired &&
+              !invite.isRevoked &&
+              !invite.revokedAt &&
+              !invite.isRedeemed &&
+              !invite.redeemedAt
+            "
+          >
+            <div class="invite-main-col">
+              <div class="invite-name-row">
+                <span class="invite-label">{{ invite.label }}</span>
+                <code class="invite-prefix">{{ invite.tokenPrefix }}...</code>
+
+                @if (invite.email) {
+                  <span class="invite-email-chip">{{ invite.email }}</span>
+                }
+
+                @if (invite.isRedeemed || invite.redeemedAt) {
+                  <span class="status-badge badge-redeemed">Redeemed</span>
+                } @else if (invite.isRevoked || invite.revokedAt) {
+                  <span class="status-badge badge-revoked">Revoked</span>
+                } @else if (invite.isExpired) {
+                  <span class="status-badge badge-expired">Expired</span>
+                } @else {
+                  <span class="status-badge badge-active">Active</span>
+                }
+              </div>
+
+              <div class="invite-meta-row">
+                <span class="meta-item">
+                  <span class="meta-label">Created:</span>
+                  <span>{{ invite.createdAt | date: 'mediumDate' }}</span>
+                </span>
+                <span class="meta-item">
+                  <span class="meta-label">Expires:</span>
+                  <span>{{ invite.expiresAt | date: 'mediumDate' }}</span>
+                </span>
+                @if (invite.redeemedAt) {
+                  <span class="meta-item">
+                    <span class="meta-label">Used by:</span>
+                    <span>{{ invite.redeemedByUsername || 'Registered user' }}</span>
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="invite-actions-col">
+              @if (
+                !invite.isRevoked &&
+                !invite.revokedAt &&
+                !invite.isRedeemed &&
+                !invite.redeemedAt &&
+                !invite.isExpired
+              ) {
+                <button
+                  mat-stroked-button
+                  color="warn"
+                  type="button"
+                  class="revoke-btn"
+                  aria-label="Revoke invite"
+                  [disabled]="busyInviteId() === invite.id"
+                  (click)="revokeInvite(invite)"
+                >
+                  Revoke
+                </button>
+              }
+
+              <button
+                mat-icon-button
+                type="button"
+                class="delete-btn btn-destructive-icon"
+                aria-label="Delete invite"
+                [disabled]="busyInviteId() === invite.id"
+                (click)="deleteInvite(invite)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>

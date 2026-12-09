@@ -48,15 +48,20 @@ public sealed class PersonalAccessTokenAuthenticationHandler(
             return AuthenticateResult.Fail("Invalid, revoked, or expired personal access token.");
         }
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, validated.UserId.ToString()),
-            new Claim("sub", validated.UserId.ToString()),
-            new Claim(ClaimTypes.Email, validated.Email),
-            new Claim(ClaimTypes.Name, validated.Username),
-            new Claim("token_type", "pat"),
-            new Claim("pat_id", validated.TokenId.ToString()),
+            new(ClaimTypes.NameIdentifier, validated.UserId.ToString()),
+            new("sub", validated.UserId.ToString()),
+            new(ClaimTypes.Email, validated.Email),
+            new(ClaimTypes.Name, validated.Username),
+            new("token_type", "pat"),
+            new("pat_id", validated.TokenId.ToString()),
         };
+        if (validated.IsAdmin)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
+            claims.Add(new Claim("role", "Admin"));
+        }
 
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);

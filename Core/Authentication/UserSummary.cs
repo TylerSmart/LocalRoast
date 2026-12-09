@@ -4,5 +4,6 @@ public sealed record UserSummary(
     Guid Id,
     string Email,
     string Username,
-    string? ThemeSettings = null
+    string? ThemeSettings = null,
+    bool IsAdmin = false
 );

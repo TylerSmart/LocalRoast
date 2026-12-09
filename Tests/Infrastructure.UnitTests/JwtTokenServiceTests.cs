@@ -120,4 +120,30 @@ public sealed class JwtTokenServiceTests
         var principal = service.ValidateToken(tamperedToken);
         Assert.IsNull(principal);
     }
+
+    [TestMethod]
+    public void GenerateToken_IncludesAdminRoleClaimOnlyWhenIsAdminIsTrue()
+    {
+        var service = new JwtTokenService(Options.Create(_options));
+        var adminUser = new UserSummary(
+            Guid.NewGuid(),
+            "admin@example.com",
+            "admin",
+            IsAdmin: true
+        );
+        var memberUser = new UserSummary(
+            Guid.NewGuid(),
+            "member@example.com",
+            "member",
+            IsAdmin: false
+        );
+
+        var adminPrincipal = service.ValidateToken(service.GenerateToken(adminUser));
+        Assert.IsNotNull(adminPrincipal);
+        Assert.IsTrue(adminPrincipal.IsInRole("Admin"));
+
+        var memberPrincipal = service.ValidateToken(service.GenerateToken(memberUser));
+        Assert.IsNotNull(memberPrincipal);
+        Assert.IsFalse(memberPrincipal.IsInRole("Admin"));
+    }
 }

@@ -651,7 +651,7 @@ public sealed class LocalFileMediaStorageService : IMediaStorageService
 
         Directory.CreateDirectory(cookLogsDir);
 
-        var thumbPath = Path.Combine(cookLogsDir, "$token-thumb.webp");
+        var thumbPath = Path.Combine(cookLogsDir, $"{token}-thumb.webp");
 
         using (
             var thumb = image.Clone(ctx =>
@@ -668,7 +668,7 @@ public sealed class LocalFileMediaStorageService : IMediaStorageService
             await thumb.SaveAsync(thumbPath, WebpLossyEncoder, cancellationToken);
         }
 
-        var photoPath = Path.Combine(cookLogsDir, "$token-photo.webp");
+        var photoPath = Path.Combine(cookLogsDir, $"{token}-photo.webp");
 
         if (image.Width > 1600 || image.Height > 1200)
         {
@@ -680,8 +680,8 @@ public sealed class LocalFileMediaStorageService : IMediaStorageService
         await image.SaveAsync(photoPath, WebpLossyEncoder, cancellationToken);
 
         return new UploadedCookLogPhotoDto(
-            $"/api/uploads/cook-logs/$token-photo.webp",
-            $"/api/uploads/cook-logs/$token-thumb.webp"
+            $"/api/uploads/cook-logs/{token}-photo.webp",
+            $"/api/uploads/cook-logs/{token}-thumb.webp"
         );
     }
 

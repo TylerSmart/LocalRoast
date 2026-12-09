@@ -1,14 +1,21 @@
+using App.API.Http;
 using App.Core.Exceptions;
 using App.Core.Ingestion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
 /// <summary>Saved LLM machines/providers and the model configurations that run on them.</summary>
 [ApiController]
 [Route("llm-settings")]
-[Authorize]
+[Authorize(
+    Policy = App.API
+        .Authentication
+        .AuthenticationServiceCollectionExtensions
+        .AdminAuthorizationPolicy
+)]
 public sealed class LlmConnectionsController(ILlmConnectionService connectionService)
     : ControllerBase
 {
@@ -18,6 +25,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         Ok(await connectionService.GetConnectionsAsync(cancellationToken));
 
     [HttpPost("connections")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmConnectionDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -32,6 +40,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         });
 
     [HttpPut("connections/{id:guid}")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmConnectionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -46,6 +55,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         );
 
     [HttpDelete("connections/{id:guid}")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public Task<IActionResult> DeleteConnection(Guid id, CancellationToken cancellationToken) =>
@@ -56,6 +66,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         });
 
     [HttpPost("connections/{id:guid}/test")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmConnectionTestResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public Task<IActionResult> TestConnection(Guid id, CancellationToken cancellationToken) =>
@@ -69,6 +80,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         Ok(await connectionService.GetModelConfigurationsAsync(cancellationToken));
 
     [HttpPost("model-configurations")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmModelConfigurationDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -86,6 +98,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         });
 
     [HttpPut("model-configurations/{id:guid}")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(LlmModelConfigurationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -106,6 +119,7 @@ public sealed class LlmConnectionsController(ILlmConnectionService connectionSer
         );
 
     [HttpDelete("model-configurations/{id:guid}")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public Task<IActionResult> DeleteModelConfiguration(

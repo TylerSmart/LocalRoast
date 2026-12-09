@@ -21,7 +21,7 @@ namespace App.API.Controllers;
     Policy = App.API
         .Authentication
         .AuthenticationServiceCollectionExtensions
-        .BulkImportAuthorizationPolicy
+        .BulkImportAdminAuthorizationPolicy
 )]
 public sealed class BulkImportController(
     IIngestionService ingestionService,

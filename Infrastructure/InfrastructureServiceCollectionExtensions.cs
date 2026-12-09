@@ -37,7 +37,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IIngestionLiveTracker, IngestionLiveTracker>();
         services.AddSingleton<ILlmRequestGate, LlmRequestGate>();
         services.AddScoped<IPdfIngestionInspector, PdfIngestionInspector>();
-        services.AddHttpClient<IWebRecipeScraper, WebRecipeScraper>();
+        services
+            .AddHttpClient<IWebRecipeScraper, WebRecipeScraper>()
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new HttpClientHandler { AllowAutoRedirect = false }
+            );
         services.AddHttpClient<ILlmExtractionClient, LlmExtractionClient>(client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;

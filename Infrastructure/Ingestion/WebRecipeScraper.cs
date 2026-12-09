@@ -11,7 +11,8 @@ namespace App.Infrastructure.Ingestion;
 
 public sealed class WebRecipeScraper(
     HttpClient httpClient,
-    IMediaStorageService mediaStorageService
+    IMediaStorageService mediaStorageService,
+    IngestionUrlSecurityOptions? urlSecurityOptions = null
 ) : IWebRecipeScraper
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
@@ -81,30 +82,27 @@ public sealed class WebRecipeScraper(
         CancellationToken cancellationToken = default
     )
     {
-        if (
-            string.IsNullOrWhiteSpace(url)
-            || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-        )
-        {
-            throw new DomainValidationException(
-                "Invalid URL. Must be an absolute http or https URL."
-            );
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.Add(
-            "User-Agent",
-            "Mozilla/5.0 (compatible; LocalRoast/1.0; +https://localroast.local)"
-        );
-        request.Headers.Add(
-            "Accept",
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        var allowPrivateNetworks = urlSecurityOptions?.AllowPrivateNetworkScrapeUrls ?? false;
+        var uri = await UrlSecurityValidator.ValidatePublicHttpUrlAsync(
+            url,
+            allowPrivateNetworks,
+            cancellationToken
         );
 
-        using var response = await httpClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
+        using var response = await SendGetWithValidatedRedirectsAsync(
+            uri,
+            allowPrivateNetworks,
+            req =>
+            {
+                req.Headers.Add(
+                    "User-Agent",
+                    "Mozilla/5.0 (compatible; LocalRoast/1.0; +https://localroast.local)"
+                );
+                req.Headers.Add(
+                    "Accept",
+                    "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+                );
+            },
             cancellationToken
         );
         if (!response.IsSuccessStatusCode)
@@ -203,15 +201,22 @@ public sealed class WebRecipeScraper(
                     ? absUri
                     : new Uri(uri, primaryImageUrl.Trim());
 
+                await UrlSecurityValidator.ValidatePublicHttpUrlAsync(
+                    imageUri,
+                    allowPrivateNetworks,
+                    cancellationToken
+                );
+
                 using var imgCts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                 using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken,
                     imgCts.Token
                 );
 
-                using var imgResponse = await httpClient.GetAsync(
+                using var imgResponse = await SendGetWithValidatedRedirectsAsync(
                     imageUri,
-                    HttpCompletionOption.ResponseHeadersRead,
+                    allowPrivateNetworks,
+                    null,
                     linkedCts.Token
                 );
                 if (imgResponse.IsSuccessStatusCode)
@@ -728,5 +733,50 @@ public sealed class WebRecipeScraper(
         }
 
         return cleanedNewlines;
+    }
+
+    private async Task<HttpResponseMessage> SendGetWithValidatedRedirectsAsync(
+        Uri startUri,
+        bool allowPrivateNetworks,
+        Action<HttpRequestMessage>? configureHeaders,
+        CancellationToken cancellationToken
+    )
+    {
+        const int maxRedirects = 5;
+        var currentUri = startUri;
+
+        for (var hop = 0; hop <= maxRedirects; hop++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, currentUri);
+            configureHeaders?.Invoke(request);
+
+            var response = await httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken
+            );
+
+            var statusCode = (int)response.StatusCode;
+            if (
+                statusCode is >= 300 and <= 399
+                && response.Headers.Location is { } location
+                && hop < maxRedirects
+            )
+            {
+                var nextUri = location.IsAbsoluteUri ? location : new Uri(currentUri, location);
+                response.Dispose();
+                await UrlSecurityValidator.ValidatePublicHttpUrlAsync(
+                    nextUri,
+                    allowPrivateNetworks,
+                    cancellationToken
+                );
+                currentUri = nextUri;
+                continue;
+            }
+
+            return response;
+        }
+
+        throw new DomainValidationException("Too many HTTP redirects while fetching recipe URL.");
     }
 }

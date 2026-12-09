@@ -17,6 +17,7 @@ describe('LoginComponent', () => {
     register: ReturnType<typeof vi.fn>;
     externalCallback: ReturnType<typeof vi.fn>;
     getProviders: ReturnType<typeof vi.fn>;
+    getRegistrationStatus: ReturnType<typeof vi.fn>;
   };
   let mockRouter: {
     navigateByUrl: ReturnType<typeof vi.fn>;
@@ -56,6 +57,14 @@ describe('LoginComponent', () => {
         }),
       ),
       getProviders: vi.fn().mockReturnValue(of([])),
+      getRegistrationStatus: vi.fn().mockReturnValue(
+        of({
+          mode: 'Open',
+          isRegistrationAllowed: true,
+          isPublicRegistrationOpen: true,
+          requiresInvite: false,
+        }),
+      ),
     };
 
     mockRouter = {
@@ -327,5 +336,64 @@ describe('LoginComponent', () => {
     expect(mockAuthService.login).not.toHaveBeenCalled();
     expect(component['loginForm'].controls.email.touched).toBe(true);
     expect(component['loginForm'].controls.password.touched).toBe(true);
+  });
+
+  it('hides Create Account tab and shows closed notice when registration is disallowed', () => {
+    mockAuthService.getRegistrationStatus.mockReturnValue(
+      of({
+        mode: 'FirstUserOnly',
+        isRegistrationAllowed: false,
+        isPublicRegistrationOpen: false,
+        requiresInvite: true,
+      }),
+    );
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.auth-tabs')).toBeNull();
+    expect(compiled.querySelector("form[aria-label='Create account form']")).toBeNull();
+    expect(
+      compiled.querySelector("[data-testid='registration-closed-note']")?.textContent,
+    ).toContain('Invite-only instance');
+  });
+
+  it('auto-selects Create Account tab, pre-fills lockedEmail, and submits inviteToken when ?invite= is valid', () => {
+    (
+      component as unknown as { route: { snapshot: { queryParams: Record<string, string> } } }
+    ).route.snapshot.queryParams = {
+      invite: 'inv_valid_invite_token_1234567890',
+    };
+    mockAuthService.getRegistrationStatus.mockReturnValue(
+      of({
+        mode: 'FirstUserOnly',
+        isRegistrationAllowed: true,
+        isPublicRegistrationOpen: false,
+        requiresInvite: true,
+        lockedEmail: 'invited@example.com',
+      }),
+    );
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    expect(component['selectedTabIndex']()).toBe(1);
+    expect(component['hasValidInvite']()).toBe(true);
+    expect(component['registerForm'].controls.email.value).toBe('invited@example.com');
+
+    component['registerForm'].patchValue({
+      username: 'inviteduser',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+    });
+    component.onRegisterSubmit();
+
+    expect(mockAuthService.register).toHaveBeenCalledWith({
+      username: 'inviteduser',
+      email: 'invited@example.com',
+      password: 'Password123!',
+      inviteToken: 'inv_valid_invite_token_1234567890',
+    });
   });
 });

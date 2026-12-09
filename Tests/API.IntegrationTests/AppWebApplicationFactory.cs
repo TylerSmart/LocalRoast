@@ -23,6 +23,7 @@ public class AppWebApplicationFactory : WebApplicationFactory<Program>
         );
         builder.UseSetting("Authentication:Jwt:Issuer", "App");
         builder.UseSetting("Authentication:Jwt:Audience", "App");
+        builder.UseSetting("Authentication:Registration:Mode", "Open");
         builder.UseSetting("Authentication:Oidc:Enabled", "true");
         builder.UseSetting("Authentication:Oidc:ProviderName", "TestOIDC");
         builder.UseSetting("Llm:EnableBackgroundWorker", "false");

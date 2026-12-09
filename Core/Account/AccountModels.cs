@@ -9,7 +9,8 @@ public sealed record AccountDto(
     string Username,
     bool HasPassword,
     string? ExternalProvider,
-    string? ThemeSettings = null
+    string? ThemeSettings = null,
+    bool IsAdmin = false
 );
 
 public sealed record UpdateProfileRequest(

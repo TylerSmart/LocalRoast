@@ -11,6 +11,8 @@ public static class AuthenticationServiceCollectionExtensions
     public const string McpPatScheme = "McpPat";
     public const string McpAuthorizationPolicy = "McpPersonalAccessTokenPolicy";
     public const string BulkImportAuthorizationPolicy = "BulkImportJwtOrPatPolicy";
+    public const string AdminAuthorizationPolicy = "AdminPolicy";
+    public const string BulkImportAdminAuthorizationPolicy = "BulkImportAdminJwtOrPatPolicy";
 
     public static IServiceCollection AddAppAuthentication(
         this IServiceCollection services,
@@ -22,6 +24,10 @@ public static class AuthenticationServiceCollectionExtensions
 
         services.AddHttpContextAccessor();
         services.AddScoped<IUserContext, HttpContextUserContext>();
+        services.AddSingleton<
+            Microsoft.AspNetCore.Authorization.IAuthorizationHandler,
+            AdminAuthorizationHandler
+        >();
         services.AddMemoryCache();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
@@ -53,6 +59,18 @@ public static class AuthenticationServiceCollectionExtensions
                     policy
                         .AddAuthenticationSchemes(LocalJwtScheme, McpPatScheme)
                         .RequireAuthenticatedUser()
+            );
+            options.AddPolicy(
+                AdminAuthorizationPolicy,
+                policy => policy.RequireAuthenticatedUser().AddRequirements(new AdminRequirement())
+            );
+            options.AddPolicy(
+                BulkImportAdminAuthorizationPolicy,
+                policy =>
+                    policy
+                        .AddAuthenticationSchemes(LocalJwtScheme, McpPatScheme)
+                        .RequireAuthenticatedUser()
+                        .AddRequirements(new AdminRequirement())
             );
         });
 

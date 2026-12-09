@@ -69,6 +69,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           const isAuthEndpoint =
             req.url.includes('/auth/login') ||
             req.url.includes('/auth/register') ||
+            req.url.includes('/auth/registration-status') ||
             req.url.includes('/auth/providers') ||
             req.url.includes('/auth/external-callback') ||
             req.url.includes('/auth/logout') ||

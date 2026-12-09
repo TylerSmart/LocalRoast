@@ -26,10 +26,50 @@ public static class DataServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        services.Configure<RegistrationOptions>(options =>
+        {
+            var section = configuration.GetSection(RegistrationOptions.SectionName);
+            var modeValue = section["Mode"];
+            if (Enum.TryParse<RegistrationMode>(modeValue, ignoreCase: true, out var parsedMode))
+            {
+                options.Mode = parsedMode;
+            }
+
+            var allowedEmails = section
+                .GetSection("AllowedEmails")
+                .GetChildren()
+                .Select(c => c.Value)
+                .Where(v => !string.IsNullOrWhiteSpace(v))
+                .Select(v => v!)
+                .ToArray();
+            if (allowedEmails.Length > 0)
+            {
+                options.AllowedEmails = allowedEmails;
+            }
+
+            if (
+                bool.TryParse(
+                    section["GrantAdminOnOpenRegistration"],
+                    out var grantAdminOnOpenRegistration
+                )
+            )
+            {
+                options.GrantAdminOnOpenRegistration = grantAdminOnOpenRegistration;
+            }
+        });
+        services.AddSingleton(
+            new IngestionUrlSecurityOptions(
+                bool.TryParse(
+                    configuration["Ingestion:AllowPrivateNetworkScrapeUrls"],
+                    out var allowPrivateNetworkScrapeUrls
+                ) && allowPrivateNetworkScrapeUrls
+            )
+        );
         services.AddScoped<AuditSaveChangesInterceptor>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPersonalAccessTokenService, PersonalAccessTokenService>();
+        services.AddScoped<IUserInviteService, UserInviteService>();
         services.AddScoped<IFoodCatalogService, FoodCatalogService>();
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<ICookLogService, CookLogService>();

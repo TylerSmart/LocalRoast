@@ -1,7 +1,9 @@
+using App.API.Http;
 using App.Core.Exceptions;
 using App.Core.Recipes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -311,6 +313,7 @@ public sealed class RecipesController(IRecipeService recipeService) : Controller
     }
 
     [HttpPost("{id:guid}/refine-now")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(RecipeDetailDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

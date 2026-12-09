@@ -192,6 +192,10 @@ public sealed class LlmSettingsService(
             dbContext.HouseholdLlmSettings.Add(entity);
         }
 
+        var originChanged =
+            !string.IsNullOrWhiteSpace(entity.BaseUrl)
+            && !HasSameOrigin(entity.BaseUrl, request.BaseUrl);
+
         entity.Provider = request.Provider;
         entity.BaseUrl = request.BaseUrl.Trim();
 
@@ -202,6 +206,10 @@ public sealed class LlmSettingsService(
         else if (!string.IsNullOrWhiteSpace(request.ApiKey))
         {
             entity.ApiKey = request.ApiKey.Trim();
+        }
+        else if (originChanged)
+        {
+            entity.ApiKey = null;
         }
 
         entity.TextModel = string.IsNullOrWhiteSpace(request.TextModel)
@@ -727,6 +735,9 @@ public sealed class LlmSettingsService(
         }
 
         var provider = request.Provider ?? effective.Provider;
+        var originChanged =
+            !string.IsNullOrWhiteSpace(request.BaseUrl)
+            && !HasSameOrigin(effective.BaseUrl, request.BaseUrl);
         var baseUrl = !string.IsNullOrWhiteSpace(request.BaseUrl)
             ? request.BaseUrl.Trim()
             : effective.BaseUrl;
@@ -735,7 +746,7 @@ public sealed class LlmSettingsService(
             : (
                 !string.IsNullOrWhiteSpace(request.ApiKey)
                     ? request.ApiKey.Trim()
-                    : effective.ApiKey
+                    : (originChanged ? null : effective.ApiKey)
             );
         var timeout = request.TimeoutSeconds ?? 15;
 
@@ -927,6 +938,21 @@ public sealed class LlmSettingsService(
             PausedUntilUtc = opt.PausedUntilUtc,
             PauseReason = opt.PauseReason,
         };
+    }
+
+    internal static bool HasSameOrigin(string? leftUrl, string? rightUrl)
+    {
+        if (
+            !Uri.TryCreate(leftUrl?.Trim(), UriKind.Absolute, out var left)
+            || !Uri.TryCreate(rightUrl?.Trim(), UriKind.Absolute, out var right)
+        )
+        {
+            return false;
+        }
+
+        return string.Equals(left.Scheme, right.Scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase)
+            && left.Port == right.Port;
     }
 
     internal static void ValidateUrl(string? url)

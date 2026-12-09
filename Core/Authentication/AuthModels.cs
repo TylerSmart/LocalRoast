@@ -5,7 +5,8 @@ namespace App.Core.Authentication;
 public sealed record RegisterRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
     [Required, MinLength(3), MaxLength(100)] string Username,
-    [Required, MinLength(6), MaxLength(100)] string Password
+    [Required, MinLength(6), MaxLength(100)] string Password,
+    [MaxLength(128)] string? InviteToken = null
 );
 
 public sealed record LoginRequest(
@@ -19,19 +20,31 @@ public sealed record AuthResponse(
     string Email,
     string Username,
     DateTimeOffset? ExpiresAt,
-    string? ThemeSettings = null
+    string? ThemeSettings = null,
+    bool IsAdmin = false
 );
 
 public sealed record CurrentUserDto(
     Guid Id,
     string Email,
     string Username,
-    string? ThemeSettings = null
+    string? ThemeSettings = null,
+    bool IsAdmin = false
 );
 
 public sealed record ExternalAuthRequest(
     string? Code = null,
     string? IdToken = null,
     string? AccessToken = null,
-    string? RedirectUri = null
+    string? RedirectUri = null,
+    [MaxLength(128)] string? InviteToken = null
+);
+
+public sealed record RegistrationStatusDto(
+    string Mode,
+    bool IsRegistrationAllowed,
+    bool IsPublicRegistrationOpen,
+    bool RequiresInvite,
+    string? LockedEmail = null,
+    string? InviteError = null
 );

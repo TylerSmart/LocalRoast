@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, Subject, catchError, firstValueFrom, of, tap, timeout } from 'rxjs';
@@ -11,6 +11,7 @@ import {
   ExternalAuthRequest,
   LoginRequest,
   RegisterRequest,
+  RegistrationStatusDto,
 } from '../../models/auth.models';
 import { clearPwaRuntimeDataCaches } from '../pwa/pwa.service';
 
@@ -172,6 +173,26 @@ export class AuthService {
       .pipe(catchError(() => of([])));
   }
 
+  getRegistrationStatus(inviteToken?: string | null): Observable<RegistrationStatusDto> {
+    let params = new HttpParams();
+    if (inviteToken && inviteToken.trim().length > 0) {
+      params = params.set('invite', inviteToken.trim());
+    }
+
+    return this.http
+      .get<RegistrationStatusDto>(apiUrl('/auth/registration-status'), { params })
+      .pipe(
+        catchError(() =>
+          of({
+            mode: 'Open',
+            isRegistrationAllowed: true,
+            isPublicRegistrationOpen: true,
+            requiresInvite: false,
+          }),
+        ),
+      );
+  }
+
   reportBackendUnreachable(): void {
     if (!this.tokenState()) {
       return;
@@ -258,6 +279,7 @@ export class AuthService {
       username: auth.username,
       themeSettings:
         auth.themeSettings !== undefined ? auth.themeSettings : (fallbackThemeSettings ?? null),
+      isAdmin: Boolean(auth.isAdmin),
     };
 
     this.tokenState.set(auth.token);
@@ -395,6 +417,7 @@ export class AuthService {
           email: parsed.email,
           username: parsed.username,
           themeSettings: parsed.themeSettings ?? null,
+          isAdmin: Boolean(parsed.isAdmin),
         };
       }
     } catch {
@@ -449,6 +472,7 @@ export class AuthService {
           'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name',
         ) ??
         email?.split('@')[0];
+      const isAdmin = this.hasAdminRoleClaim(claims);
 
       if (id && email && username) {
         return {
@@ -456,6 +480,7 @@ export class AuthService {
           email,
           username,
           themeSettings: null,
+          isAdmin,
         };
       }
     } catch {
@@ -468,5 +493,22 @@ export class AuthService {
   private readStringClaim(claims: Record<string, unknown>, key: string): string | null {
     const value = claims[key];
     return typeof value === 'string' && value.trim().length > 0 ? value : null;
+  }
+
+  private hasAdminRoleClaim(claims: Record<string, unknown>): boolean {
+    const keys = ['role', 'roles', 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+    for (const key of keys) {
+      const value = claims[key];
+      if (typeof value === 'string' && value.toLowerCase() === 'admin') {
+        return true;
+      }
+      if (
+        Array.isArray(value) &&
+        value.some((item) => typeof item === 'string' && item.toLowerCase() === 'admin')
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 }

@@ -48,6 +48,7 @@ import {
   ResetAppDataDialogComponent,
   ResetAppDataDialogResult,
 } from './reset-app-data-dialog/reset-app-data-dialog.component';
+import { UserInvitesPanelComponent } from '../user-invites/user-invites-panel/user-invites-panel.component';
 
 export interface AccountSettingsDialogData {
   initialTab?: AccountSettingsTab;
@@ -88,6 +89,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
     MatTabsModule,
     MatProgressSpinnerModule,
     PersonalAccessTokensPanelComponent,
+    UserInvitesPanelComponent,
   ],
   templateUrl: './account-settings-dialog.component.html',
   styleUrl: './account-settings-dialog.component.scss',
@@ -135,6 +137,10 @@ export class AccountSettingsDialogComponent implements OnInit {
   private readonly enteredEmail = signal<string>('');
 
   protected readonly hasPassword = computed<boolean>(() => this.account()?.hasPassword ?? true);
+
+  protected readonly isAdmin = computed<boolean>(() =>
+    Boolean(this.account()?.isAdmin ?? this.authService.currentUser()?.isAdmin),
+  );
 
   protected readonly externalProvider = computed<string | null>(
     () => this.account()?.externalProvider ?? null,
@@ -474,12 +480,14 @@ export class AccountSettingsDialogComponent implements OnInit {
 
   private getInitialTabIndex(tab?: AccountSettingsTab): number {
     switch (tab) {
-      case 'password':
-        return 1;
-      case 'tokens':
-        return 2;
+      case 'invites':
+        return 4;
       case 'data':
         return 3;
+      case 'tokens':
+        return 2;
+      case 'password':
+        return 1;
       case 'profile':
       default:
         return 0;

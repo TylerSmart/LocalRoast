@@ -42,7 +42,7 @@ When OIDC is enabled:
 3. Upon authentication, the provider redirects back to `/login/callback` with an authorization code.
 4. LocalRoast securely exchanges the code with the provider for an ID token, retrieves the user's profile (`email`, `name`, `sub`), and:
    - **Links existing accounts** if a local account already exists with the matching email address.
-   - **Auto-provisions a new user** if no account exists yet.
+   - **Applies `Authentication:Registration:Mode`** (`FirstUserOnly` default in Production, `InviteOnly`, `Disabled`, or `Open`) before auto-provisioning a brand-new user. Unless public registration is open, the user's email must be in `Authentication:Registration:AllowedEmails` or they must sign in via an admin-issued single-use `?invite=...` link.
 5. Issues a secure JWT session token for LocalRoast.
 
 ---

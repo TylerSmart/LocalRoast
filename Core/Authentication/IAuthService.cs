@@ -4,6 +4,11 @@ public interface IAuthService
 {
     IReadOnlyList<AuthProviderDto> GetAuthProviders();
 
+    Task<RegistrationStatusDto> GetRegistrationStatusAsync(
+        string? inviteToken = null,
+        CancellationToken cancellationToken = default
+    );
+
     Task<AuthResponse> RegisterAsync(
         RegisterRequest request,
         CancellationToken cancellationToken = default
@@ -26,6 +31,12 @@ public interface IAuthService
 
     Task<UserSummary> ProvisionOrGetExternalUserAsync(
         ExternalUserPrincipal principal,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<UserSummary> ProvisionOrGetExternalUserAsync(
+        ExternalUserPrincipal principal,
+        string? inviteToken,
         CancellationToken cancellationToken = default
     );
 }

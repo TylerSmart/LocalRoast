@@ -402,4 +402,22 @@ public sealed class AuthIntegrationTests
         var meResponse = await bearerClient.GetAsync("/api/auth/me");
         Assert.AreEqual(HttpStatusCode.Unauthorized, meResponse.StatusCode);
     }
+
+    [TestMethod]
+    public async Task AccessTokenQueryParameter_OnRestEndpoint_ReturnsUnauthorized()
+    {
+        var email = $"query-token-{Guid.NewGuid():N}@example.com";
+        var registerResponse = await _client.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest(email, $"querytoken_{Guid.NewGuid():N}"[..16], "Password123!")
+        );
+        registerResponse.EnsureSuccessStatusCode();
+        var auth = await registerResponse.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.IsNotNull(auth);
+
+        var response = await _client.GetAsync(
+            $"/api/auth/me?access_token={Uri.EscapeDataString(auth.Token)}"
+        );
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 }

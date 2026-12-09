@@ -11,10 +11,14 @@ public sealed class AuthService(
     IPasswordHasher passwordHasher,
     IJwtTokenService jwtTokenService,
     IOidcService oidcService,
-    IOptions<JwtOptions> jwtOptions
+    IOptions<JwtOptions> jwtOptions,
+    IOptions<RegistrationOptions> registrationOptions,
+    TimeProvider? timeProvider = null
 ) : IAuthService
 {
     private readonly JwtOptions _jwtOptions = jwtOptions.Value;
+    private readonly RegistrationOptions _registrationOptions = registrationOptions.Value;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     public IReadOnlyList<AuthProviderDto> GetAuthProviders()
     {
@@ -39,13 +43,133 @@ public sealed class AuthService(
         return providers;
     }
 
+    public async Task<RegistrationStatusDto> GetRegistrationStatusAsync(
+        string? inviteToken = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var mode = _registrationOptions.Mode;
+        var hasInvite = !string.IsNullOrWhiteSpace(inviteToken);
+
+        if (mode == RegistrationMode.Disabled)
+        {
+            return new RegistrationStatusDto(
+                Mode: mode.ToString(),
+                IsRegistrationAllowed: false,
+                IsPublicRegistrationOpen: false,
+                RequiresInvite: false,
+                InviteError: hasInvite
+                    ? "New account registration is disabled on this instance."
+                    : null
+            );
+        }
+
+        if (mode == RegistrationMode.Open)
+        {
+            if (hasInvite)
+            {
+                var invite = await FindActiveInviteAsync(inviteToken!, cancellationToken);
+                return new RegistrationStatusDto(
+                    Mode: mode.ToString(),
+                    IsRegistrationAllowed: true,
+                    IsPublicRegistrationOpen: true,
+                    RequiresInvite: false,
+                    LockedEmail: invite?.Email,
+                    InviteError: invite is null
+                        ? "This invitation link is invalid, expired, or has already been used."
+                        : null
+                );
+            }
+
+            return new RegistrationStatusDto(
+                Mode: mode.ToString(),
+                IsRegistrationAllowed: true,
+                IsPublicRegistrationOpen: true,
+                RequiresInvite: false
+            );
+        }
+
+        if (mode == RegistrationMode.FirstUserOnly)
+        {
+            var hasAnyUser = await dbContext.Users.AsNoTracking().AnyAsync(cancellationToken);
+            if (!hasAnyUser)
+            {
+                if (hasInvite)
+                {
+                    var invite = await FindActiveInviteAsync(inviteToken!, cancellationToken);
+                    return new RegistrationStatusDto(
+                        Mode: mode.ToString(),
+                        IsRegistrationAllowed: true,
+                        IsPublicRegistrationOpen: true,
+                        RequiresInvite: false,
+                        LockedEmail: invite?.Email,
+                        InviteError: invite is null
+                            ? "This invitation link is invalid, expired, or has already been used."
+                            : null
+                    );
+                }
+
+                return new RegistrationStatusDto(
+                    Mode: mode.ToString(),
+                    IsRegistrationAllowed: true,
+                    IsPublicRegistrationOpen: true,
+                    RequiresInvite: false
+                );
+            }
+        }
+
+        // Post-bootstrap FirstUserOnly or InviteOnly
+        if (!hasInvite)
+        {
+            return new RegistrationStatusDto(
+                Mode: mode.ToString(),
+                IsRegistrationAllowed: false,
+                IsPublicRegistrationOpen: false,
+                RequiresInvite: true
+            );
+        }
+
+        var activeInvite = await FindActiveInviteAsync(inviteToken!, cancellationToken);
+        if (activeInvite is null)
+        {
+            return new RegistrationStatusDto(
+                Mode: mode.ToString(),
+                IsRegistrationAllowed: false,
+                IsPublicRegistrationOpen: false,
+                RequiresInvite: true,
+                InviteError: "This invitation link is invalid, expired, or has already been used."
+            );
+        }
+
+        return new RegistrationStatusDto(
+            Mode: mode.ToString(),
+            IsRegistrationAllowed: true,
+            IsPublicRegistrationOpen: false,
+            RequiresInvite: true,
+            LockedEmail: activeInvite.Email
+        );
+    }
+
     public async Task<AuthResponse> RegisterAsync(
         RegisterRequest request,
         CancellationToken cancellationToken = default
     )
     {
+        if (_registrationOptions.Mode == RegistrationMode.Disabled)
+        {
+            throw new ForbiddenException("New account registration is disabled on this instance.");
+        }
+
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
         var normalizedUsername = request.Username.Trim().ToUpperInvariant();
+
+        var hasAnyUser = await dbContext.Users.AnyAsync(cancellationToken);
+        var inviteToRedeem = await ValidateRegistrationAccessAsync(
+            normalizedEmail,
+            request.InviteToken,
+            hasAnyUser,
+            cancellationToken
+        );
 
         var emailExists = await dbContext.Users.AnyAsync(
             u => u.NormalizedEmail == normalizedEmail,
@@ -71,6 +195,7 @@ public sealed class AuthService(
             );
         }
 
+        var now = _timeProvider.GetUtcNow();
         var passwordHash = passwordHasher.HashPassword(request.Password);
         var user = new User
         {
@@ -80,16 +205,35 @@ public sealed class AuthService(
             Username = request.Username.Trim(),
             NormalizedUsername = normalizedUsername,
             PasswordHash = passwordHash,
-            CreatedAt = DateTimeOffset.UtcNow,
+            IsAdmin =
+                !hasAnyUser
+                || (
+                    _registrationOptions.Mode == RegistrationMode.Open
+                    && _registrationOptions.GrantAdminOnOpenRegistration
+                ),
+            CreatedAt = now,
             CreatedBy = "System",
-            ModifiedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = now,
             ModifiedBy = "System",
         };
 
         dbContext.Users.Add(user);
+
+        if (inviteToRedeem is not null)
+        {
+            inviteToRedeem.RedeemedAt = now;
+            inviteToRedeem.RedeemedByUserId = user.Id;
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var userSummary = new UserSummary(user.Id, user.Email, user.Username, user.ThemeSettings);
+        var userSummary = new UserSummary(
+            user.Id,
+            user.Email,
+            user.Username,
+            user.ThemeSettings,
+            user.IsAdmin
+        );
         var token = jwtTokenService.GenerateToken(userSummary);
 
         return new AuthResponse(
@@ -98,7 +242,8 @@ public sealed class AuthService(
             Email: user.Email,
             Username: user.Username,
             ExpiresAt: GetExpiresAt(),
-            ThemeSettings: user.ThemeSettings
+            ThemeSettings: user.ThemeSettings,
+            IsAdmin: user.IsAdmin
         );
     }
 
@@ -123,7 +268,18 @@ public sealed class AuthService(
             return null;
         }
 
-        var userSummary = new UserSummary(user.Id, user.Email, user.Username, user.ThemeSettings);
+        if (await TryPromoteBootstrapAdminAsync(user, cancellationToken))
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var userSummary = new UserSummary(
+            user.Id,
+            user.Email,
+            user.Username,
+            user.ThemeSettings,
+            user.IsAdmin
+        );
         var token = jwtTokenService.GenerateToken(userSummary);
 
         return new AuthResponse(
@@ -132,7 +288,8 @@ public sealed class AuthService(
             Email: user.Email,
             Username: user.Username,
             ExpiresAt: GetExpiresAt(),
-            ThemeSettings: user.ThemeSettings
+            ThemeSettings: user.ThemeSettings,
+            IsAdmin: user.IsAdmin
         );
     }
 
@@ -150,7 +307,13 @@ public sealed class AuthService(
             return null;
         }
 
-        return new CurrentUserDto(user.Id, user.Email, user.Username, user.ThemeSettings);
+        return new CurrentUserDto(
+            user.Id,
+            user.Email,
+            user.Username,
+            user.ThemeSettings,
+            user.IsAdmin
+        );
     }
 
     public async Task<AuthResponse?> ExternalCallbackAsync(
@@ -182,7 +345,11 @@ public sealed class AuthService(
             return null;
         }
 
-        var userSummary = await ProvisionOrGetExternalUserAsync(principal, cancellationToken);
+        var userSummary = await ProvisionOrGetExternalUserAsync(
+            principal,
+            request.InviteToken,
+            cancellationToken
+        );
         var token = jwtTokenService.GenerateToken(userSummary);
 
         return new AuthResponse(
@@ -191,12 +358,19 @@ public sealed class AuthService(
             Email: userSummary.Email,
             Username: userSummary.Username,
             ExpiresAt: GetExpiresAt(),
-            ThemeSettings: userSummary.ThemeSettings
+            ThemeSettings: userSummary.ThemeSettings,
+            IsAdmin: userSummary.IsAdmin
         );
     }
 
+    public Task<UserSummary> ProvisionOrGetExternalUserAsync(
+        ExternalUserPrincipal principal,
+        CancellationToken cancellationToken = default
+    ) => ProvisionOrGetExternalUserAsync(principal, inviteToken: null, cancellationToken);
+
     public async Task<UserSummary> ProvisionOrGetExternalUserAsync(
         ExternalUserPrincipal principal,
+        string? inviteToken,
         CancellationToken cancellationToken = default
     )
     {
@@ -218,7 +392,7 @@ public sealed class AuthService(
                 cancellationToken
             );
 
-            if (user is not null)
+            if (user is not null && string.IsNullOrEmpty(user.ExternalSubjectId))
             {
                 user.ExternalProvider = principal.Provider;
                 user.ExternalSubjectId = principal.SubjectId;
@@ -226,46 +400,226 @@ public sealed class AuthService(
             }
         }
 
-        // 3. If still not found, create new user
-        if (user is null)
+        if (user is not null)
         {
-            var baseUsername = !string.IsNullOrWhiteSpace(principal.Name)
-                ? principal.Name.Trim()
-                : principal.Email.Split('@')[0];
+            if (await TryPromoteBootstrapAdminAsync(user, cancellationToken))
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
 
-            var username = baseUsername;
-            var suffix = 1;
-            while (
-                await dbContext.Users.AnyAsync(
-                    u => u.NormalizedUsername == username.ToUpperInvariant(),
-                    cancellationToken
+            return new UserSummary(
+                user.Id,
+                user.Email,
+                user.Username,
+                user.ThemeSettings,
+                user.IsAdmin
+            );
+        }
+
+        // 3. Creating a brand-new external user must pass registration mode / invite / allowlist checks
+        if (_registrationOptions.Mode == RegistrationMode.Disabled)
+        {
+            throw new ForbiddenException("New account registration is disabled on this instance.");
+        }
+
+        var hasAnyUser = await dbContext.Users.AnyAsync(cancellationToken);
+        var inviteToRedeem = await ValidateRegistrationAccessAsync(
+            normalizedEmail,
+            inviteToken,
+            hasAnyUser,
+            cancellationToken
+        );
+
+        var baseUsername = !string.IsNullOrWhiteSpace(principal.Name)
+            ? principal.Name.Trim()
+            : principal.Email.Split('@')[0];
+
+        var username = baseUsername;
+        var suffix = 1;
+        while (
+            await dbContext.Users.AnyAsync(
+                u => u.NormalizedUsername == username.ToUpperInvariant(),
+                cancellationToken
+            )
+        )
+        {
+            username = $"{baseUsername}{suffix++}";
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = principal.Email.Trim(),
+            NormalizedEmail = normalizedEmail,
+            Username = username,
+            NormalizedUsername = username.ToUpperInvariant(),
+            ExternalProvider = principal.Provider,
+            ExternalSubjectId = principal.SubjectId,
+            PasswordHash = string.Empty,
+            IsAdmin =
+                !hasAnyUser
+                || (
+                    _registrationOptions.Mode == RegistrationMode.Open
+                    && _registrationOptions.GrantAdminOnOpenRegistration
+                ),
+            CreatedAt = now,
+            CreatedBy = principal.Provider,
+            ModifiedAt = now,
+            ModifiedBy = principal.Provider,
+        };
+
+        dbContext.Users.Add(user);
+
+        if (inviteToRedeem is not null)
+        {
+            inviteToRedeem.RedeemedAt = now;
+            inviteToRedeem.RedeemedByUserId = user.Id;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return new UserSummary(
+            user.Id,
+            user.Email,
+            user.Username,
+            user.ThemeSettings,
+            user.IsAdmin
+        );
+    }
+
+    private async Task<UserInvite?> ValidateRegistrationAccessAsync(
+        string normalizedEmail,
+        string? inviteToken,
+        bool hasAnyUser,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!string.IsNullOrWhiteSpace(inviteToken))
+        {
+            var invite = await FindActiveInviteAsync(inviteToken, cancellationToken);
+            if (invite is null)
+            {
+                throw new ForbiddenException(
+                    "This invitation link is invalid, expired, or has already been used."
+                );
+            }
+
+            if (
+                !string.IsNullOrWhiteSpace(invite.NormalizedEmail)
+                && !string.Equals(invite.NormalizedEmail, normalizedEmail, StringComparison.Ordinal)
+            )
+            {
+                throw new DomainValidationException(
+                    "This invitation is restricted to a different email address.",
+                    "Invitation email mismatch"
+                );
+            }
+
+            return invite;
+        }
+
+        var requiresInviteOrAllowlist =
+            _registrationOptions.Mode == RegistrationMode.InviteOnly
+            || (_registrationOptions.Mode == RegistrationMode.FirstUserOnly && hasAnyUser);
+
+        if (requiresInviteOrAllowlist && !IsEmailAllowlisted(normalizedEmail))
+        {
+            throw new ForbiddenException(
+                "New account registration is closed. An administrator invitation is required."
+            );
+        }
+
+        return null;
+    }
+
+    private async Task<UserInvite?> FindActiveInviteAsync(
+        string inviteToken,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!InviteTokenGenerator.IsWellFormedToken(inviteToken))
+        {
+            return null;
+        }
+
+        var hash = InviteTokenGenerator.ComputeSha256Hex(inviteToken);
+        var now = _timeProvider.GetUtcNow();
+
+        var invite = await dbContext.UserInvites.FirstOrDefaultAsync(
+            i => i.TokenHash == hash,
+            cancellationToken
+        );
+
+        if (
+            invite is null
+            || !InviteTokenGenerator.FixedTimeHashEquals(invite.TokenHash, hash)
+            || invite.RevokedAt.HasValue
+            || invite.RedeemedAt.HasValue
+            || invite.ExpiresAt <= now
+        )
+        {
+            return null;
+        }
+
+        return invite;
+    }
+
+    private bool IsEmailAllowlisted(string normalizedEmail)
+    {
+        if (_registrationOptions.AllowedEmails.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var allowed in _registrationOptions.AllowedEmails)
+        {
+            if (
+                !string.IsNullOrWhiteSpace(allowed)
+                && string.Equals(
+                    allowed.Trim().ToUpperInvariant(),
+                    normalizedEmail,
+                    StringComparison.Ordinal
                 )
             )
             {
-                username = $"{baseUsername}{suffix++}";
+                return true;
             }
-
-            user = new User
-            {
-                Id = Guid.NewGuid(),
-                Email = principal.Email.Trim(),
-                NormalizedEmail = normalizedEmail,
-                Username = username,
-                NormalizedUsername = username.ToUpperInvariant(),
-                ExternalProvider = principal.Provider,
-                ExternalSubjectId = principal.SubjectId,
-                PasswordHash = string.Empty,
-                CreatedAt = DateTimeOffset.UtcNow,
-                CreatedBy = principal.Provider,
-                ModifiedAt = DateTimeOffset.UtcNow,
-                ModifiedBy = principal.Provider,
-            };
-
-            dbContext.Users.Add(user);
-            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        return new UserSummary(user.Id, user.Email, user.Username, user.ThemeSettings);
+        return false;
+    }
+
+    private async Task<bool> TryPromoteBootstrapAdminAsync(
+        User user,
+        CancellationToken cancellationToken
+    )
+    {
+        if (user.IsAdmin)
+        {
+            return false;
+        }
+
+        var hasAnyAdmin = await dbContext.Users.AnyAsync(u => u.IsAdmin, cancellationToken);
+        if (hasAnyAdmin)
+        {
+            return false;
+        }
+
+        var earliestUserId = await dbContext
+            .Users.AsNoTracking()
+            .OrderBy(u => u.CreatedAt)
+            .ThenBy(u => u.Id)
+            .Select(u => u.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (earliestUserId == user.Id)
+        {
+            user.IsAdmin = true;
+            return true;
+        }
+
+        return false;
     }
 
     private DateTimeOffset? GetExpiresAt() =>

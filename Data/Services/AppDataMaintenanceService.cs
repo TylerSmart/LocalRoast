@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using App.Core.Exceptions;
@@ -25,6 +26,11 @@ public sealed class AppDataMaintenanceService(
     private const string ManifestEntryPath = "manifest.json";
     private const string SnapshotEntryPath = "data/snapshot.json";
     private const string UploadsEntryPrefix = "uploads/";
+    private const int MaxBackupArchiveEntries = 25_000;
+    private const long MaxManifestEntryBytes = 1L * 1024 * 1024;
+    private const long MaxSnapshotEntryBytes = 256L * 1024 * 1024;
+    private const long MaxMediaEntryBytes = 50L * 1024 * 1024;
+    private const long MaxTotalArchiveBytes = 2L * 1024 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -231,8 +237,10 @@ public sealed class AppDataMaintenanceService(
 
         using (archive)
         {
+            var totalBytesRead = new StrongBox<long>(0);
             var (manifest, snapshot, mediaEntries) = await ReadAndValidateArchiveAsync(
                 archive,
+                totalBytesRead,
                 cancellationToken
             );
 
@@ -310,7 +318,12 @@ public sealed class AppDataMaintenanceService(
             foreach (var (entry, relativePath) in mediaEntries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await using var entryStream = entry.Open();
+                await using var entryStream = new BoundedReadStream(
+                    entry.Open(),
+                    MaxMediaEntryBytes,
+                    totalBytesRead,
+                    MaxTotalArchiveBytes
+                );
                 await mediaStorageService.RestoreMediaFileAsync(
                     relativePath,
                     entryStream,
@@ -1088,8 +1101,19 @@ public sealed class AppDataMaintenanceService(
         AppDataBackupManifest Manifest,
         AppDataBackupSnapshot Snapshot,
         List<(ZipArchiveEntry Entry, string RelativePath)> MediaEntries
-    )> ReadAndValidateArchiveAsync(ZipArchive archive, CancellationToken cancellationToken)
+    )> ReadAndValidateArchiveAsync(
+        ZipArchive archive,
+        StrongBox<long> totalBytesRead,
+        CancellationToken cancellationToken
+    )
     {
+        if (archive.Entries.Count > MaxBackupArchiveEntries)
+        {
+            throw new DomainValidationException(
+                $"Backup archive exceeds the maximum allowed entry count ({MaxBackupArchiveEntries})."
+            );
+        }
+
         ZipArchiveEntry? manifestEntry = null;
         ZipArchiveEntry? snapshotEntry = null;
         var mediaEntries = new List<(ZipArchiveEntry Entry, string RelativePath)>();
@@ -1156,7 +1180,12 @@ public sealed class AppDataMaintenanceService(
         AppDataBackupManifest? manifest;
         try
         {
-            await using var manifestStream = manifestEntry.Open();
+            await using var manifestStream = new BoundedReadStream(
+                manifestEntry.Open(),
+                MaxManifestEntryBytes,
+                totalBytesRead,
+                MaxTotalArchiveBytes
+            );
             manifest = await JsonSerializer.DeserializeAsync<AppDataBackupManifest>(
                 manifestStream,
                 BackupJsonOptions,
@@ -1180,7 +1209,12 @@ public sealed class AppDataMaintenanceService(
         AppDataBackupSnapshot? snapshot;
         try
         {
-            await using var snapshotStream = snapshotEntry.Open();
+            await using var snapshotStream = new BoundedReadStream(
+                snapshotEntry.Open(),
+                MaxSnapshotEntryBytes,
+                totalBytesRead,
+                MaxTotalArchiveBytes
+            );
             snapshot = await JsonSerializer.DeserializeAsync<AppDataBackupSnapshot>(
                 snapshotStream,
                 BackupJsonOptions,
@@ -1928,4 +1962,88 @@ public sealed class AppDataMaintenanceService(
         int DeletedCollectionsCount,
         int ResetIngestionJobsCount
     );
+
+    private sealed class BoundedReadStream(
+        Stream inner,
+        long maxEntryBytes,
+        StrongBox<long> totalBytesRead,
+        long maxTotalBytes
+    ) : Stream
+    {
+        private long _entryBytesRead;
+
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => _entryBytesRead;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            AccountBytes(inner.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer) => AccountBytes(inner.Read(buffer));
+
+        public override async Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken
+        ) => AccountBytes(await inner.ReadAsync(buffer, offset, count, cancellationToken));
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default
+        ) => AccountBytes(await inner.ReadAsync(buffer, cancellationToken));
+
+        private int AccountBytes(int read)
+        {
+            if (read <= 0)
+            {
+                return read;
+            }
+
+            _entryBytesRead += read;
+            if (_entryBytesRead > maxEntryBytes)
+            {
+                throw new DomainValidationException(
+                    $"Backup archive entry exceeds the maximum allowed size ({maxEntryBytes / (1024 * 1024)} MB)."
+                );
+            }
+
+            totalBytesRead.Value += read;
+            if (totalBytesRead.Value > maxTotalBytes)
+            {
+                throw new DomainValidationException(
+                    "Backup archive exceeds the maximum allowed total uncompressed size (2 GB)."
+                );
+            }
+
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        public override ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
 }

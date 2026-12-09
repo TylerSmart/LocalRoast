@@ -1,6 +1,8 @@
+using App.API.Http;
 using App.Core.Recipes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -10,6 +12,7 @@ namespace App.API.Controllers;
 public sealed class PublicSharesController(IShareLinkService shareLinkService) : ControllerBase
 {
     [HttpGet("{token}")]
+    [EnableRateLimiting(RateLimitPolicies.AuthRead)]
     [ProducesResponseType(typeof(PublicSharedRecipeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSharedRecipe(

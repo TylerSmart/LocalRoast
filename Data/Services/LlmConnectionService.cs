@@ -305,6 +305,10 @@ public sealed class LlmConnectionService(
         UpsertLlmConnectionRequest request
     )
     {
+        var originChanged =
+            !string.IsNullOrWhiteSpace(entity.BaseUrl)
+            && !LlmSettingsService.HasSameOrigin(entity.BaseUrl, request.BaseUrl);
+
         entity.Name = request.Name.Trim();
         entity.Provider = request.Provider;
         entity.BaseUrl = request.BaseUrl.Trim();
@@ -315,6 +319,10 @@ public sealed class LlmConnectionService(
         else if (!string.IsNullOrWhiteSpace(request.ApiKey))
         {
             entity.ApiKey = request.ApiKey.Trim();
+        }
+        else if (originChanged)
+        {
+            entity.ApiKey = null;
         }
         entity.OllamaKeepAlive = string.IsNullOrWhiteSpace(request.OllamaKeepAlive)
             ? "5m"

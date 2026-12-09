@@ -250,7 +250,8 @@ public sealed class PersonalAccessTokenService(
             TokenId: token.Id,
             UserId: token.User.Id,
             Email: token.User.Email,
-            Username: token.User.Username
+            Username: token.User.Username,
+            IsAdmin: token.User.IsAdmin
         );
     }
 

@@ -198,6 +198,7 @@ describe('AuthService', () => {
       email: 'chef@example.com',
       username: 'chef',
       themeSettings: '{"mode":"dark"}',
+      isAdmin: false,
     });
     expect(rehydrated.isAuthenticated()).toBe(true);
   });
@@ -329,6 +330,25 @@ describe('AuthService', () => {
       email: 'jwt@example.com',
       username: 'jwtchef',
       themeSettings: null,
+      isAdmin: false,
     });
+  });
+
+  it('should fetch registration status with optional invite token', () => {
+    const mockStatus = {
+      mode: 'FirstUserOnly',
+      isRegistrationAllowed: true,
+      isPublicRegistrationOpen: false,
+      requiresInvite: true,
+      lockedEmail: 'invited@example.com',
+    };
+
+    service.getRegistrationStatus('inv_token123').subscribe((res) => {
+      expect(res).toEqual(mockStatus);
+    });
+
+    const req = httpMock.expectOne('/api/auth/registration-status?invite=inv_token123');
+    expect(req.request.method).toBe('GET');
+    req.flush(mockStatus);
   });
 });

@@ -31,5 +31,6 @@ public sealed record ValidatedPersonalAccessTokenUser(
     Guid TokenId,
     Guid UserId,
     string Email,
-    string Username
+    string Username,
+    bool IsAdmin = false
 );

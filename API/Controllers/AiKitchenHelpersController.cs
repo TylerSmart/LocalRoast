@@ -1,8 +1,10 @@
+using App.API.Http;
 using App.Core.AiHelpers;
 using App.Core.Exceptions;
 using App.Core.Ingestion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace App.API.Controllers;
 
@@ -21,6 +23,7 @@ public sealed class AiKitchenHelpersController(IAiKitchenHelperService aiKitchen
     }
 
     [HttpPost("ingredient-substitutions")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(IngredientSubstitutionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -75,6 +78,7 @@ public sealed class AiKitchenHelpersController(IAiKitchenHelperService aiKitchen
     }
 
     [HttpPost("kitchen-question")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(KitchenAnswerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -130,6 +134,7 @@ public sealed class AiKitchenHelpersController(IAiKitchenHelperService aiKitchen
     }
 
     [HttpPost("draft-meal-plan")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
     [ProducesResponseType(typeof(DraftMealPlanResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]

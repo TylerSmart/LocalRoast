@@ -1,0 +1,397 @@
+.invites-panel-container {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 2px 6px;
+  max-width: 100%;
+}
+
+.panel-intro p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.field-prefix-icon {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  margin-right: 0.25rem;
+}
+
+.secret-reveal-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-secondary) 30%, transparent);
+
+  .banner-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    .warning-icon {
+      flex-shrink: 0;
+      color: var(--mat-sys-primary);
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+    }
+
+    .banner-text {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+
+      .banner-title {
+        font-size: 0.9375rem;
+        font-weight: 700;
+      }
+
+      .banner-subtitle {
+        font-size: 0.8125rem;
+        opacity: 0.92;
+      }
+    }
+
+    .dismiss-btn {
+      flex-shrink: 0;
+      margin-top: -6px;
+      margin-right: -6px;
+    }
+  }
+
+  .secret-value-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px dashed var(--mat-sys-outline);
+    overflow: hidden;
+
+    .invite-link-value {
+      flex: 1;
+      min-width: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .copy-secret-btn {
+      flex-shrink: 0;
+    }
+  }
+}
+
+.create-invite-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .section-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .create-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 0.52fr);
+    gap: 12px;
+    align-items: start;
+
+    .field-email {
+      grid-column: 1 / -1;
+    }
+
+    .form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .generate-btn {
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+  }
+}
+
+.invites-inventory-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .inventory-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .section-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--mat-sys-on-surface);
+    }
+
+    .invite-count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.35rem;
+      height: 1.25rem;
+      padding: 0 0.35rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background-color: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+  }
+
+  .empty-invites-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 16px;
+    text-align: center;
+    background-color: var(--mat-sys-surface-container-low);
+    border-radius: 12px;
+    border: 1px dashed var(--mat-sys-outline-variant);
+
+    .empty-icon {
+      font-size: 32px;
+      width: 32px;
+      height: 32px;
+      color: var(--mat-sys-on-surface-variant);
+      opacity: 0.65;
+      margin-bottom: 8px;
+    }
+
+    .empty-text {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--mat-sys-on-surface);
+    }
+
+    .empty-subtext {
+      margin: 4px 0 0;
+      font-size: 0.8125rem;
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
+  .invites-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .invite-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background-color: var(--mat-sys-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
+    transition: background-color 0.15s ease;
+
+    &.is-revoked,
+    &.is-redeemed {
+      opacity: 0.82;
+      background-color: var(--mat-sys-surface-container-low);
+    }
+
+    &.is-expired {
+      opacity: 0.88;
+    }
+
+    .invite-main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+
+      .invite-name-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+
+        .invite-label {
+          font-weight: 650;
+          font-size: 0.9375rem;
+          color: var(--mat-sys-on-surface);
+        }
+
+        .invite-prefix {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: 0.76rem;
+          padding: 2px 6px;
+          border-radius: 4px;
+          background-color: var(--mat-sys-surface-container-highest);
+          color: var(--mat-sys-on-surface-variant);
+        }
+
+        .invite-email-chip {
+          font-size: 0.75rem;
+          padding: 2px 8px;
+          border-radius: 9999px;
+          background-color: var(--mat-sys-surface-container);
+          color: var(--mat-sys-on-surface-variant);
+          border: 1px solid var(--mat-sys-outline-variant);
+          overflow-wrap: anywhere;
+        }
+
+        .status-badge {
+          display: inline-flex;
+          align-items: center;
+          font-size: 0.7rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          padding: 2px 8px;
+          border-radius: 9999px;
+
+          &.badge-active {
+            background-color: var(--app-success-container);
+            color: var(--app-on-success-container);
+          }
+
+          &.badge-redeemed {
+            background-color: var(--mat-sys-primary-container);
+            color: var(--mat-sys-on-primary-container);
+          }
+
+          &.badge-expired {
+            background-color: var(--mat-sys-error-container);
+            color: var(--mat-sys-on-error-container);
+          }
+
+          &.badge-revoked {
+            background-color: var(--mat-sys-surface-container-highest);
+            color: var(--mat-sys-on-surface-variant);
+          }
+        }
+      }
+
+      .invite-meta-row {
+        display: flex;
+        align-items: center;
+        column-gap: 14px;
+        row-gap: 4px;
+        font-size: 0.78rem;
+        color: var(--mat-sys-on-surface-variant);
+        flex-wrap: wrap;
+
+        .meta-item {
+          display: inline-flex;
+          align-items: baseline;
+          gap: 4px;
+        }
+
+        .meta-label {
+          font-weight: 600;
+          color: var(--mat-sys-on-surface-variant);
+        }
+      }
+    }
+
+    .invite-actions-col {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+
+      .revoke-btn {
+        font-size: 0.8125rem;
+      }
+    }
+  }
+}
+
+.alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+
+  mat-icon {
+    flex-shrink: 0;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+  }
+
+  span {
+    flex: 1;
+  }
+
+  &.alert-error {
+    background-color: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+    border: 1px solid color-mix(in srgb, var(--mat-sys-error) 35%, transparent);
+  }
+}
+
+@media (max-width: 600px) {
+  .create-invite-section .create-form {
+    grid-template-columns: 1fr;
+    gap: 10px;
+
+    .form-actions {
+      justify-content: stretch;
+    }
+
+    .generate-btn {
+      width: 100%;
+    }
+  }
+
+  .secret-reveal-banner .secret-value-wrapper {
+    flex-direction: column;
+    align-items: stretch;
+
+    .copy-secret-btn {
+      width: 100%;
+    }
+  }
+
+  .invites-inventory-section .invite-item {
+    flex-direction: column;
+    align-items: stretch;
+
+    .invite-actions-col {
+      justify-content: flex-end;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+      padding-top: 8px;
+    }
+  }
+}

@@ -7,6 +7,7 @@ export interface AccountDto {
   hasPassword: boolean;
   externalProvider: string | null;
   themeSettings?: string | null;
+  isAdmin?: boolean;
 }
 
 export interface UpdateProfileRequest {

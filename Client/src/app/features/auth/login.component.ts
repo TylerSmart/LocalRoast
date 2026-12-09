@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
@@ -33,7 +34,7 @@ import {
   APP_NAME,
   APP_REGISTER_SUBTITLE,
 } from '../../app.branding';
-import { AuthProviderDto } from '../../core/models/auth.models';
+import { AuthProviderDto, RegistrationStatusDto } from '../../core/models/auth.models';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { ThemeMode, ThemeService } from '../../core/services/theme/theme.service';
 
@@ -76,6 +77,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
 
 @Component({
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     MatCardModule,
     MatDialogModule,
@@ -107,8 +109,24 @@ export class LoginComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly selectedTabIndex = signal<number>(0);
+  protected readonly registrationStatus = signal<RegistrationStatusDto>({
+    mode: 'Open',
+    isRegistrationAllowed: true,
+    isPublicRegistrationOpen: true,
+    requiresInvite: false,
+  });
+  protected readonly inviteToken = signal<string | null>(null);
+  protected readonly hasValidInvite = signal<boolean>(false);
+  protected readonly canRegister = computed(() => this.registrationStatus().isRegistrationAllowed);
+  protected readonly registrationClosedNotice = computed(() =>
+    this.registrationStatus().requiresInvite
+      ? 'Invite-only instance — contact an administrator for an account.'
+      : 'New account registration is disabled.',
+  );
   protected readonly cardSubtitle = computed(() =>
-    this.selectedTabIndex() === 0 ? this.loginSubtitle : this.registerSubtitle,
+    this.canRegister() && this.selectedTabIndex() === 1
+      ? this.registerSubtitle
+      : this.loginSubtitle,
   );
   protected readonly hideLoginPassword = signal<boolean>(true);
   protected readonly hideRegisterPassword = signal<boolean>(true);
@@ -169,10 +187,42 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const rawInvite = this.route.snapshot.queryParams['invite'];
+    const invite =
+      typeof rawInvite === 'string' && rawInvite.trim().length > 0 ? rawInvite.trim() : null;
+    this.inviteToken.set(invite);
+
     this.checkExternalAuthCallback();
 
     this.authService.getProviders().subscribe({
       next: (list) => this.providers.set(list),
+      error: () => undefined,
+    });
+
+    this.authService.getRegistrationStatus?.(invite)?.subscribe({
+      next: (status) => {
+        this.registrationStatus.set(status);
+        if (status.inviteError) {
+          this.hasValidInvite.set(false);
+          this.errorMessage.set(status.inviteError);
+          this.selectedTabIndex.set(0);
+          return;
+        }
+
+        if (!status.isRegistrationAllowed) {
+          this.hasValidInvite.set(false);
+          this.selectedTabIndex.set(0);
+          return;
+        }
+
+        if (invite) {
+          this.hasValidInvite.set(true);
+          this.selectedTabIndex.set(1);
+          if (status.lockedEmail) {
+            this.registerForm.controls.email.setValue(status.lockedEmail);
+          }
+        }
+      },
       error: () => undefined,
     });
   }
@@ -223,6 +273,7 @@ export class LoginComponent implements OnInit {
         email: formVal.email.trim(),
         username: formVal.username.trim(),
         password: formVal.password,
+        ...(this.inviteToken() ? { inviteToken: this.inviteToken() } : {}),
       })
       .subscribe({
         next: () => {
@@ -253,6 +304,12 @@ export class LoginComponent implements OnInit {
     const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.setItem('oauth_return_url', returnUrl);
+      const invite = this.inviteToken();
+      if (invite) {
+        sessionStorage.setItem('oauth_invite_token', invite);
+      } else {
+        sessionStorage.removeItem('oauth_invite_token');
+      }
     }
 
     window.location.href = authUrl;
@@ -353,6 +410,9 @@ export class LoginComponent implements OnInit {
         typeof window !== 'undefined'
           ? `${window.location.origin}/login`
           : 'http://localhost:4200/login';
+      const storedInvite =
+        typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('oauth_invite_token') : null;
+      const inviteToken = storedInvite || this.inviteToken();
 
       this.authService
         .externalCallback({
@@ -360,6 +420,7 @@ export class LoginComponent implements OnInit {
           idToken: idToken || null,
           accessToken: accessToken || null,
           redirectUri,
+          ...(inviteToken ? { inviteToken } : {}),
         })
         .subscribe({
           next: () => {
@@ -373,6 +434,7 @@ export class LoginComponent implements OnInit {
                 : '/dashboard';
             if (typeof sessionStorage !== 'undefined') {
               sessionStorage.removeItem('oauth_return_url');
+              sessionStorage.removeItem('oauth_invite_token');
             }
             this.router.navigateByUrl(returnUrl);
           },
