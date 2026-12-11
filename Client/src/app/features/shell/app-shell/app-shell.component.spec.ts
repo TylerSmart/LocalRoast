@@ -57,12 +57,17 @@ describe('AppShellComponent', () => {
   const mockCanShowInstallOption = signal<boolean>(false);
   const mockUpdateAvailable = signal<boolean>(false);
   const mockIsApplyingUpdate = signal<boolean>(false);
+  const mockCanCheckForUpdate = signal<boolean>(false);
+  const mockIsCheckingForUpdate = signal<boolean>(false);
   const mockPwaService = {
     canShowInstallOption: mockCanShowInstallOption.asReadonly(),
     updateAvailable: mockUpdateAvailable.asReadonly(),
     isApplyingUpdate: mockIsApplyingUpdate.asReadonly(),
+    canCheckForUpdate: mockCanCheckForUpdate.asReadonly(),
+    isCheckingForUpdate: mockIsCheckingForUpdate.asReadonly(),
     promptInstall: vi.fn(),
     applyUpdate: vi.fn(),
+    checkForUpdateManually: vi.fn(),
   };
 
   const mockTimers = signal<ActiveKitchenTimer[]>([]);
@@ -81,10 +86,13 @@ describe('AppShellComponent', () => {
     mockCanShowInstallOption.set(false);
     mockUpdateAvailable.set(false);
     mockIsApplyingUpdate.set(false);
+    mockCanCheckForUpdate.set(false);
+    mockIsCheckingForUpdate.set(false);
     mockAuthService.retryConnectionNow.mockClear();
     mockIngestionService.refreshSummary.mockClear();
     mockPwaService.promptInstall.mockClear();
     mockPwaService.applyUpdate.mockClear();
+    mockPwaService.checkForUpdateManually.mockClear();
     mockKitchenReferenceService.openDialog.mockClear();
     mockDialog = {
       open: vi.fn(),
@@ -248,6 +256,51 @@ describe('AppShellComponent', () => {
     ) as HTMLButtonElement | null;
     updateBtnAgain?.click();
     expect(mockPwaService.applyUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Check for Updates in user menu when installed without an update and swaps to Update App when ready', () => {
+    mockCanCheckForUpdate.set(true);
+    mockUpdateAvailable.set(false);
+    fixture.detectChanges();
+
+    const userMenuBtn = fixture.nativeElement.querySelector(
+      'button.user-profile-btn',
+    ) as HTMLButtonElement;
+    userMenuBtn.click();
+    fixture.detectChanges();
+
+    const checkBtn = document.querySelector(
+      '[data-testid="pwa-check-update-menu-item"]',
+    ) as HTMLButtonElement | null;
+    expect(checkBtn).toBeTruthy();
+    expect(checkBtn?.disabled).toBe(false);
+    expect(checkBtn?.textContent).toContain('Check for Updates');
+    expect(document.querySelector('[data-testid="pwa-update-menu-item"]')).toBeNull();
+
+    checkBtn?.click();
+    expect(mockPwaService.checkForUpdateManually).toHaveBeenCalledTimes(1);
+
+    mockIsCheckingForUpdate.set(true);
+    fixture.detectChanges();
+    userMenuBtn.click();
+    fixture.detectChanges();
+
+    const checkingBtn = document.querySelector(
+      '[data-testid="pwa-check-update-menu-item"]',
+    ) as HTMLButtonElement | null;
+    expect(checkingBtn?.disabled).toBe(true);
+    expect(checkingBtn?.textContent).toContain('Checking for Updates...');
+
+    (document.querySelector('.cdk-overlay-backdrop') as HTMLElement | null)?.click();
+    fixture.detectChanges();
+
+    mockUpdateAvailable.set(true);
+    fixture.detectChanges();
+    userMenuBtn.click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('[data-testid="pwa-check-update-menu-item"]')).toBeNull();
+    expect(document.querySelector('[data-testid="pwa-update-menu-item"]')).toBeTruthy();
   });
 
   it('opens Kitchen Reference from top bar button and opens Ratios tab for standalone utility timers', () => {

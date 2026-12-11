@@ -200,6 +200,43 @@ public sealed class PwaE2ETests : E2ETestBase
 
     [TestMethod]
     [Timeout(DefaultTestTimeoutMs)]
+    public async Task ManualUpdateCheck_ShowsOnlyWhenInstalled_ChecksServiceWorkerAndShowsStatus()
+    {
+        await RegisterAndLoginAsync();
+        await WaitForServiceWorkerControlAsync();
+
+        var userMenuBtn = Page.Locator("button.user-profile-btn");
+        await userMenuBtn.ClickAsync();
+        await Expect(Page.GetByTestId("pwa-check-update-menu-item")).ToHaveCountAsync(0);
+        await Page.Keyboard.PressAsync("Escape");
+        await Expect(Page.Locator(".cdk-overlay-backdrop")).ToHaveCountAsync(0);
+
+        await Page.EvaluateAsync("() => window.dispatchEvent(new Event('appinstalled'))");
+
+        await userMenuBtn.ClickAsync();
+        var checkUpdateBtn = Page.GetByTestId("pwa-check-update-menu-item");
+        await Expect(checkUpdateBtn).ToBeVisibleAsync();
+        await Expect(checkUpdateBtn).ToContainTextAsync("Check for Updates");
+        await checkUpdateBtn.ClickAsync();
+
+        var snackbar = Page.Locator("mat-snack-bar-container, .mdc-snackbar");
+        await Expect(snackbar)
+            .ToContainTextAsync("LocalRoast is up to date.", new() { Timeout = 15000 });
+
+        await Page.SetViewportSizeAsync(360, 640);
+        await userMenuBtn.ClickAsync();
+        await Expect(checkUpdateBtn).ToBeVisibleAsync();
+        var hasOverflow = await Page.EvaluateAsync<bool>(
+            "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+        );
+        Assert.IsFalse(hasOverflow, "User menu overflowed at 360px mobile viewport.");
+        await Page.Keyboard.PressAsync("Escape");
+        await Expect(Page.Locator(".cdk-overlay-backdrop")).ToHaveCountAsync(0);
+        await Page.SetViewportSizeAsync(1280, 720);
+    }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
     public async Task ThemeSwitcher_UpdatesMetaThemeColorDynamically()
     {
         await RegisterAndLoginAsync();

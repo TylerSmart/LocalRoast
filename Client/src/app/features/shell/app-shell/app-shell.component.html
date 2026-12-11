@@ -254,6 +254,18 @@
             <mat-icon>system_update_alt</mat-icon>
             <span>{{ pwaService.isApplyingUpdate() ? 'Updating...' : 'Update App' }}</span>
           </button>
+        } @else if (pwaService.canCheckForUpdate()) {
+          <button
+            mat-menu-item
+            data-testid="pwa-check-update-menu-item"
+            [disabled]="pwaService.isCheckingForUpdate()"
+            (click)="pwaService.checkForUpdateManually()"
+          >
+            <mat-icon>refresh</mat-icon>
+            <span>{{
+              pwaService.isCheckingForUpdate() ? 'Checking for Updates...' : 'Check for Updates'
+            }}</span>
+          </button>
         }
         <mat-divider></mat-divider>
         <button mat-menu-item class="logout-menu-item" (click)="onLogout()">

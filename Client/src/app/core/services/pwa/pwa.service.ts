@@ -15,8 +15,11 @@ export interface BeforeInstallPromptEvent extends Event {
 
 export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'instructions' | 'unavailable';
 
-const UPDATE_CHECK_MIN_INTERVAL_MS = 15 * 60 * 1000;
+export type PwaUpdateCheckOutcome = 'update-available' | 'up-to-date' | 'unavailable' | 'error';
+
+const UPDATE_CHECK_MIN_INTERVAL_MS = 2 * 60 * 1000;
 const PERIODIC_UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
+const MANUAL_UPDATE_CHECK_TIMEOUT_MS = 15 * 1000;
 
 export async function clearPwaRuntimeDataCaches(): Promise<void> {
   if (typeof caches === 'undefined') {
@@ -66,10 +69,12 @@ export class PwaService {
   private readonly isIosSafariState = signal<boolean>(this.readIosSafari());
   private readonly updateAvailableState = signal<boolean>(false);
   private readonly isApplyingUpdateState = signal<boolean>(false);
+  private readonly isCheckingForUpdateState = signal<boolean>(false);
 
   private lastUpdateCheckAt = 0;
   private updateSnackBarShown = false;
   private periodicCheckTimerId: ReturnType<typeof setInterval> | null = null;
+  private activeManualCheckPromise: Promise<PwaUpdateCheckOutcome> | null = null;
 
   readonly isStandalone = this.isStandaloneState.asReadonly();
   readonly canPromptInstall = computed(
@@ -81,6 +86,11 @@ export class PwaService {
   );
   readonly updateAvailable = this.updateAvailableState.asReadonly();
   readonly isApplyingUpdate = this.isApplyingUpdateState.asReadonly();
+  readonly isCheckingForUpdate = this.isCheckingForUpdateState.asReadonly();
+  readonly canCheckForUpdate = computed(
+    () =>
+      this.isStandaloneState() && Boolean(this.swUpdate?.isEnabled) && !this.updateAvailableState(),
+  );
 
   private readonly handleBeforeInstallPrompt = (event: Event): void => {
     const promptEvent = event as BeforeInstallPromptEvent;
@@ -186,6 +196,33 @@ export class PwaService {
     } catch {
       return false;
     }
+  }
+
+  checkForUpdateManually(): Promise<PwaUpdateCheckOutcome> {
+    if (!this.swUpdate?.isEnabled) {
+      return Promise.resolve('unavailable');
+    }
+
+    if (this.updateAvailableState()) {
+      this.notifyUpdateReadyIfSafe(true);
+      return Promise.resolve('update-available');
+    }
+
+    if (this.activeManualCheckPromise) {
+      return this.activeManualCheckPromise;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.snackBar?.open("You're offline. Connect to check for updates.", 'Close', {
+        duration: 4000,
+      });
+      return Promise.resolve('error');
+    }
+
+    this.activeManualCheckPromise = this.runManualUpdateCheck().finally(() => {
+      this.activeManualCheckPromise = null;
+    });
+    return this.activeManualCheckPromise;
   }
 
   async applyUpdate(): Promise<void> {
@@ -308,15 +345,17 @@ export class PwaService {
       });
   }
 
-  private notifyUpdateReadyIfSafe(): void {
-    if (this.updateSnackBarShown || !this.snackBar) {
+  private notifyUpdateReadyIfSafe(force = false): void {
+    if ((!force && this.updateSnackBarShown) || !this.snackBar) {
       return;
     }
 
-    // Never interrupt active full-screen focus modes (e.g. Cook Mode, Board Canvas) with an update snackbar
-    const currentUrl = this.router?.url ?? '';
-    if (APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS.some((segment) => currentUrl.includes(segment))) {
-      return;
+    if (!force) {
+      // Never interrupt active full-screen focus modes (e.g. Cook Mode, Board Canvas) with an update snackbar
+      const currentUrl = this.router?.url ?? '';
+      if (APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS.some((segment) => currentUrl.includes(segment))) {
+        return;
+      }
     }
 
     this.updateSnackBarShown = true;
@@ -329,6 +368,96 @@ export class PwaService {
       .subscribe(() => {
         void this.applyUpdate();
       });
+  }
+
+  private async runManualUpdateCheck(): Promise<PwaUpdateCheckOutcome> {
+    const swUpdate = this.swUpdate;
+    if (!swUpdate?.isEnabled) {
+      return 'unavailable';
+    }
+
+    this.isCheckingForUpdateState.set(true);
+    let installationFailed = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const versionEventsSub = swUpdate.versionUpdates
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.type === 'VERSION_DETECTED') {
+          this.snackBar?.open(`Update found for ${APP_NAME} — downloading...`, undefined, {
+            duration: 5000,
+          });
+        } else if (event.type === 'VERSION_INSTALLATION_FAILED') {
+          installationFailed = true;
+        }
+      });
+
+    try {
+      const checkPromise = (async () => {
+        await this.updateServiceWorkerRegistration();
+        this.lastUpdateCheckAt = Date.now();
+        return swUpdate.checkForUpdate();
+      })();
+      checkPromise.catch(() => undefined);
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => {
+          reject(new Error('Update check timed out'));
+        }, MANUAL_UPDATE_CHECK_TIMEOUT_MS);
+      });
+
+      const foundUpdate = await Promise.race([checkPromise, timeoutPromise]);
+
+      if (installationFailed) {
+        this.snackBar?.open(
+          `Couldn't download the ${APP_NAME} update. Please try again.`,
+          'Close',
+          { duration: 4000 },
+        );
+        return 'error';
+      }
+
+      if (foundUpdate || this.updateAvailableState()) {
+        this.updateAvailableState.set(true);
+        if (!this.updateSnackBarShown) {
+          this.notifyUpdateReadyIfSafe(true);
+        }
+        return 'update-available';
+      }
+
+      this.snackBar?.open(`${APP_NAME} is up to date.`, 'Close', {
+        duration: 3500,
+      });
+      return 'up-to-date';
+    } catch {
+      this.snackBar?.open("Couldn't check for updates right now.", 'Close', {
+        duration: 4000,
+      });
+      return 'error';
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
+      versionEventsSub.unsubscribe();
+      this.isCheckingForUpdateState.set(false);
+    }
+  }
+
+  private async updateServiceWorkerRegistration(): Promise<void> {
+    if (
+      typeof navigator === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      typeof navigator.serviceWorker?.getRegistration !== 'function'
+    ) {
+      return;
+    }
+
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration?.update();
+    } catch {
+      // Best-effort SW registration refresh; ngsw checkForUpdate() still runs
+    }
   }
 
   private readStandaloneMode(): boolean {
