@@ -419,6 +419,8 @@ app.MapPost("/api/_lenser/ingest", () => Results.Accepted())
 app.MapHub<ShoppingHub>("/api/hubs/shopping").RequireAuthorization().ExcludeFromDescription();
 app.MapHub<IngestionHub>("/api/hubs/ingestion").RequireAuthorization().ExcludeFromDescription();
 
+app.MapMcpOAuthDiscoveryEndpoints();
+
 app.MapMcp("/api/mcp")
     .RequireAuthorization(
         App.API.Authentication.AuthenticationServiceCollectionExtensions.McpAuthorizationPolicy

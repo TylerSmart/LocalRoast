@@ -10,9 +10,17 @@
     "target": "http://localhost:5150",
     "secure": false,
     "changeOrigin": true,
+    "xfwd": true,
     "logLevel": "silent",
     "timeout": 600000,
     "proxyTimeout": 600000
+  },
+  "/.well-known": {
+    "target": "http://localhost:5150",
+    "secure": false,
+    "changeOrigin": true,
+    "xfwd": true,
+    "logLevel": "silent"
   },
   "/HealthCheck.svc": {
     "target": "http://localhost:5150",

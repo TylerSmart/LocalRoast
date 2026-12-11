@@ -64,6 +64,18 @@ public sealed class DualBearerAuthenticationHandler(
             );
         }
 
+        if (
+            token.StartsWith(
+                McpOAuthTokenGenerator.AccessTokenPrefix,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return AuthenticateResult.Fail(
+                "MCP access tokens are only valid on the /api/mcp endpoint."
+            );
+        }
+
         // 1. Try local application JWT first
         if (TokenHandler.CanReadToken(token))
         {

@@ -24,6 +24,14 @@ export const routes: Routes = [
     title: 'LocalRoast | Cook Recipe',
   },
   {
+    path: 'oauth/authorize',
+    loadComponent: () =>
+      import('./features/oauth-consent/oauth-consent/oauth-consent.component').then(
+        (m) => m.OAuthConsentComponent,
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: '',
     loadComponent: () =>
       import('./features/shell/app-shell/app-shell.component').then((m) => m.AppShellComponent),

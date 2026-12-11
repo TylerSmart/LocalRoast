@@ -11,7 +11,9 @@ public sealed class PersonalAccessTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IPersonalAccessTokenService personalAccessTokenService
+    IPersonalAccessTokenService personalAccessTokenService,
+    IMcpOAuthService mcpOAuthService,
+    IConfiguration configuration
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -31,41 +33,113 @@ public sealed class PersonalAccessTokenAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
-        if (!token.StartsWith(PersonalAccessTokenGenerator.Prefix, StringComparison.Ordinal))
+        if (token.StartsWith(PersonalAccessTokenGenerator.Prefix, StringComparison.Ordinal))
         {
-            return AuthenticateResult.Fail(
-                $"Personal access token ({PersonalAccessTokenGenerator.Prefix}...) required for /api/mcp."
+            var validatedPat = await personalAccessTokenService.ValidateAndTouchTokenAsync(
+                token,
+                Context.RequestAborted
+            );
+
+            if (validatedPat is null)
+            {
+                return AuthenticateResult.Fail(
+                    "Invalid, revoked, or expired personal access token."
+                );
+            }
+
+            return AuthenticateResult.Success(
+                BuildTicket(
+                    validatedPat.UserId,
+                    validatedPat.Email,
+                    validatedPat.Username,
+                    validatedPat.IsAdmin,
+                    validatedPat.Role,
+                    [
+                        new Claim("token_type", "pat"),
+                        new Claim("pat_id", validatedPat.TokenId.ToString()),
+                    ]
+                )
             );
         }
 
-        var validated = await personalAccessTokenService.ValidateAndTouchTokenAsync(
-            token,
-            Context.RequestAborted
-        );
-
-        if (validated is null)
+        if (token.StartsWith(McpOAuthTokenGenerator.AccessTokenPrefix, StringComparison.Ordinal))
         {
-            return AuthenticateResult.Fail("Invalid, revoked, or expired personal access token.");
+            var validatedOAuth = await mcpOAuthService.ValidateAndTouchAccessTokenAsync(
+                token,
+                Context.RequestAborted
+            );
+
+            if (validatedOAuth is null)
+            {
+                return AuthenticateResult.Fail(
+                    "Invalid, revoked, or expired MCP OAuth access token."
+                );
+            }
+
+            return AuthenticateResult.Success(
+                BuildTicket(
+                    validatedOAuth.UserId,
+                    validatedOAuth.Email,
+                    validatedOAuth.Username,
+                    validatedOAuth.IsAdmin,
+                    validatedOAuth.Role,
+                    [
+                        new Claim("token_type", "mcp_oauth"),
+                        new Claim("oauth_client_id", validatedOAuth.ClientId),
+                        new Claim("scope", validatedOAuth.Scope),
+                    ]
+                )
+            );
         }
 
+        return AuthenticateResult.Fail(
+            $"Personal access token ({PersonalAccessTokenGenerator.Prefix}...) or MCP OAuth access token ({McpOAuthTokenGenerator.AccessTokenPrefix}...) required for /api/mcp."
+        );
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        var origin = McpOAuthOriginResolver.GetPublicOrigin(Context, configuration);
+        var appName = (configuration["App:Name"] ?? "App").Replace("\"", string.Empty);
+        var resourceMetadataUrl = $"{origin}/.well-known/oauth-protected-resource/api/mcp";
+        var hasAuthHeader = !string.IsNullOrWhiteSpace(Request.Headers[HeaderNames.Authorization]);
+
+        var challenge = hasAuthHeader
+            ? $"Bearer realm=\"{appName} MCP\", resource_metadata=\"{resourceMetadataUrl}\", error=\"invalid_token\""
+            : $"Bearer realm=\"{appName} MCP\", resource_metadata=\"{resourceMetadataUrl}\"";
+
+        Response.Headers.Append(HeaderNames.WWWAuthenticate, challenge);
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    }
+
+    private AuthenticationTicket BuildTicket(
+        Guid userId,
+        string email,
+        string username,
+        bool isAdmin,
+        string role,
+        IEnumerable<Claim> extraClaims
+    )
+    {
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, validated.UserId.ToString()),
-            new("sub", validated.UserId.ToString()),
-            new(ClaimTypes.Email, validated.Email),
-            new(ClaimTypes.Name, validated.Username),
-            new("token_type", "pat"),
-            new("pat_id", validated.TokenId.ToString()),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new("sub", userId.ToString()),
+            new(ClaimTypes.Email, email),
+            new(ClaimTypes.Name, username),
         };
-        var effectiveRole = string.IsNullOrWhiteSpace(validated.Role)
-            ? (validated.IsAdmin ? AppRoles.Admin : AppRoles.User)
-            : validated.Role;
+        claims.AddRange(extraClaims);
+
+        var effectiveRole = string.IsNullOrWhiteSpace(role)
+            ? (isAdmin ? AppRoles.Admin : AppRoles.User)
+            : role;
 
         claims.Add(new Claim(ClaimTypes.Role, effectiveRole));
         claims.Add(new Claim("role", effectiveRole));
 
         if (
-            validated.IsAdmin
+            isAdmin
             && !string.Equals(effectiveRole, AppRoles.Admin, StringComparison.OrdinalIgnoreCase)
         )
         {
@@ -75,18 +149,6 @@ public sealed class PersonalAccessTokenAuthenticationHandler(
 
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, Scheme.Name);
-
-        return AuthenticateResult.Success(ticket);
-    }
-
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
-    {
-        Response.Headers.Append(
-            HeaderNames.WWWAuthenticate,
-            "Bearer realm=\"LocalRoast MCP\", error=\"invalid_token\""
-        );
-        Response.StatusCode = StatusCodes.Status401Unauthorized;
-        return Task.CompletedTask;
+        return new AuthenticationTicket(principal, Scheme.Name);
     }
 }

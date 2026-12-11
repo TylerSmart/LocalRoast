@@ -14,6 +14,7 @@ const SW_BYPASS_PREFIXES = [
   '/api/media',
   '/api/version',
   '/api/mcp',
+  '/api/oauth',
 ];
 
 export function shouldBypassServiceWorker(method: string, url: string): boolean {

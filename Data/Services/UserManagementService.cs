@@ -177,6 +177,30 @@ public sealed class UserManagementService(
             .ToListAsync(cancellationToken);
         dbContext.PersonalAccessTokens.RemoveRange(userTokens);
 
+        var ownedOAuthClientIds = await dbContext
+            .McpOAuthClients.Where(c => c.OwnerUserId == targetUserId)
+            .Select(c => c.Id)
+            .ToListAsync(cancellationToken);
+
+        var userOAuthTokens = await dbContext
+            .McpOAuthTokens.Where(t =>
+                t.UserId == targetUserId || ownedOAuthClientIds.Contains(t.OAuthClientId)
+            )
+            .ToListAsync(cancellationToken);
+        dbContext.McpOAuthTokens.RemoveRange(userOAuthTokens);
+
+        var userOAuthCodes = await dbContext
+            .McpOAuthAuthorizationCodes.Where(c =>
+                c.UserId == targetUserId || ownedOAuthClientIds.Contains(c.OAuthClientId)
+            )
+            .ToListAsync(cancellationToken);
+        dbContext.McpOAuthAuthorizationCodes.RemoveRange(userOAuthCodes);
+
+        var userOAuthClients = await dbContext
+            .McpOAuthClients.Where(c => c.OwnerUserId == targetUserId)
+            .ToListAsync(cancellationToken);
+        dbContext.McpOAuthClients.RemoveRange(userOAuthClients);
+
         dbContext.Users.Remove(targetUser);
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;

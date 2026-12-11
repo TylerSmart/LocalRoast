@@ -1,0 +1,196 @@
+<div class="consent-page">
+  <header class="consent-header">
+    <div class="brand">
+      <span
+        class="brand-badge"
+        [class.has-svg-mark]="!!brandMarkSrc"
+        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+        aria-hidden="true"
+      >
+        @if (brandMarkSrc) {
+          <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+        } @else {
+          <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
+        }
+      </span>
+      <span class="brand-name">{{ appName }}</span>
+    </div>
+
+    <div class="header-actions">
+      <button
+        mat-icon-button
+        type="button"
+        class="theme-toggle-btn"
+        [matMenuTriggerFor]="themeMenu"
+        [attr.aria-label]="'Current theme: ' + themeLabel() + '. Switch theme'"
+        [matTooltip]="'Theme: ' + themeLabel()"
+      >
+        <mat-icon>{{ themeIcon() }}</mat-icon>
+      </button>
+      <mat-menu #themeMenu="matMenu">
+        <button
+          mat-menu-item
+          [class.active-theme-item]="themeService.mode() === 'light'"
+          (click)="themeService.setMode('light')"
+        >
+          <mat-icon>light_mode</mat-icon>
+          <span>Light</span>
+          @if (themeService.mode() === 'light') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
+        </button>
+        <button
+          mat-menu-item
+          [class.active-theme-item]="themeService.mode() === 'dark'"
+          (click)="themeService.setMode('dark')"
+        >
+          <mat-icon>dark_mode</mat-icon>
+          <span>Dark</span>
+          @if (themeService.mode() === 'dark') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
+        </button>
+        <button
+          mat-menu-item
+          [class.active-theme-item]="themeService.mode() === 'system'"
+          (click)="themeService.setMode('system')"
+        >
+          <mat-icon>brightness_auto</mat-icon>
+          <span>System</span>
+          @if (themeService.mode() === 'system') {
+            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+          }
+        </button>
+      </mat-menu>
+    </div>
+  </header>
+
+  <main class="consent-content">
+    <mat-card class="consent-card">
+      <div class="consent-card-header">
+        <div
+          class="consent-brand-emblem"
+          [class.has-svg-mark]="!!brandMarkSrc"
+          [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+          aria-hidden="true"
+        >
+          @if (brandMarkSrc) {
+            <img [src]="brandMarkSrc" alt="" class="brand-emblem-icon" />
+          } @else {
+            <mat-icon class="brand-emblem-fallback-icon">{{ brandIcon }}</mat-icon>
+          }
+        </div>
+        <h1>Authorize MCP Access</h1>
+        <p>Connect an external AI portal to your {{ appName }} account</p>
+      </div>
+
+      @if (isLoading()) {
+        <div class="loading-state" role="status">
+          <mat-spinner diameter="32"></mat-spinner>
+          <span>Verifying authorization request...</span>
+        </div>
+      } @else if (loadError()) {
+        <div class="error-banner" role="alert" data-testid="oauth-error-banner">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ loadError() }}</span>
+        </div>
+
+        <div class="error-actions">
+          <button mat-stroked-button type="button" (click)="switchAccount()">Switch Account</button>
+          <a mat-flat-button color="primary" routerLink="/dashboard">Return to Dashboard</a>
+        </div>
+      } @else if (consentContext(); as ctx) {
+        <div class="signed-in-bar">
+          <div class="user-summary">
+            <mat-icon aria-hidden="true">account_circle</mat-icon>
+            <div class="user-text">
+              <span class="user-name">{{ ctx.username }}</span>
+              <span class="user-email">{{ ctx.email }}</span>
+            </div>
+          </div>
+          <button mat-button type="button" class="switch-account-btn" (click)="switchAccount()">
+            Switch account
+          </button>
+        </div>
+
+        <section class="client-details-card">
+          <div class="client-title-row">
+            <span class="client-name" data-testid="oauth-client-name">{{ ctx.clientName }}</span>
+            @if (ctx.isDynamicClient) {
+              <span class="client-badge">Dynamic Client</span>
+            }
+          </div>
+
+          <div class="redirect-row">
+            <mat-icon aria-hidden="true">open_in_new</mat-icon>
+            <span>
+              Will redirect back to
+              <strong data-testid="oauth-redirect-host">{{ ctx.redirectHost }}</strong>
+            </span>
+          </div>
+        </section>
+
+        <section class="permissions-section">
+          <h2>Permissions Requested</h2>
+          <p class="permissions-intro">
+            This integration will be able to act on your behalf using {{ appName }}'s MCP tools:
+          </p>
+
+          @if (mcpCapabilities.length > 0) {
+            <ul class="capabilities-list">
+              @for (cap of mcpCapabilities; track cap.label) {
+                <li>
+                  <mat-icon aria-hidden="true">{{ cap.icon }}</mat-icon>
+                  <span>{{ cap.label }}</span>
+                </li>
+              }
+            </ul>
+          }
+
+          <div class="scopes-row">
+            <span class="scopes-label">Scopes:</span>
+            @for (scope of ctx.requestedScopes; track scope) {
+              <code class="scope-chip">{{ scope }}</code>
+            }
+          </div>
+        </section>
+
+        @if (submitError()) {
+          <div class="error-banner" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <span>{{ submitError() }}</span>
+          </div>
+        }
+
+        <div class="consent-actions">
+          <button
+            mat-stroked-button
+            type="button"
+            class="deny-btn"
+            data-testid="oauth-deny-btn"
+            [disabled]="isSubmitting()"
+            (click)="submitDecision(false)"
+          >
+            Deny
+          </button>
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            class="approve-btn"
+            data-testid="oauth-approve-btn"
+            [disabled]="isSubmitting()"
+            (click)="submitDecision(true)"
+          >
+            @if (isSubmitting()) {
+              <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+              <span>Authorizing...</span>
+            } @else {
+              <span>Allow Access</span>
+            }
+          </button>
+        </div>
+      }
+    </mat-card>
+  </main>
+</div>

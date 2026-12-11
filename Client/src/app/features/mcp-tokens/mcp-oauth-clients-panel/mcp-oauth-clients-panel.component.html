@@ -1,0 +1,291 @@
+<div class="oauth-panel-container">
+  <!-- Web Portal Setup Card -->
+  <section class="oauth-setup-card">
+    <div class="card-header">
+      <div class="card-title-group">
+        <mat-icon class="card-icon" aria-hidden="true">cloud_done</mat-icon>
+        <div class="card-title-text">
+          <h3 class="section-title">Web Portal Setup (Google Gemini / Claude Web)</h3>
+          <p class="section-subtitle">
+            Generate an OAuth Client below, then paste the MCP Server URL, Client ID, and Client
+            Secret into Gemini's Custom MCP portal. Discovery endpoints are published automatically.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="endpoint-row">
+      <span class="endpoint-label">MCP URL:</span>
+      <code class="endpoint-url">{{ mcpEndpointUrl() }}</code>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Copy MCP Server URL"
+        (click)="copyEndpointUrl()"
+      >
+        <mat-icon>content_copy</mat-icon>
+      </button>
+    </div>
+
+    <div class="oauth-endpoints-summary">
+      <div class="summary-item">
+        <span class="summary-label">Authorization URL:</span>
+        <code>{{ authorizeUrl() }}</code>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">Token URL:</span>
+        <code>{{ tokenUrl() }}</code>
+      </div>
+      <div class="summary-item">
+        <span class="summary-label">Auth Flow:</span>
+        <span>OAuth 2.1 Authorization Code + PKCE (S256) with Refresh Tokens</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- One-Time Credentials Reveal Banner -->
+  @if (newlyCreatedClient(); as created) {
+    <div class="secret-reveal-banner" role="alert">
+      <div class="banner-header">
+        <mat-icon class="warning-icon" aria-hidden="true">verified_user</mat-icon>
+        <div class="banner-text">
+          <strong class="banner-title">OAuth Client Credentials Generated</strong>
+          <span class="banner-subtitle">
+            Copy your Client ID and Client Secret now. The Client Secret won't be shown again!
+          </span>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Dismiss credentials banner"
+          class="dismiss-btn"
+          (click)="dismissCredentialsBanner()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <div class="credentials-rows">
+        <div class="credential-row">
+          <span class="credential-label">Client ID</span>
+          <div class="secret-value-wrapper">
+            <code class="oauth-client-id-value">{{ created.client.clientId }}</code>
+            <button
+              mat-stroked-button
+              type="button"
+              class="copy-secret-btn"
+              aria-label="Copy OAuth client ID"
+              (click)="copyClientId(created.client.clientId)"
+            >
+              <mat-icon>content_copy</mat-icon>
+              <span>Copy ID</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="credential-row">
+          <span class="credential-label">Client Secret</span>
+          <div class="secret-value-wrapper">
+            <code class="oauth-client-secret-value">{{ created.clientSecret }}</code>
+            <button
+              mat-stroked-button
+              type="button"
+              class="copy-secret-btn"
+              aria-label="Copy OAuth client secret"
+              (click)="copyClientSecret()"
+            >
+              <mat-icon>content_copy</mat-icon>
+              <span>Copy Secret</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Create OAuth Client Form -->
+  <section class="create-client-section">
+    <h3 class="section-title">Create OAuth Client</h3>
+
+    @if (createError()) {
+      <div class="alert-banner alert-error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ createError() }}</span>
+      </div>
+    }
+
+    <form [formGroup]="clientForm" (ngSubmit)="createClient()" class="create-client-form">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Client Name</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">apps</mat-icon>
+        <input
+          matInput
+          formControlName="name"
+          placeholder="e.g. Google Gemini Web"
+          maxlength="100"
+        />
+        @if (clientForm.controls.name.hasError('required')) {
+          <mat-error>Client name is required</mat-error>
+        } @else if (clientForm.controls.name.hasError('minlength')) {
+          <mat-error>Name must be at least 2 characters</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Allowed Redirect URIs (Optional)</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">link</mat-icon>
+        <textarea
+          matInput
+          rows="2"
+          formControlName="redirectUrisText"
+          placeholder="https://vertexaisearch.cloud.google.com/oauth-redirect"
+        ></textarea>
+        <mat-hint>
+          Optional — leave blank to allow Google Gemini, Claude, and standard HTTPS/localhost
+          callbacks. One URL per line.
+        </mat-hint>
+      </mat-form-field>
+
+      <div class="form-actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          class="create-oauth-client-btn"
+          [disabled]="isCreating() || clientForm.invalid"
+        >
+          @if (isCreating()) {
+            <mat-spinner diameter="18"></mat-spinner>
+          }
+          @if (isCreating()) {
+            <span>Creating...</span>
+          }
+          @if (!isCreating()) {
+            <mat-icon>add_link</mat-icon>
+          }
+          @if (!isCreating()) {
+            <span>Create OAuth Client</span>
+          }
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- OAuth Clients Inventory -->
+  <section class="clients-inventory-section">
+    <div class="inventory-header">
+      <h3 class="section-title">Your OAuth Clients</h3>
+      @if (clients().length > 0) {
+        <span class="client-count-pill">{{ clients().length }}</span>
+      }
+      @if (isLoading()) {
+        <mat-spinner diameter="18"></mat-spinner>
+      }
+    </div>
+
+    @if (loadError()) {
+      <div class="alert-banner alert-error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ loadError() }}</span>
+        <button mat-button type="button" (click)="loadClients()">Retry</button>
+      </div>
+    } @else if (!isLoading() && clients().length === 0) {
+      <div class="empty-clients-state">
+        <mat-icon class="empty-icon" aria-hidden="true">link_off</mat-icon>
+        <p class="empty-text">No OAuth clients created yet.</p>
+        <p class="empty-subtext">
+          Create an OAuth client above to connect Google Gemini or Claude web portals.
+        </p>
+      </div>
+    } @else {
+      <div class="clients-list">
+        @for (client of clients(); track client.id) {
+          <div
+            class="oauth-client-item"
+            [class.is-revoked]="client.isRevoked || !!client.revokedAt"
+          >
+            <div class="client-main-col">
+              <div class="client-name-row">
+                <span class="client-name">{{ client.name }}</span>
+                <code class="client-id-pill">{{ client.clientId }}</code>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="copy-inline-btn"
+                  aria-label="Copy client ID"
+                  (click)="copyClientId(client.clientId)"
+                >
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+
+                @if (client.isRevoked || client.revokedAt) {
+                  <span class="status-badge badge-revoked">Revoked</span>
+                } @else {
+                  <span class="status-badge badge-active">Active</span>
+                }
+              </div>
+
+              <div class="client-meta-row">
+                <span class="meta-item">
+                  <span class="meta-label">Created:</span>
+                  <span>{{ client.createdAt | date: 'mediumDate' }}</span>
+                </span>
+                @if (client.activeSessionCount > 0) {
+                  <span class="meta-item">
+                    <span class="meta-label">Active sessions:</span>
+                    <span>{{ client.activeSessionCount }}</span>
+                  </span>
+                }
+                <span class="meta-item">
+                  <span class="meta-label">Callbacks:</span>
+                  <span>
+                    @if (client.redirectUris.length === 0) {
+                      Any HTTPS / localhost
+                    } @else {
+                      {{ client.redirectUris.length }} registered
+                    }
+                  </span>
+                </span>
+                <span class="meta-item last-used-meta">
+                  <span class="meta-label">Last used:</span>
+                  @if (client.lastUsedAt) {
+                    <span class="last-used-value">{{ client.lastUsedAt | date: 'short' }}</span>
+                  } @else {
+                    <span class="last-used-never">Never used</span>
+                  }
+                </span>
+              </div>
+            </div>
+
+            <div class="client-actions-col">
+              @if (!client.isRevoked && !client.revokedAt) {
+                <button
+                  mat-stroked-button
+                  color="warn"
+                  type="button"
+                  class="revoke-btn"
+                  aria-label="Revoke OAuth client"
+                  [disabled]="busyClientId() === client.id"
+                  (click)="revokeClient(client)"
+                >
+                  Revoke
+                </button>
+              }
+
+              <button
+                mat-icon-button
+                type="button"
+                class="delete-btn btn-destructive-icon"
+                aria-label="Delete OAuth client"
+                [disabled]="busyClientId() === client.id"
+                (click)="deleteClient(client)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>

@@ -78,7 +78,9 @@ public static class RateLimitingExtensions
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders =
-                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                ForwardedHeaders.XForwardedFor
+                | ForwardedHeaders.XForwardedProto
+                | ForwardedHeaders.XForwardedHost;
             options.ForwardLimit = 2;
 
             if (rateLimitingOptions.TrustPrivateProxyNetworks)

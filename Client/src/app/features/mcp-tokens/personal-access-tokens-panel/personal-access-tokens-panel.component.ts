@@ -27,6 +27,7 @@ import {
   PersonalAccessTokenDto,
 } from '../../../core/models/personal-access-token.models';
 import { PersonalAccessTokenService } from '../../../core/services/personal-access-token/personal-access-token.service';
+import { McpOAuthClientsPanelComponent } from '../mcp-oauth-clients-panel/mcp-oauth-clients-panel.component';
 
 export interface ExpirationOption {
   label: string;
@@ -52,6 +53,7 @@ export const EXPIRATION_OPTIONS: ExpirationOption[] = [
     MatSelectModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    McpOAuthClientsPanelComponent,
   ],
   templateUrl: './personal-access-tokens-panel.component.html',
   styleUrl: './personal-access-tokens-panel.component.scss',
@@ -67,6 +69,8 @@ export class PersonalAccessTokensPanelComponent implements OnInit {
   protected readonly mcpPlaceholder = APP_MCP_PLACEHOLDER;
   protected readonly mcpCapabilities = APP_MCP_CAPABILITIES;
   protected readonly expirationOptions = EXPIRATION_OPTIONS;
+
+  protected readonly authMode = signal<'pat' | 'oauth'>('pat');
 
   protected readonly tokens = signal<PersonalAccessTokenDto[]>([]);
   protected readonly isLoading = signal<boolean>(true);
@@ -108,6 +112,10 @@ export class PersonalAccessTokensPanelComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTokens();
+  }
+
+  setAuthMode(mode: 'pat' | 'oauth'): void {
+    this.authMode.set(mode);
   }
 
   loadTokens(): void {
