@@ -212,6 +212,14 @@
           <mat-icon>hub</mat-icon>
           <span>MCP &amp; API Tokens</span>
         </button>
+        <button
+          mat-menu-item
+          data-testid="notifications-menu-item"
+          (click)="accountService.openAccountSettingsDialog('notifications')"
+        >
+          <mat-icon>notifications</mat-icon>
+          <span>Notifications</span>
+        </button>
         @if (authService.currentUser()?.isAdmin) {
           <button
             mat-menu-item

@@ -41,6 +41,8 @@ describe('CookModeComponent', () => {
     resetTimer: ReturnType<typeof vi.fn>;
     dismissTimer: ReturnType<typeof vi.fn>;
     timers: ReturnType<typeof vi.fn>;
+    notificationPermission: WritableSignal<NotificationPermission | 'unsupported'>;
+    requestNotificationPermission: ReturnType<typeof vi.fn>;
   };
   let mockDialog: {
     open: ReturnType<typeof vi.fn>;
@@ -263,6 +265,8 @@ describe('CookModeComponent', () => {
       resetTimer: vi.fn(),
       dismissTimer: vi.fn(),
       timers: vi.fn().mockReturnValue([]),
+      notificationPermission: signal<NotificationPermission | 'unsupported'>('default'),
+      requestNotificationPermission: vi.fn().mockResolvedValue('granted'),
     };
     mockDialog = {
       open: vi.fn().mockReturnValue({ afterClosed: () => of(null) }),
@@ -833,5 +837,21 @@ describe('CookModeComponent', () => {
     expect(component['activeStepIndex']()).toBe(1);
     expect(component['checkedIngredients']()['ing-1']).toBe(true);
     expect(component['checkedSteps']()['st-1']).toBe(true);
+  });
+
+  it('shows Enable Alerts button when notificationPermission is default and requests permission on click', () => {
+    fixture.detectChanges();
+    const btn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-testid="enable-timer-notifications-btn"]',
+    );
+    expect(btn).not.toBeNull();
+    btn?.click();
+    expect(mockKitchenTimerService.requestNotificationPermission).toHaveBeenCalled();
+
+    mockKitchenTimerService.notificationPermission.set('granted');
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="enable-timer-notifications-btn"]'),
+    ).toBeNull();
   });
 });

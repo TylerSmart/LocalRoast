@@ -10,6 +10,8 @@ import { AuthResponse } from '../../core/models/auth.models';
 import { AccountService } from '../../core/services/account/account.service';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { PersonalAccessTokenService } from '../../core/services/personal-access-token/personal-access-token.service';
+import { PushNotificationService } from '../../core/services/push-notification/push-notification.service';
+import { PwaService } from '../../core/services/pwa/pwa.service';
 import { UserInviteService } from '../../core/services/user-invite/user-invite.service';
 import { UserManagementService } from '../../core/services/user-management/user-management.service';
 import {
@@ -152,6 +154,31 @@ describe('AccountSettingsDialogComponent', () => {
         { provide: AccountService, useValue: mockAccountService },
         { provide: AuthService, useValue: mockAuthService },
         { provide: PersonalAccessTokenService, useValue: mockTokenService },
+        {
+          provide: PushNotificationService,
+          useValue: {
+            isSupported: () => true,
+            isServiceWorkerEnabled: () => false,
+            permission: () => 'default',
+            isServerEnabled: () => true,
+            vapidPublicKey: () => '',
+            subscriptions: () => [],
+            currentEndpointHash: () => null,
+            currentDeviceSubscription: () => null,
+            isCurrentDeviceSubscribed: () => false,
+            isLoading: () => false,
+            isBusy: () => false,
+            errorMessage: () => null,
+            loadState: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: PwaService,
+          useValue: {
+            isIosInstallable: () => false,
+            promptInstall: vi.fn(),
+          },
+        },
         { provide: UserInviteService, useValue: mockInviteService },
         { provide: UserManagementService, useValue: mockUserManagementService },
         { provide: MatSnackBar, useValue: mockSnackBar },
@@ -197,7 +224,7 @@ describe('AccountSettingsDialogComponent', () => {
     dialogData = { initialTab: 'data' };
     createComponent();
 
-    expect(component['selectedTabIndex']()).toBe(3);
+    expect(component['selectedTabIndex']()).toBe(4);
   });
 
   it('opens reset app data dialog when requested', () => {
@@ -381,6 +408,13 @@ describe('AccountSettingsDialogComponent', () => {
     });
   });
 
+  it('initializes on notifications tab when MAT_DIALOG_DATA specifies notifications', () => {
+    dialogData = { initialTab: 'notifications' };
+    createComponent();
+
+    expect(component['selectedTabIndex']()).toBe(3);
+  });
+
   it('hides Users and Data Management tabs when user is not admin', () => {
     createComponent();
     expect(component['isAdmin']()).toBe(false);
@@ -395,7 +429,7 @@ describe('AccountSettingsDialogComponent', () => {
     createComponent();
 
     expect(component['isAdmin']()).toBe(true);
-    expect(component['selectedTabIndex']()).toBe(4);
+    expect(component['selectedTabIndex']()).toBe(5);
     expect(fixture.nativeElement.querySelector('app-users-management-panel')).toBeTruthy();
   });
 });

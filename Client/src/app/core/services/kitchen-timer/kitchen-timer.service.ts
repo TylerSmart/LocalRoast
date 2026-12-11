@@ -170,8 +170,36 @@ export class KitchenTimerService {
   private gestureRecoveryBound = false;
   private readonly _timers = signal<ActiveKitchenTimer[]>([]);
   readonly timers = this._timers.asReadonly();
+  readonly notificationPermission = signal<NotificationPermission | 'unsupported'>(
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  );
 
   readonly hasCompletedAlert = computed(() => this.timers().some((t) => t.state === 'completed'));
+
+  syncNotificationPermission(): void {
+    this.notificationPermission.set(
+      typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+    );
+  }
+
+  async requestNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+    if (
+      typeof Notification === 'undefined' ||
+      typeof Notification.requestPermission !== 'function'
+    ) {
+      this.notificationPermission.set('unsupported');
+      return 'unsupported';
+    }
+
+    try {
+      const result = await Notification.requestPermission();
+      this.notificationPermission.set(result);
+      return result;
+    } catch {
+      this.syncNotificationPermission();
+      return this.notificationPermission();
+    }
+  }
 
   startTimer(
     recipeId: string,

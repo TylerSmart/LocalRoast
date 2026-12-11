@@ -15,7 +15,8 @@ import {
 import { AuthResponse } from '../../models/auth.models';
 import { clearPwaRuntimeDataCaches } from '../pwa/pwa.service';
 
-export type AccountSettingsTab = 'profile' | 'password' | 'tokens' | 'data' | 'users' | 'invites';
+export type AccountSettingsTab =
+  'profile' | 'password' | 'tokens' | 'notifications' | 'data' | 'users' | 'invites';
 
 @Service()
 export class AccountService {

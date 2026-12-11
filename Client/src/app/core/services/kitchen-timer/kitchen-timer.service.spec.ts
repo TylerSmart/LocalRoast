@@ -246,4 +246,28 @@ describe('KitchenTimerService', () => {
       });
     }
   });
+
+  it('exposes notificationPermission signal and updates it on requestNotificationPermission', async () => {
+    const originalNotification = globalThis.Notification;
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    Object.defineProperty(globalThis, 'Notification', {
+      value: { permission: 'default', requestPermission },
+      configurable: true,
+    });
+
+    try {
+      service.syncNotificationPermission();
+      expect(service.notificationPermission()).toBe('default');
+
+      const result = await service.requestNotificationPermission();
+      expect(requestPermission).toHaveBeenCalled();
+      expect(result).toBe('granted');
+      expect(service.notificationPermission()).toBe('granted');
+    } finally {
+      Object.defineProperty(globalThis, 'Notification', {
+        value: originalNotification,
+        configurable: true,
+      });
+    }
+  });
 });

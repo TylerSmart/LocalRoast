@@ -41,6 +41,7 @@
 - **Resilient Ingestion Queue & LLM Isolation:**
   - Submitting a URL, text, image, or PDF must enqueue a persistent `IngestionJob` in SQL Server immediately without blocking HTTP requests on LLM inference.
   - When the configured `Ollama` or OpenAI-compatible (`/v1`) host is unreachable or offline, the core web UI must remain 100% functional, 1-click AI helpers must gracefully disable/hide, and pending `IngestionJob`s must transition to `WaitingForLlmHost` without losing uploaded source files.
+  - Completed (`Published` -> `/recipes/{id}`), `ReadyForReview` (`/ingest`), and terminal `Failed` (`/ingest`) ingestion jobs dispatch non-fatal household PWA Web Push notifications via `IPushNotificationService`, and `KitchenTimerService` exposes explicit browser notification permission opt-in in Cook Mode and Kitchen Reference timers.
 - **Meal Plan & Shopping List Math:**
   - `MealPlanEntry` rows marked `IsLeftovers = true` (or freeform text notes without a recipe) **must never** contribute ingredient quantities when generating shopping lists.
   - Shopping lists render as clean **flat checklists** (no custom Store Layouts or shopping-list aisle grouping; `StoreAisle` remains strictly on `FoodItem` for Food Catalog organization).

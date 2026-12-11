@@ -1,0 +1,233 @@
+<div class="push-panel-container">
+  <div class="panel-intro">
+    <p>{{ pushDescription }}</p>
+  </div>
+
+  @if (pushService.errorMessage(); as err) {
+    <div class="alert-banner alert-error" role="alert" data-testid="push-error-banner">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  @if (!pushService.isServerEnabled()) {
+    <div class="alert-banner alert-info" role="status">
+      <mat-icon aria-hidden="true">notifications_off</mat-icon>
+      <span>Web Push notifications are currently disabled in server configuration.</span>
+    </div>
+  }
+
+  @if (pwaService.isIosInstallable()) {
+    <div class="alert-banner alert-info" role="status" data-testid="ios-push-install-hint">
+      <mat-icon aria-hidden="true">install_mobile</mat-icon>
+      <span>
+        On iPhone and iPad, install {{ appName }} to your Home Screen first to enable Web Push
+        notifications.
+      </span>
+      <button mat-stroked-button type="button" (click)="pwaService.promptInstall()">
+        Install Guide
+      </button>
+    </div>
+  } @else if (pushService.permission() === 'denied') {
+    <div class="alert-banner alert-error" role="alert" data-testid="push-permission-denied-banner">
+      <mat-icon aria-hidden="true">block</mat-icon>
+      <span>
+        Notifications are blocked for this site in your browser settings. Allow notifications in
+        site permissions to subscribe this device.
+      </span>
+    </div>
+  } @else if (!pushService.isServiceWorkerEnabled()) {
+    <div class="alert-banner alert-info" role="status" data-testid="push-sw-inactive-hint">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <span>
+        Service worker registration is inactive in this browser session. Production PWA builds
+        support registering this browser for Web Push; existing devices can still be managed below.
+      </span>
+    </div>
+  }
+
+  <!-- This Device Card -->
+  <section class="this-device-card" data-testid="this-device-push-card">
+    <div class="card-header">
+      <div class="card-title-group">
+        <mat-icon class="card-icon" aria-hidden="true">
+          {{ pushService.isCurrentDeviceSubscribed() ? 'notifications_active' : 'devices' }}
+        </mat-icon>
+        <div class="card-title-text">
+          <h3 class="section-title">This Device</h3>
+          <p class="section-subtitle">
+            @if (pushService.isCurrentDeviceSubscribed()) {
+              Subscribed as
+              <strong>{{ pushService.currentDeviceSubscription()?.deviceName }}</strong>
+            } @else {
+              Subscribe this browser to receive background notifications on this device.
+            }
+          </p>
+        </div>
+      </div>
+
+      <span
+        class="status-badge"
+        [class.badge-active]="pushService.isCurrentDeviceSubscribed()"
+        [class.badge-inactive]="!pushService.isCurrentDeviceSubscribed()"
+      >
+        {{ pushService.isCurrentDeviceSubscribed() ? 'Subscribed' : 'Not Subscribed' }}
+      </span>
+    </div>
+
+    @if (!pushService.isCurrentDeviceSubscribed()) {
+      <form [formGroup]="deviceForm" class="device-name-form">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="device-name-field">
+          <mat-label>Device Name</mat-label>
+          <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">smartphone</mat-icon>
+          <input
+            matInput
+            formControlName="deviceName"
+            placeholder="e.g. Chrome on Windows"
+            maxlength="150"
+          />
+        </mat-form-field>
+      </form>
+    }
+
+    <div class="device-actions">
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="toggle-device-push-btn"
+        [disabled]="
+          pushService.isBusy() ||
+          (!pushService.isCurrentDeviceSubscribed() &&
+            (!canRegisterThisDevice() ||
+              pushService.permission() === 'denied' ||
+              deviceForm.invalid))
+        "
+        (click)="toggleCurrentDevice()"
+      >
+        @if (pushService.isBusy()) {
+          <mat-spinner diameter="18"></mat-spinner>
+        } @else if (pushService.isCurrentDeviceSubscribed()) {
+          <mat-icon aria-hidden="true">notifications_off</mat-icon>
+        } @else {
+          <mat-icon aria-hidden="true">notifications_active</mat-icon>
+        }
+        @if (pushService.isBusy()) {
+          <span>Working...</span>
+        } @else if (pushService.isCurrentDeviceSubscribed()) {
+          <span>Disable on This Device</span>
+        } @else {
+          <span>Enable on This Device</span>
+        }
+      </button>
+
+      @if (pushService.subscriptions().length > 0) {
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="send-test-push-btn"
+          [disabled]="pushService.isBusy()"
+          (click)="sendTest()"
+        >
+          <mat-icon aria-hidden="true">science</mat-icon>
+          <span>Send Test Push</span>
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- Registered Devices List -->
+  <section class="devices-inventory-section">
+    <div class="inventory-header">
+      <h3 class="section-title">Registered Devices</h3>
+      @if (pushService.subscriptions().length > 0) {
+        <span class="device-count-pill">{{ pushService.subscriptions().length }}</span>
+      }
+      @if (pushService.isLoading()) {
+        <mat-spinner diameter="18"></mat-spinner>
+      }
+    </div>
+
+    @if (!pushService.isLoading() && pushService.subscriptions().length === 0) {
+      <div class="empty-devices-state">
+        <mat-icon class="empty-icon" aria-hidden="true">notifications_paused</mat-icon>
+        <p class="empty-text">No push notification devices registered yet.</p>
+        <p class="empty-subtext">
+          Enable notifications above on a browser or installed PWA to start receiving alerts.
+        </p>
+      </div>
+    } @else {
+      <div class="devices-list">
+        @for (sub of pushService.subscriptions(); track sub.id) {
+          <article class="device-item" data-testid="push-device-row">
+            <div class="device-main-col">
+              <div class="device-name-row">
+                <span class="device-name">{{ sub.deviceName }}</span>
+                <span class="endpoint-host-pill">{{ sub.endpointHost }}</span>
+                @if (isCurrentDevice(sub)) {
+                  <span class="status-badge badge-current">This Device</span>
+                }
+                <span
+                  class="status-badge"
+                  [class.badge-active]="sub.isEnabled"
+                  [class.badge-inactive]="!sub.isEnabled"
+                >
+                  {{ sub.isEnabled ? 'Enabled' : 'Paused' }}
+                </span>
+              </div>
+
+              <div class="device-meta-row">
+                <span class="meta-item">
+                  <span class="meta-label">Added:</span>
+                  <span>{{ sub.createdAt | date: 'mediumDate' }}</span>
+                </span>
+                @if (sub.lastDeliveredAt) {
+                  <span class="meta-item">
+                    <span class="meta-label">Last push:</span>
+                    <span>{{ sub.lastDeliveredAt | date: 'short' }}</span>
+                  </span>
+                }
+                @if (sub.lastDeliveryStatus) {
+                  <span class="meta-item delivery-status">{{ sub.lastDeliveryStatus }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="device-actions-col">
+              <button
+                mat-stroked-button
+                type="button"
+                data-testid="test-device-push-btn"
+                [disabled]="pushService.isBusy() || busyDeviceId() === sub.id"
+                (click)="sendTest(sub.id)"
+              >
+                <mat-icon aria-hidden="true">bolt</mat-icon>
+                <span>Test</span>
+              </button>
+
+              <mat-slide-toggle
+                data-testid="device-enabled-toggle"
+                [checked]="sub.isEnabled"
+                [disabled]="busyDeviceId() === sub.id"
+                aria-label="Enable notifications for {{ sub.deviceName }}"
+                (change)="toggleSubscriptionEnabled(sub, $event.checked)"
+              />
+
+              <button
+                mat-icon-button
+                type="button"
+                class="btn-destructive-icon"
+                data-testid="delete-device-push-btn"
+                aria-label="Remove device {{ sub.deviceName }}"
+                [disabled]="busyDeviceId() === sub.id"
+                (click)="deleteSubscription(sub)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</div>

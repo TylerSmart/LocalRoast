@@ -6,6 +6,7 @@ import { AuthService } from '../services/auth/auth.service';
 const SW_BYPASS_PREFIXES = [
   '/api/auth/',
   '/api/account',
+  '/api/push',
   '/api/hubs/',
   '/api/ingestion/',
   '/api/llm-settings',

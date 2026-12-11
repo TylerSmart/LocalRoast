@@ -44,6 +44,7 @@ import {
   ImportAppDataDialogComponent,
   ImportAppDataDialogResult,
 } from './import-app-data-dialog/import-app-data-dialog.component';
+import { PushNotificationsPanelComponent } from '../push-notifications/push-notifications-panel/push-notifications-panel.component';
 import {
   ResetAppDataDialogComponent,
   ResetAppDataDialogResult,
@@ -89,6 +90,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
     MatTabsModule,
     MatProgressSpinnerModule,
     PersonalAccessTokensPanelComponent,
+    PushNotificationsPanelComponent,
     UsersManagementPanelComponent,
   ],
   templateUrl: './account-settings-dialog.component.html',
@@ -482,8 +484,10 @@ export class AccountSettingsDialogComponent implements OnInit {
     switch (tab) {
       case 'users':
       case 'invites':
-        return 4;
+        return 5;
       case 'data':
+        return 4;
+      case 'notifications':
         return 3;
       case 'tokens':
         return 2;

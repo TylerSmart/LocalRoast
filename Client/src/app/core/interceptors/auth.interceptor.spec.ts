@@ -146,6 +146,11 @@ describe('authInterceptor', () => {
     expect(ingestReq.request.headers.get('ngsw-bypass')).toBe('true');
     ingestReq.flush([]);
 
+    httpClient.get('/api/push/config').subscribe();
+    const pushReq = httpMock.expectOne('/api/push/config');
+    expect(pushReq.request.headers.get('ngsw-bypass')).toBe('true');
+    pushReq.flush({});
+
     httpClient.post('/api/recipes', { title: 'Chili' }).subscribe();
     const postReq = httpMock.expectOne('/api/recipes');
     expect(postReq.request.headers.get('ngsw-bypass')).toBe('true');

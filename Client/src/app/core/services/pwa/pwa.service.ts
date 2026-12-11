@@ -209,6 +209,49 @@ export class PwaService {
     return clearPwaRuntimeDataCaches();
   }
 
+  async setAppBadge(count: number): Promise<void> {
+    if (typeof navigator === 'undefined') {
+      return;
+    }
+
+    const nav = navigator as Navigator & {
+      setAppBadge?: (contents?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+
+    try {
+      const normalized = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+      if (normalized <= 0) {
+        await this.clearAppBadge();
+        return;
+      }
+
+      if (typeof nav.setAppBadge === 'function') {
+        await nav.setAppBadge(normalized);
+      }
+    } catch {
+      // Badging API may be unavailable or denied in this context
+    }
+  }
+
+  async clearAppBadge(): Promise<void> {
+    if (typeof navigator === 'undefined') {
+      return;
+    }
+
+    const nav = navigator as Navigator & {
+      clearAppBadge?: () => Promise<void>;
+    };
+
+    try {
+      if (typeof nav.clearAppBadge === 'function') {
+        await nav.clearAppBadge();
+      }
+    } catch {
+      // Badging API may be unavailable or denied in this context
+    }
+  }
+
   protected reloadPage(): void {
     if (typeof window !== 'undefined') {
       window.location.reload();

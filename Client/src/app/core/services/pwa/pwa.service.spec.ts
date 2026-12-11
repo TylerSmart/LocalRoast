@@ -232,4 +232,26 @@ describe('PwaService', () => {
       });
     }
   });
+
+  it('sets and clears navigator app badge safely', async () => {
+    const setBadgeSpy = vi.fn().mockResolvedValue(undefined);
+    const clearBadgeSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'setAppBadge', {
+      value: setBadgeSpy,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'clearAppBadge', {
+      value: clearBadgeSpy,
+      configurable: true,
+    });
+
+    await service.setAppBadge(4);
+    expect(setBadgeSpy).toHaveBeenCalledWith(4);
+
+    await service.setAppBadge(0);
+    expect(clearBadgeSpy).toHaveBeenCalledTimes(1);
+
+    await service.clearAppBadge();
+    expect(clearBadgeSpy).toHaveBeenCalledTimes(2);
+  });
 });

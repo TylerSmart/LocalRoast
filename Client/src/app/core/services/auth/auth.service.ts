@@ -13,7 +13,8 @@ import {
   RegisterRequest,
   RegistrationStatusDto,
 } from '../../models/auth.models';
-import { clearPwaRuntimeDataCaches } from '../pwa/pwa.service';
+import { clearPwaRuntimeDataCaches, PwaService } from '../pwa/pwa.service';
+import { PushNotificationService } from '../push-notification/push-notification.service';
 
 const TOKEN_KEY = `${APP_STORAGE_PREFIX}-token`;
 const USER_KEY = `${APP_STORAGE_PREFIX}-user`;
@@ -25,6 +26,8 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pwaService = inject(PwaService, { optional: true });
+  private readonly pushNotificationService = inject(PushNotificationService, { optional: true });
 
   private readonly tokenState = signal<string | null>(this.readStoredToken());
   private readonly currentUserState = signal<CurrentUserDto | null>(
@@ -259,6 +262,7 @@ export class AuthService {
 
   logout(): void {
     const currentToken = this.tokenState();
+    void this.pushNotificationService?.unsubscribeCurrentDeviceOnLogout(currentToken);
     this.clearSession();
 
     if (currentToken) {
@@ -330,6 +334,7 @@ export class AuthService {
       localStorage.removeItem(USER_KEY);
     }
     void clearPwaRuntimeDataCaches();
+    void this.pwaService?.clearAppBadge();
   }
 
   private applyLoadedUser(user: CurrentUserDto): void {

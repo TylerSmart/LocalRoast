@@ -772,6 +772,17 @@
                 <mat-icon aria-hidden="true">alarm_add</mat-icon>
                 <span>Quick Kitchen Timer</span>
               </div>
+              @if (kitchenTimerService.notificationPermission() === 'default') {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  data-testid="enable-timer-notifications-btn"
+                  (click)="kitchenTimerService.requestNotificationPermission()"
+                >
+                  <mat-icon>notifications_active</mat-icon>
+                  <span>Enable Alerts</span>
+                </button>
+              }
               <span class="quick-timer-sub">Runs in the top bar anywhere in the app</span>
             </div>
 

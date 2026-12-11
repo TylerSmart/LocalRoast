@@ -621,6 +621,19 @@
           <span>Kitchen Timers ({{ kitchenTimerService.timers().length }})</span>
         </div>
 
+        @if (kitchenTimerService.notificationPermission() === 'default') {
+          <button
+            mat-stroked-button
+            type="button"
+            class="enable-alerts-btn"
+            data-testid="enable-timer-notifications-btn"
+            (click)="kitchenTimerService.requestNotificationPermission()"
+          >
+            <mat-icon>notifications_active</mat-icon>
+            <span>Enable Alerts</span>
+          </button>
+        }
+
         <button mat-button class="custom-timer-toggle-btn" (click)="toggleCustomTimerForm()">
           <mat-icon>{{ showCustomTimerForm() ? 'close' : 'add' }}</mat-icon>
           <span>{{ showCustomTimerForm() ? 'Close' : 'Custom Timer' }}</span>

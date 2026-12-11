@@ -103,4 +103,20 @@ describe('KitchenReferenceDialogComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledTimes(1);
     expect(component).toBeTruthy();
   });
+
+  it('shows timer alert permission button on Ratios & Timers tab when default and invokes requestNotificationPermission', () => {
+    const spy = vi
+      .spyOn(timerService, 'requestNotificationPermission')
+      .mockResolvedValue('granted');
+    timerService.notificationPermission.set('default');
+    referenceService.setActiveTab('ratios');
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector(
+      '[data-testid="enable-timer-notifications-btn"]',
+    ) as HTMLButtonElement | null;
+    expect(btn).not.toBeNull();
+    btn?.click();
+    expect(spy).toHaveBeenCalled();
+  });
 });

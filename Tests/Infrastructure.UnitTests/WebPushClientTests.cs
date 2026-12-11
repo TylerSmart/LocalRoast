@@ -1,0 +1,209 @@
+using System.Net;
+using System.Security.Cryptography;
+using App.Core.Push;
+using App.Infrastructure.Push;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace App.Infrastructure.UnitTests;
+
+[TestClass]
+public sealed class WebPushClientTests
+{
+    private sealed class CapturingHttpHandler(HttpStatusCode statusCode = HttpStatusCode.Created)
+        : HttpMessageHandler
+    {
+        public HttpRequestMessage? LastRequest { get; private set; }
+        public byte[]? LastBody { get; private set; }
+        public bool HadInternalMarker { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            LastRequest = request;
+            LastBody = request.Content is null
+                ? null
+                : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+            HadInternalMarker =
+                request.Options.TryGetValue(
+                    new HttpRequestOptionsKey<bool>("Lenser.SdkInternalRequest"),
+                    out var val
+                ) && val;
+
+            return new HttpResponseMessage(statusCode);
+        }
+    }
+
+    private static (string P256dh, string Auth) GenerateSubscriberKeys()
+    {
+        using var ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var p = ecdh.ExportParameters(false);
+        var pub = new byte[65];
+        pub[0] = 0x04;
+        Buffer.BlockCopy(p.Q.X!, 0, pub, 33 - p.Q.X!.Length, p.Q.X!.Length);
+        Buffer.BlockCopy(p.Q.Y!, 0, pub, 65 - p.Q.Y!.Length, p.Q.Y!.Length);
+
+        var auth = RandomNumberGenerator.GetBytes(16);
+        return (WebPushCrypto.Base64UrlEncode(pub), WebPushCrypto.Base64UrlEncode(auth));
+    }
+
+    [TestMethod]
+    public async Task SendAsync_HandlesSimulatedEndpointsDeterministically()
+    {
+        using var http = new HttpClient();
+        var client = new WebPushClient(http);
+        var (vapidPub, vapidPriv) = client.GenerateVapidKeyPair();
+        var (p256dh, auth) = GenerateSubscriberKeys();
+
+        var okOutcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://push.example.com/sub/123",
+                p256dh,
+                auth,
+                """{"notification":{"title":"Hi"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:test@example.com"
+            )
+        );
+        Assert.IsTrue(okOutcome.Success);
+        Assert.IsFalse(okOutcome.IsSubscriptionExpired);
+        Assert.AreEqual(201, okOutcome.StatusCode);
+        StringAssert.Contains(okOutcome.ResponseSummary, "Simulated 201 Created");
+
+        var expiredOutcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://push.example.com/410",
+                p256dh,
+                auth,
+                """{"notification":{"title":"Hi"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:test@example.com"
+            )
+        );
+        Assert.IsFalse(expiredOutcome.Success);
+        Assert.IsTrue(expiredOutcome.IsSubscriptionExpired);
+        Assert.AreEqual(410, expiredOutcome.StatusCode);
+
+        var failOutcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://push.example.com/500",
+                p256dh,
+                auth,
+                """{"notification":{"title":"Hi"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:test@example.com"
+            )
+        );
+        Assert.IsFalse(failOutcome.Success);
+        Assert.IsFalse(failOutcome.IsSubscriptionExpired);
+        Assert.AreEqual(500, failOutcome.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task SendAsync_RejectsHttpAndLocalhostPrivateAddressesForSsrf()
+    {
+        using var handler = new CapturingHttpHandler();
+        using var http = new HttpClient(handler);
+        var client = new WebPushClient(http);
+        var (vapidPub, vapidPriv) = client.GenerateVapidKeyPair();
+        var (p256dh, auth) = GenerateSubscriberKeys();
+
+        foreach (
+            var blocked in new[]
+            {
+                "http://push.test/sub/1",
+                "https://localhost/sub/1",
+                "https://127.0.0.1/sub/1",
+                "https://192.168.1.50/sub/1",
+            }
+        )
+        {
+            var outcome = await client.SendAsync(
+                new WebPushSendRequest(
+                    blocked,
+                    p256dh,
+                    auth,
+                    """{"notification":{"title":"Blocked"}}""",
+                    vapidPub,
+                    vapidPriv,
+                    "mailto:test@example.com"
+                )
+            );
+            Assert.IsFalse(outcome.Success, $"Expected {blocked} to be rejected.");
+            Assert.IsNull(handler.LastRequest, $"Expected no HTTP call to be made for {blocked}.");
+        }
+    }
+
+    [TestMethod]
+    public async Task SendAsync_RealPushEndpoint_SetsAes128GcmVapidAndAntiRecursionHeaders()
+    {
+        using var handler = new CapturingHttpHandler(HttpStatusCode.Created);
+        using var http = new HttpClient(handler);
+        var client = new WebPushClient(http);
+        var (vapidPub, vapidPriv) = client.GenerateVapidKeyPair();
+        var (p256dh, auth) = GenerateSubscriberKeys();
+
+        var outcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://push-gateway.test/wpush/v2/sub-1",
+                p256dh,
+                auth,
+                """{"notification":{"title":"Alert","body":"Server ready"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:ops@example.com",
+                PushNotificationUrgency.High,
+                TtlSeconds: 3600,
+                Topic: "alarm-1"
+            )
+        );
+
+        Assert.IsTrue(outcome.Success);
+        Assert.IsNotNull(handler.LastRequest);
+        Assert.IsTrue(handler.HadInternalMarker);
+        Assert.AreEqual(
+            "application/octet-stream",
+            handler.LastRequest.Content?.Headers.ContentType?.MediaType
+        );
+        Assert.IsTrue(handler.LastRequest.Content?.Headers.ContentEncoding.Contains("aes128gcm"));
+        Assert.AreEqual("3600", handler.LastRequest.Headers.GetValues("TTL").Single());
+        Assert.AreEqual("high", handler.LastRequest.Headers.GetValues("Urgency").Single());
+        Assert.AreEqual("alarm-1", handler.LastRequest.Headers.GetValues("Topic").Single());
+        StringAssert.StartsWith(
+            handler.LastRequest.Headers.GetValues("Authorization").Single(),
+            "vapid t="
+        );
+        Assert.IsNotNull(handler.LastBody);
+        Assert.IsGreaterThan(86 + 16, handler.LastBody.Length);
+    }
+
+    [TestMethod]
+    public async Task SendAsync_WhenEndpointReturns410Gone_MarksSubscriptionExpired()
+    {
+        using var handler = new CapturingHttpHandler(HttpStatusCode.Gone);
+        using var http = new HttpClient(handler);
+        var client = new WebPushClient(http);
+        var (vapidPub, vapidPriv) = client.GenerateVapidKeyPair();
+        var (p256dh, auth) = GenerateSubscriberKeys();
+
+        var outcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://push-gateway.test/wpush/v2/sub-gone",
+                p256dh,
+                auth,
+                """{"notification":{"title":"Gone"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:ops@example.com"
+            )
+        );
+
+        Assert.IsFalse(outcome.Success);
+        Assert.IsTrue(outcome.IsSubscriptionExpired);
+        Assert.AreEqual(410, outcome.StatusCode);
+    }
+}

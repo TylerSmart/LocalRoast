@@ -15,6 +15,8 @@ export const APP_LOGIN_SUBTITLE =
 export const APP_REGISTER_SUBTITLE =
   'Create an account to join your household cookbook, meal plans, and shopping lists';
 export const APP_PWA_SUBTITLE = 'Add to your Home Screen for full-screen cooking & shopping';
+export const APP_PUSH_DESCRIPTION =
+  'Receive push notifications on this device when background recipe imports finish, need review, or fail.';
 export const APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS: readonly string[] = ['/cook'];
 
 export const APP_PREVIEW_HEADING = 'LocalRoast Cookbook';

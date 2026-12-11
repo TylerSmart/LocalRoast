@@ -3,6 +3,7 @@ using App.Core.Exceptions;
 using App.Core.FoodCatalog;
 using App.Core.Ingestion;
 using App.Core.Media;
+using App.Core.Push;
 using App.Core.Recipes;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,8 @@ public sealed class IngestionProcessor(
     ILogger<IngestionProcessor> logger,
     IRecipeEmbeddingService? recipeEmbeddingService = null,
     IIngestionLiveTracker? liveTracker = null,
-    IIngestionRealtimeNotifier? realtimeNotifier = null
+    IIngestionRealtimeNotifier? realtimeNotifier = null,
+    IPushNotificationService? pushNotificationService = null
 ) : IIngestionProcessor
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -939,6 +941,38 @@ public sealed class IngestionProcessor(
             workload?.CompleteWorkload(job.StatusDetail);
             await NotifyQueueChangedSafeAsync("completed", job.Id, cancellationToken: jobCt);
 
+            var recipeTitle = string.IsNullOrWhiteSpace(job.DisplayTitle)
+                ? "Recipe"
+                : job.DisplayTitle.Trim();
+            if (publishedSuccessfully)
+            {
+                await TrySendIngestionPushAsync(
+                    new PushNotificationMessage(
+                        Title: "Recipe Imported",
+                        Body: $"\"{recipeTitle}\" is ready in your cookbook.",
+                        Url: job.ResultingRecipeId.HasValue
+                            ? $"/recipes/{job.ResultingRecipeId.Value}"
+                            : "/ingest",
+                        Tag: $"localroast-ingest-{job.Id}",
+                        Urgency: PushNotificationUrgency.Normal
+                    ),
+                    jobCt
+                );
+            }
+            else
+            {
+                await TrySendIngestionPushAsync(
+                    new PushNotificationMessage(
+                        Title: "Recipe Ready for Review",
+                        Body: $"\"{recipeTitle}\" needs your review before publishing.",
+                        Url: "/ingest",
+                        Tag: $"localroast-ingest-{job.Id}",
+                        Urgency: PushNotificationUrgency.Normal
+                    ),
+                    jobCt
+                );
+            }
+
             return true;
         }
         catch (OperationCanceledException)
@@ -1152,6 +1186,20 @@ public sealed class IngestionProcessor(
                     await dbContext.SaveChangesAsync(CancellationToken.None);
                     workload?.FailWorkload(ex.Message);
                     await NotifyQueueChangedSafeAsync("status-changed", job.Id);
+
+                    var failedTitle = string.IsNullOrWhiteSpace(trackedJob.DisplayTitle)
+                        ? "Recipe import"
+                        : trackedJob.DisplayTitle.Trim();
+                    await TrySendIngestionPushAsync(
+                        new PushNotificationMessage(
+                            Title: "Recipe Import Failed",
+                            Body: TruncateForPush($"\"{failedTitle}\" failed: {ex.Message}", 220),
+                            Url: "/ingest",
+                            Tag: $"localroast-ingest-{trackedJob.Id}",
+                            Urgency: PushNotificationUrgency.Low
+                        ),
+                        CancellationToken.None
+                    );
                     return false;
                 }
             }
@@ -3152,5 +3200,37 @@ public sealed class IngestionProcessor(
         {
             logger.LogDebug(ex, "Non-fatal error broadcasting ingestion queue update.");
         }
+    }
+
+    private async Task TrySendIngestionPushAsync(
+        PushNotificationMessage message,
+        CancellationToken cancellationToken
+    )
+    {
+        if (pushNotificationService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await pushNotificationService.SendToAllSubscribedUsersAsync(message, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Non-fatal error sending PWA push notification for ingestion job.");
+        }
+    }
+
+    private static string TruncateForPush(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        return value.Length <= maxLength
+            ? value
+            : string.Concat(value.AsSpan(0, maxLength - 3), "...");
     }
 }
