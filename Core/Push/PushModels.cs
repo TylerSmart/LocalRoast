@@ -48,7 +48,8 @@ public sealed record PushNotificationMessage(
     string? Badge = null,
     PushNotificationUrgency Urgency = PushNotificationUrgency.Normal,
     int TtlSeconds = 86400,
-    IReadOnlyDictionary<string, string>? Data = null
+    IReadOnlyDictionary<string, string>? Data = null,
+    string? Topic = null
 );
 
 public sealed record PushDeliveryAttemptDto(

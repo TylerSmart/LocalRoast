@@ -3,7 +3,7 @@ import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SwPush } from '@angular/service-worker';
-import { catchError, firstValueFrom, forkJoin, of, take } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, from, of, take, timeout } from 'rxjs';
 import { apiErrorMessage } from '../../api/api-error';
 import { apiUrl } from '../../api/api-url';
 import {
@@ -48,6 +48,17 @@ export function detectDefaultDeviceName(userAgent: string): string {
   }
 
   return os ? `${browser} on ${os}` : browser;
+}
+
+function base64UrlToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
+  const padded = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - (padded.length % 4)) % 4);
+  const raw = atob(padded + padding);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) {
+    bytes[i] = raw.charCodeAt(i);
+  }
+  return bytes;
 }
 
 function arrayBufferToBase64Url(buffer: ArrayBuffer): string {
@@ -145,7 +156,7 @@ export class PushNotificationService {
       this.isServerEnabledState.set(config.enabled);
       this.vapidPublicKeyState.set(config.publicKey);
       this.subscriptionsState.set(subs);
-      await this.syncCurrentBrowserEndpoint();
+      void this.syncCurrentBrowserEndpoint();
     } catch (err) {
       this.errorMessageState.set(
         apiErrorMessage(err, 'Failed to load push notification settings.'),
@@ -184,9 +195,7 @@ export class PushNotificationService {
         return false;
       }
 
-      const browserSub = await this.swPush.requestSubscription({
-        serverPublicKey: this.vapidPublicKeyState(),
-      });
+      const browserSub = await this.requestBrowserPushSubscription(this.vapidPublicKeyState());
       this.permissionState.set(this.readPermission());
 
       const payload = this.buildRegisterRequest(browserSub, deviceName);
@@ -349,13 +358,9 @@ export class PushNotificationService {
   async unsubscribeCurrentDeviceOnLogout(authToken?: string | null): Promise<void> {
     let endpoint = this.currentBrowserEndpoint;
 
-    if (!endpoint && this.swPush?.isEnabled) {
-      try {
-        const sub = await firstValueFrom(this.swPush.subscription.pipe(take(1)));
-        endpoint = sub?.endpoint ?? null;
-      } catch {
-        endpoint = null;
-      }
+    if (!endpoint) {
+      const sub = await this.resolveCurrentBrowserSubscription();
+      endpoint = sub?.endpoint ?? null;
     }
 
     if (endpoint && authToken) {
@@ -428,16 +433,69 @@ export class PushNotificationService {
   }
 
   private async syncCurrentBrowserEndpoint(): Promise<void> {
-    if (!this.swPush?.isEnabled) {
-      return;
-    }
-
     try {
-      const sub = await firstValueFrom(this.swPush.subscription.pipe(take(1)));
+      const sub = await this.resolveCurrentBrowserSubscription();
       await this.applyBrowserSubscriptionEndpoint(sub?.endpoint ?? null);
     } catch {
       // Non-fatal
     }
+  }
+
+  private async resolveCurrentBrowserSubscription(
+    timeoutMs = 1500,
+  ): Promise<PushSubscription | null> {
+    const hasSwController =
+      typeof navigator !== 'undefined' && Boolean(navigator.serviceWorker?.controller);
+
+    if (this.swPush?.isEnabled && hasSwController) {
+      try {
+        return await firstValueFrom(
+          this.swPush.subscription.pipe(take(1), timeout({ first: timeoutMs })),
+        );
+      } catch {
+        // Fall through to navigator.serviceWorker registration lookup if NgswCommChannel hasn't emitted.
+      }
+    }
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.serviceWorker?.getRegistration === 'function'
+    ) {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        return (await registration?.pushManager?.getSubscription?.()) ?? null;
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  private async requestBrowserPushSubscription(serverPublicKey: string): Promise<PushSubscription> {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.serviceWorker &&
+      !navigator.serviceWorker.controller &&
+      typeof navigator.serviceWorker.getRegistration === 'function'
+    ) {
+      const registration =
+        (await navigator.serviceWorker.getRegistration()) ??
+        (await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+        ]));
+      if (registration?.pushManager) {
+        return await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToUint8Array(serverPublicKey),
+        });
+      }
+    }
+
+    return await firstValueFrom(
+      from(this.swPush!.requestSubscription({ serverPublicKey })).pipe(timeout({ first: 15000 })),
+    );
   }
 
   private async applyBrowserSubscriptionEndpoint(endpoint: string | null): Promise<void> {

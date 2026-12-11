@@ -1,16 +1,22 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using App.Core.Push;
+using Microsoft.Extensions.Logging;
 
 namespace App.Infrastructure.Push;
 
-public sealed partial class WebPushClient(HttpClient httpClient) : IWebPushClient
+public sealed partial class WebPushClient(
+    HttpClient httpClient,
+    ILogger<WebPushClient>? logger = null
+) : IWebPushClient
 {
-    private static readonly HttpRequestOptionsKey<bool> LenserInternalRequestOption = new(
-        "Lenser.SdkInternalRequest"
+    private static readonly HttpRequestOptionsKey<bool> LenserSuppressTraceParentOption = new(
+        "Lenser.SuppressTraceParent"
     );
 
     public (string PublicKey, string PrivateKey) GenerateVapidKeyPair() =>
@@ -103,6 +109,8 @@ public sealed partial class WebPushClient(HttpClient httpClient) : IWebPushClien
 
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, uri)
         {
+            Version = HttpVersion.Version20,
+            VersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
             Content = new ByteArrayContent(encryptedBody),
         };
         httpRequest.Content.Headers.ContentType = new MediaTypeHeaderValue(
@@ -112,18 +120,15 @@ public sealed partial class WebPushClient(HttpClient httpClient) : IWebPushClien
 
         var ttl = Math.Clamp(request.TtlSeconds, 0, 2419200);
         httpRequest.Headers.TryAddWithoutValidation("TTL", ttl.ToString());
-        httpRequest.Headers.TryAddWithoutValidation("Urgency", FormatUrgency(request.Urgency));
+        httpRequest.Headers.TryAddWithoutValidation("Urgency", FormatUrgency(request.Urgency, uri));
         httpRequest.Headers.TryAddWithoutValidation("Authorization", vapidHeader);
 
-        if (
-            !string.IsNullOrWhiteSpace(request.Topic)
-            && ValidTopicRegex().IsMatch(request.Topic.Trim())
-        )
+        if (NormalizeTopicHeader(request.Topic, uri) is { } normalizedTopic)
         {
-            httpRequest.Headers.TryAddWithoutValidation("Topic", request.Topic.Trim());
+            httpRequest.Headers.TryAddWithoutValidation("Topic", normalizedTopic);
         }
 
-        httpRequest.Options.Set(LenserInternalRequestOption, true);
+        httpRequest.Options.Set(LenserSuppressTraceParentOption, true);
 
         try
         {
@@ -135,29 +140,49 @@ public sealed partial class WebPushClient(HttpClient httpClient) : IWebPushClien
                     true,
                     false,
                     statusCode,
-                    $"HTTP {statusCode} {response.ReasonPhrase}"
+                    $"HTTP {statusCode} {response.ReasonPhrase}".Trim()
                 );
             }
 
+            var detail = await ReadGatewayErrorDetailAsync(response, cancellationToken);
             if (response.StatusCode is HttpStatusCode.Gone or HttpStatusCode.NotFound)
             {
-                return new WebPushSendOutcome(
-                    false,
-                    true,
+                logger?.LogInformation(
+                    "Web Push subscription on {EndpointHost} expired with HTTP {StatusCode}: {ResponseDetail}",
+                    uri.DnsSafeHost,
                     statusCode,
-                    $"HTTP {statusCode} Subscription Expired"
+                    detail ?? "Subscription expired"
                 );
+                var expiredSummary = string.IsNullOrWhiteSpace(detail)
+                    ? $"HTTP {statusCode} Subscription Expired"
+                    : $"HTTP {statusCode} Subscription Expired ({detail})";
+                return new WebPushSendOutcome(false, true, statusCode, expiredSummary);
             }
 
-            return new WebPushSendOutcome(
-                false,
-                false,
+            var reasonPhrase = string.IsNullOrWhiteSpace(response.ReasonPhrase)
+                ? "Error"
+                : response.ReasonPhrase;
+            logger?.LogWarning(
+                "Web Push delivery to {EndpointHost} failed with HTTP {StatusCode} ({ReasonPhrase}): {ResponseDetail}",
+                uri.DnsSafeHost,
                 statusCode,
-                $"HTTP {statusCode} {response.ReasonPhrase}"
+                reasonPhrase,
+                detail ?? "(empty response body)"
             );
+            var failureSummary = string.IsNullOrWhiteSpace(detail)
+                ? $"HTTP {statusCode} {reasonPhrase}"
+                : $"HTTP {statusCode} {reasonPhrase}: {detail}";
+            return new WebPushSendOutcome(false, false, statusCode, failureSummary);
         }
         catch (Exception ex)
         {
+            logger?.LogWarning(
+                ex,
+                "Web Push delivery to {EndpointHost} threw {ExceptionType}: {ErrorMessage}",
+                uri.DnsSafeHost,
+                ex.GetType().Name,
+                ex.Message
+            );
             return new WebPushSendOutcome(false, false, 0, $"Delivery failed: {ex.Message}");
         }
     }
@@ -180,14 +205,149 @@ public sealed partial class WebPushClient(HttpClient httpClient) : IWebPushClien
             || host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string FormatUrgency(PushNotificationUrgency urgency) =>
-        urgency switch
+    private static string FormatUrgency(PushNotificationUrgency urgency, Uri endpointUri)
+    {
+        if (
+            urgency == PushNotificationUrgency.VeryLow
+            && endpointUri.DnsSafeHost.EndsWith(
+                "googleapis.com",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            // FCM rejects RFC 8030 "very-low" with HTTP 400 and only accepts high/normal/low.
+            return "low";
+        }
+
+        return urgency switch
         {
             PushNotificationUrgency.VeryLow => "very-low",
             PushNotificationUrgency.Low => "low",
             PushNotificationUrgency.High => "high",
             _ => "normal",
         };
+    }
+
+    private static string? NormalizeTopicHeader(string? topic, Uri endpointUri)
+    {
+        if (string.IsNullOrWhiteSpace(topic))
+        {
+            return null;
+        }
+
+        var trimmed = topic.Trim();
+        var isApple =
+            string.Equals(
+                endpointUri.DnsSafeHost,
+                "web.push.apple.com",
+                StringComparison.OrdinalIgnoreCase
+            )
+            || endpointUri.DnsSafeHost.EndsWith(
+                ".push.apple.com",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+        if (isApple)
+        {
+            if (ValidTopicRegex().IsMatch(trimmed) && trimmed.Length % 4 == 0)
+            {
+                return trimmed;
+            }
+
+            // Apple APNs strictly validates Base64Url boundaries on Topic; hash non-4x topics to 32 Base64Url chars.
+            var digest = SHA256.HashData(Encoding.UTF8.GetBytes(trimmed));
+            return WebPushCrypto.Base64UrlEncode(digest.AsSpan(0, 24));
+        }
+
+        return ValidTopicRegex().IsMatch(trimmed) ? trimmed : null;
+    }
+
+    private static async Task<string?> ReadGatewayErrorDetailAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken
+    )
+    {
+        if (response.Content is null)
+        {
+            return null;
+        }
+
+        string raw;
+        try
+        {
+            raw = await response.Content.ReadAsStringAsync(cancellationToken);
+        }
+        catch
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        string? extracted = null;
+        if (trimmed.StartsWith('{'))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(trimmed);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    extracted = TryExtractJsonErrorMessage(doc.RootElement);
+                }
+            }
+            catch (JsonException)
+            {
+                // Fall back to sanitized plain-text truncation.
+            }
+        }
+
+        var normalized = CollapseWhitespaceRegex().Replace(extracted ?? trimmed, " ").Trim();
+        normalized = UrlPathTokenRegex().Replace(normalized, "${origin}/[REDACTED]");
+        if (normalized.Length == 0)
+        {
+            return null;
+        }
+
+        return normalized.Length <= 180 ? normalized : $"{normalized[..177]}...";
+    }
+
+    private static string? TryExtractJsonErrorMessage(JsonElement root)
+    {
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (
+                prop.Value.ValueKind == JsonValueKind.String
+                && (
+                    prop.NameEquals("reason")
+                    || prop.NameEquals("message")
+                    || prop.NameEquals("error")
+                )
+            )
+            {
+                return prop.Value.GetString();
+            }
+
+            if (prop.Value.ValueKind == JsonValueKind.Object && prop.NameEquals("error"))
+            {
+                foreach (var nested in prop.Value.EnumerateObject())
+                {
+                    if (
+                        nested.Value.ValueKind == JsonValueKind.String
+                        && nested.NameEquals("message")
+                    )
+                    {
+                        return nested.Value.GetString();
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
 
     private static async Task<string?> ValidatePushTargetAsync(
         Uri uri,
@@ -287,4 +447,10 @@ public sealed partial class WebPushClient(HttpClient httpClient) : IWebPushClien
 
     [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$")]
     private static partial Regex ValidTopicRegex();
+
+    [GeneratedRegex("\\s+")]
+    private static partial Regex CollapseWhitespaceRegex();
+
+    [GeneratedRegex("(?<origin>https?://[^/\\s\"'<>]+)/[^\\s\"'<>]+", RegexOptions.IgnoreCase)]
+    private static partial Regex UrlPathTokenRegex();
 }

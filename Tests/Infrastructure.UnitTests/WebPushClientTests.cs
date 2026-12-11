@@ -1,7 +1,9 @@
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using App.Core.Push;
 using App.Infrastructure.Push;
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace App.Infrastructure.UnitTests;
@@ -9,12 +11,16 @@ namespace App.Infrastructure.UnitTests;
 [TestClass]
 public sealed class WebPushClientTests
 {
-    private sealed class CapturingHttpHandler(HttpStatusCode statusCode = HttpStatusCode.Created)
-        : HttpMessageHandler
+    private sealed class CapturingHttpHandler(
+        HttpStatusCode statusCode = HttpStatusCode.Created,
+        string? responseBody = null,
+        string mediaType = "application/json"
+    ) : HttpMessageHandler
     {
         public HttpRequestMessage? LastRequest { get; private set; }
         public byte[]? LastBody { get; private set; }
         public bool HadInternalMarker { get; private set; }
+        public bool HadSuppressTraceParentMarker { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -30,9 +36,37 @@ public sealed class WebPushClientTests
                     new HttpRequestOptionsKey<bool>("Lenser.SdkInternalRequest"),
                     out var val
                 ) && val;
+            HadSuppressTraceParentMarker =
+                request.Options.TryGetValue(
+                    new HttpRequestOptionsKey<bool>("Lenser.SuppressTraceParent"),
+                    out var suppressVal
+                ) && suppressVal;
 
-            return new HttpResponseMessage(statusCode);
+            var response = new HttpResponseMessage(statusCode);
+            if (responseBody is not null)
+            {
+                response.Content = new StringContent(responseBody, Encoding.UTF8, mediaType);
+            }
+            return response;
         }
+    }
+
+    private sealed class ListLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Entries.Add((logLevel, formatter(state, exception)));
     }
 
     private static (string P256dh, string Auth) GenerateSubscriberKeys()
@@ -164,7 +198,9 @@ public sealed class WebPushClientTests
 
         Assert.IsTrue(outcome.Success);
         Assert.IsNotNull(handler.LastRequest);
-        Assert.IsTrue(handler.HadInternalMarker);
+        Assert.IsTrue(handler.HadSuppressTraceParentMarker);
+        Assert.IsFalse(handler.HadInternalMarker);
+        Assert.AreEqual(HttpVersion.Version20, handler.LastRequest.Version);
         Assert.AreEqual(
             "application/octet-stream",
             handler.LastRequest.Content?.Headers.ContentType?.MediaType
@@ -205,5 +241,79 @@ public sealed class WebPushClientTests
         Assert.IsFalse(outcome.Success);
         Assert.IsTrue(outcome.IsSubscriptionExpired);
         Assert.AreEqual(410, outcome.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task SendAsync_AppleEndpoint_NormalizesNonBase64AlignedTopic_ExtractsReason_AndLogsWarning()
+    {
+        using var handler = new CapturingHttpHandler(
+            HttpStatusCode.BadRequest,
+            """{"reason":"BadWebPushTopic"}"""
+        );
+        using var http = new HttpClient(handler);
+        var logger = new ListLogger<WebPushClient>();
+        var client = new WebPushClient(http, logger);
+        var (vapidPub, vapidPriv) = client.GenerateVapidKeyPair();
+        var (p256dh, auth) = GenerateSubscriberKeys();
+
+        var outcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://web.push.apple.com/QsecretDeviceToken123456",
+                p256dh,
+                auth,
+                """{"notification":{"title":"Test"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:ops@example.com",
+                PushNotificationUrgency.Normal,
+                TtlSeconds: 3600,
+                Topic: "push-test"
+            )
+        );
+
+        Assert.IsFalse(outcome.Success);
+        Assert.AreEqual(400, outcome.StatusCode);
+        Assert.AreEqual("HTTP 400 Bad Request: BadWebPushTopic", outcome.ResponseSummary);
+
+        Assert.IsNotNull(handler.LastRequest);
+        var sentTopic = handler.LastRequest.Headers.GetValues("Topic").Single();
+        Assert.AreEqual(0, sentTopic.Length % 4);
+        Assert.AreNotEqual("push-test", sentTopic);
+
+        Assert.IsTrue(
+            logger.Entries.Any(e =>
+                e.Level == LogLevel.Warning
+                && e.Message.Contains("web.push.apple.com", StringComparison.Ordinal)
+                && e.Message.Contains("BadWebPushTopic", StringComparison.Ordinal)
+                && !e.Message.Contains("QsecretDeviceToken123456", StringComparison.Ordinal)
+            )
+        );
+    }
+
+    [TestMethod]
+    public async Task SendAsync_FcmEndpoint_ClampsVeryLowUrgencyToLow()
+    {
+        using var handler = new CapturingHttpHandler(HttpStatusCode.Created);
+        using var http = new HttpClient(handler);
+        var client = new WebPushClient(http);
+        var (vapidPub, vapidPriv) = client.GenerateVapidKeyPair();
+        var (p256dh, auth) = GenerateSubscriberKeys();
+
+        var outcome = await client.SendAsync(
+            new WebPushSendRequest(
+                "https://fcm.googleapis.com/fcm/send/token-123",
+                p256dh,
+                auth,
+                """{"notification":{"title":"LowPriority"}}""",
+                vapidPub,
+                vapidPriv,
+                "mailto:ops@example.com",
+                PushNotificationUrgency.VeryLow
+            )
+        );
+
+        Assert.IsTrue(outcome.Success);
+        Assert.IsNotNull(handler.LastRequest);
+        Assert.AreEqual("low", handler.LastRequest.Headers.GetValues("Urgency").Single());
     }
 }

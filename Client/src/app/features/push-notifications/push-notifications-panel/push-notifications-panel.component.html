@@ -156,7 +156,7 @@
           Enable notifications above on a browser or installed PWA to start receiving alerts.
         </p>
       </div>
-    } @else {
+    } @else if (pushService.subscriptions().length > 0) {
       <div class="devices-list">
         @for (sub of pushService.subscriptions(); track sub.id) {
           <article class="device-item" data-testid="push-device-row">

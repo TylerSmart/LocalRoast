@@ -18,6 +18,7 @@ public sealed class PushNotificationService(
     IConfiguration configuration
 ) : IPushNotificationService
 {
+    private const string DefaultVapidSubject = "mailto:notifications@selfhosted.app";
     private static readonly SemaphoreSlim VapidProvisionLock = new(1, 1);
 
     private static readonly JsonSerializerOptions PayloadJsonOptions = new()
@@ -376,7 +377,7 @@ public sealed class PushNotificationService(
 
         var vapid = await EnsureVapidConfigurationAsync(cancellationToken);
         var payloadJson = BuildAngularSwPushPayload(message);
-        var topic = SanitizeTopic(message.Tag);
+        var topic = SanitizeTopic(message.Topic);
         var attempts = new List<PushDeliveryAttemptDto>(targets.Count);
 
         var successCount = 0;
@@ -448,9 +449,7 @@ public sealed class PushNotificationService(
     )> EnsureVapidConfigurationAsync(CancellationToken cancellationToken)
     {
         var opts = options.Value;
-        var configuredSubject = string.IsNullOrWhiteSpace(opts.Subject)
-            ? "mailto:notifications@selfhosted.app"
-            : opts.Subject.Trim();
+        var configuredSubject = ResolveEffectiveSubject(null, opts.Subject);
 
         if (
             !string.IsNullOrWhiteSpace(opts.PublicKey)
@@ -468,9 +467,7 @@ public sealed class PushNotificationService(
             return (
                 existingNoTrack.PublicKey,
                 existingNoTrack.PrivateKey,
-                string.IsNullOrWhiteSpace(existingNoTrack.Subject)
-                    ? configuredSubject
-                    : existingNoTrack.Subject
+                ResolveEffectiveSubject(existingNoTrack.Subject, opts.Subject)
             );
         }
 
@@ -486,9 +483,7 @@ public sealed class PushNotificationService(
                 return (
                     existing.PublicKey,
                     existing.PrivateKey,
-                    string.IsNullOrWhiteSpace(existing.Subject)
-                        ? configuredSubject
-                        : existing.Subject
+                    ResolveEffectiveSubject(existing.Subject, opts.Subject)
                 );
             }
 
@@ -516,9 +511,7 @@ public sealed class PushNotificationService(
                 return (
                     concurrent.PublicKey,
                     concurrent.PrivateKey,
-                    string.IsNullOrWhiteSpace(concurrent.Subject)
-                        ? configuredSubject
-                        : concurrent.Subject
+                    ResolveEffectiveSubject(concurrent.Subject, opts.Subject)
                 );
             }
         }
@@ -526,6 +519,25 @@ public sealed class PushNotificationService(
         {
             VapidProvisionLock.Release();
         }
+    }
+
+    private static string ResolveEffectiveSubject(
+        string? storedSubject,
+        string? configuredOptionSubject
+    )
+    {
+        var configured = configuredOptionSubject?.Trim();
+        if (
+            !string.IsNullOrWhiteSpace(configured)
+            && !string.Equals(configured, DefaultVapidSubject, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return configured;
+        }
+
+        return string.IsNullOrWhiteSpace(storedSubject)
+            ? DefaultVapidSubject
+            : storedSubject.Trim();
     }
 
     private static (string Endpoint, string P256dh, string Auth) ValidateSubscriptionKeys(

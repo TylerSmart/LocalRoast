@@ -255,4 +255,18 @@ describe('PushNotificationService', () => {
     expect(mockSwPush.unsubscribe).toHaveBeenCalledTimes(1);
     expect(service.subscriptions()).toEqual([]);
   });
+
+  it('clears isLoading immediately when swPush.subscription never emits and no devices exist', async () => {
+    const neverEndingSub$ = new Subject<PushSubscription | null>();
+    mockSwPush.subscription =
+      neverEndingSub$ as unknown as BehaviorSubject<PushSubscription | null>;
+
+    const promise = service.loadState();
+    httpMock.expectOne('/api/push/config').flush({ enabled: true, publicKey: 'VAPID_PUB_KEY' });
+    httpMock.expectOne('/api/push/subscriptions').flush([]);
+    await promise;
+
+    expect(service.isLoading()).toBe(false);
+    expect(service.subscriptions()).toEqual([]);
+  });
 });
