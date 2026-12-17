@@ -54,6 +54,31 @@ export function getTodayIsoLocal(): string {
   return formatIsoDateLocal(new Date());
 }
 
+export function getShortDayName(value: Date | string | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+
+  let parsed: Date | null = null;
+  if (value instanceof Date) {
+    parsed = value;
+  } else if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+    parsed = /^\d{4}-\d{2}-\d{2}/.test(trimmed)
+      ? parseIsoDateLocal(trimmed.substring(0, 10))
+      : new Date(trimmed);
+  }
+
+  if (!parsed || isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return DAY_NAMES_SHORT[parsed.getDay()];
+}
+
 export function shouldUseTouchDatepicker(): boolean {
   if (typeof window === 'undefined') {
     return false;

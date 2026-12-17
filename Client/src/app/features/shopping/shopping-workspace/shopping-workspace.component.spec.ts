@@ -4,7 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import {
   RealtimeSyncState,
   ShoppingListDetailDto,
@@ -59,6 +59,33 @@ describe('ShoppingWorkspaceComponent', () => {
 
   const mockDialog = {
     open: vi.fn(),
+  };
+
+  interface MockSnackBarHandle {
+    action$: Subject<void>;
+    dismissed$: Subject<void>;
+    ref: {
+      onAction: () => Subject<void>;
+      afterDismissed: () => Subject<void>;
+      dismiss: ReturnType<typeof vi.fn>;
+    };
+  }
+
+  let latestSnackBarHandle: MockSnackBarHandle | null = null;
+
+  const createSnackBarRef = (): MockSnackBarHandle['ref'] => {
+    const action$ = new Subject<void>();
+    const dismissed$ = new Subject<void>();
+    const ref = {
+      onAction: () => action$,
+      afterDismissed: () => dismissed$,
+      dismiss: vi.fn(() => {
+        dismissed$.next();
+        dismissed$.complete();
+      }),
+    };
+    latestSnackBarHandle = { action$, dismissed$, ref };
+    return ref;
   };
 
   const mockSnackBar = {
@@ -198,7 +225,8 @@ describe('ShoppingWorkspaceComponent', () => {
     mockRealtimeService.watchList.mockReset().mockReturnValue(Promise.resolve());
     mockRealtimeSyncState.set('live');
     mockDialog.open.mockReset();
-    mockSnackBar.open.mockReset();
+    latestSnackBarHandle = null;
+    mockSnackBar.open.mockReset().mockImplementation(() => createSnackBarRef());
     mockRouter.navigate.mockReset();
 
     await TestBed.configureTestingModule({
@@ -258,9 +286,12 @@ describe('ShoppingWorkspaceComponent', () => {
     expect(component['quickAddName']()).toBe('');
   });
 
-  it('should optimistically toggle item checked and call service', () => {
+  it('should optimistically toggle item checked, show Undo snackbar, and restore on Undo', () => {
     const checkedItemResult = { ...mockActiveItem, isChecked: true };
-    mockShoppingService.setItemChecked.mockReturnValue(of(checkedItemResult));
+    const uncheckedItemResult = { ...mockActiveItem, isChecked: false, checkedAt: null };
+    mockShoppingService.setItemChecked
+      .mockReturnValueOnce(of(checkedItemResult))
+      .mockReturnValueOnce(of(uncheckedItemResult));
 
     component.toggleItemChecked(mockActiveItem, true);
 
@@ -269,6 +300,119 @@ describe('ShoppingWorkspaceComponent', () => {
     // checkedItems should now contain item-1
     expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(true);
     expect(mockShoppingService.setItemChecked).toHaveBeenCalledWith('list-1', 'item-1', true);
+    expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
+    expect(mockSnackBar.open).toHaveBeenCalledWith('Checked off Garlic', 'Undo', {
+      duration: 5000,
+    });
+    expect(component['lists']()[0].activeUncheckedCount).toBe(0);
+    expect(component['lists']()[0].checkedCount).toBe(2);
+
+    latestSnackBarHandle!.action$.next();
+
+    expect(mockShoppingService.setItemChecked).toHaveBeenCalledTimes(2);
+    expect(mockShoppingService.setItemChecked).toHaveBeenNthCalledWith(
+      2,
+      'list-1',
+      'item-1',
+      false,
+    );
+    expect(component['activeList']()?.activeItems.some((i) => i.id === 'item-1')).toBe(true);
+    expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(false);
+    expect(component['lists']()[0].activeUncheckedCount).toBe(1);
+    expect(component['lists']()[0].checkedCount).toBe(1);
+    expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not open a snackbar when directly unchecking and should dismiss active check-off snackbar for that item', () => {
+    const checkedItemResult = { ...mockActiveItem, isChecked: true };
+    const uncheckedItemResult = { ...mockActiveItem, isChecked: false, checkedAt: null };
+    mockShoppingService.setItemChecked
+      .mockReturnValueOnce(of(checkedItemResult))
+      .mockReturnValueOnce(of(uncheckedItemResult));
+
+    component.toggleItemChecked(mockActiveItem, true);
+    const checkOffSnackRef = latestSnackBarHandle!.ref;
+    expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
+
+    const checkedGarlic = component['activeList']()!.checkedItems.find((i) => i.id === 'item-1')!;
+    component.toggleItemChecked(checkedGarlic, false);
+
+    expect(checkOffSnackRef.dismiss).toHaveBeenCalled();
+    expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
+    expect(component['activeList']()?.activeItems.some((i) => i.id === 'item-1')).toBe(true);
+  });
+
+  it('should serialize rapid Undo while initial check-off request is still in flight', () => {
+    const checkRequest$ = new Subject<ShoppingListItemDto>();
+    const undoRequest$ = new Subject<ShoppingListItemDto>();
+    mockShoppingService.setItemChecked
+      .mockReturnValueOnce(checkRequest$)
+      .mockReturnValueOnce(undoRequest$);
+
+    component.toggleItemChecked(mockActiveItem, true);
+    expect(mockShoppingService.setItemChecked).toHaveBeenCalledTimes(1);
+
+    // Click Undo before initial PATCH resolves
+    latestSnackBarHandle!.action$.next();
+
+    // Second PATCH must wait until first PATCH completes
+    expect(mockShoppingService.setItemChecked).toHaveBeenCalledTimes(1);
+    expect(component['activeList']()?.activeItems.some((i) => i.id === 'item-1')).toBe(true);
+    expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(false);
+
+    checkRequest$.next({ ...mockActiveItem, isChecked: true });
+    checkRequest$.complete();
+
+    expect(mockShoppingService.setItemChecked).toHaveBeenCalledTimes(2);
+    expect(mockShoppingService.setItemChecked).toHaveBeenNthCalledWith(
+      2,
+      'list-1',
+      'item-1',
+      false,
+    );
+
+    // Even after first PATCH returns isChecked=true, item remains optimistically unchecked
+    expect(component['activeList']()?.activeItems.some((i) => i.id === 'item-1')).toBe(true);
+    expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(false);
+
+    undoRequest$.next({ ...mockActiveItem, isChecked: false, checkedAt: null });
+    undoRequest$.complete();
+
+    expect(component['activeList']()?.activeItems.some((i) => i.id === 'item-1')).toBe(true);
+    expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(false);
+    expect(component['lists']()[0].activeUncheckedCount).toBe(1);
+    expect(component['lists']()[0].checkedCount).toBe(1);
+  });
+
+  it('should roll back optimistic check-off and show error snackbar when API fails', () => {
+    mockShoppingService.setItemChecked.mockReturnValueOnce(
+      throwError(() => ({ error: { detail: 'Sync conflict' } })),
+    );
+
+    component.toggleItemChecked(mockActiveItem, true);
+
+    expect(component['activeList']()?.activeItems.some((i) => i.id === 'item-1')).toBe(true);
+    expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(false);
+    expect(component['lists']()[0].activeUncheckedCount).toBe(1);
+    expect(component['lists']()[0].checkedCount).toBe(1);
+    expect(mockSnackBar.open).toHaveBeenLastCalledWith('Sync conflict', 'Close', {
+      duration: 4000,
+    });
+  });
+
+  it('should dismiss active check-off snackbar when switching to another shopping list', () => {
+    const checkedItemResult = { ...mockActiveItem, isChecked: true };
+    mockShoppingService.setItemChecked.mockReturnValueOnce(of(checkedItemResult));
+    mockShoppingService.getShoppingListById.mockReturnValueOnce(
+      of({ ...mockDetail, id: 'list-2', name: 'Costco Run' }),
+    );
+
+    component.toggleItemChecked(mockActiveItem, true);
+    const checkOffSnackRef = latestSnackBarHandle!.ref;
+
+    component.selectList('list-2');
+
+    expect(checkOffSnackRef.dismiss).toHaveBeenCalled();
   });
 
   it('should promote a pantry staple and refresh list', () => {

@@ -791,4 +791,168 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
             $"Shopping workspace overflows at 360px: scrollWidth={scrollWidth}, innerWidth={innerWidth}"
         );
     }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task ShoppingList_CheckOffItem_ShowsUndoSnackbar_AndRestoresItemOnUndo()
+    {
+        await RegisterAndLoginAsync();
+
+        await Page.Locator("nav.desktop-nav a", new() { HasText = "Shop" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/shopping.*"));
+
+        var quickInput = Page.Locator(".quick-add-bar input");
+        var activeCard = Page.Locator(".active-items-card");
+
+        await quickInput.FillAsync("Sourdough Bread");
+        await Page.Locator("button.quick-add-submit-btn").ClickAsync();
+        var breadRow = activeCard.Locator(
+            ".shopping-item-row",
+            new() { HasText = "Sourdough Bread" }
+        );
+        await Expect(breadRow).ToBeVisibleAsync();
+
+        await quickInput.FillAsync("Salted Butter");
+        await Page.Locator("button.quick-add-submit-btn").ClickAsync();
+        var butterRow = activeCard.Locator(
+            ".shopping-item-row",
+            new() { HasText = "Salted Butter" }
+        );
+        await Expect(butterRow).ToBeVisibleAsync();
+
+        // Check off Sourdough Bread -> moves to Checked Off and displays Undo snackbar
+        await breadRow.Locator("mat-checkbox").ClickAsync();
+
+        var checkedSection = Page.Locator(".checked-items-section");
+        await Expect(
+                checkedSection.Locator(".shopping-item-row", new() { HasText = "Sourdough Bread" })
+            )
+            .ToBeVisibleAsync();
+
+        var breadSnackBar = Page.Locator(
+            ".mat-mdc-snack-bar-container:not([mat-exit])",
+            new() { HasText = "Checked off Sourdough Bread" }
+        );
+        await Expect(breadSnackBar).ToBeVisibleAsync();
+
+        var undoBtn = breadSnackBar.Locator("button", new() { HasText = "Undo" });
+        await Expect(undoBtn).ToBeVisibleAsync();
+        await undoBtn.ClickAsync();
+
+        // Verify item returns to active list, Checked Off collapses away, and pill count restores
+        await Expect(breadRow).ToBeVisibleAsync();
+        await Expect(checkedSection).Not.ToBeVisibleAsync();
+        await Expect(Page.Locator(".desktop-list-pills .list-pill.active .pill-count"))
+            .ToContainTextAsync("(2)");
+
+        // Reload to verify the Undo persisted to the backend
+        await Page.ReloadAsync();
+        await Expect(
+                Page.Locator(
+                    ".active-items-card .shopping-item-row",
+                    new() { HasText = "Sourdough Bread" }
+                )
+            )
+            .ToBeVisibleAsync();
+
+        // Verify mobile 360px snackbar does not overflow or obscure mobile bottom nav, and Undo works
+        await Page.SetViewportSizeAsync(360, 740);
+        await butterRow.Locator("mat-checkbox").ClickAsync();
+
+        var butterSnackBar = Page.Locator(
+            ".mat-mdc-snack-bar-container:not([mat-exit])",
+            new() { HasText = "Checked off Salted Butter" }
+        );
+        await Expect(butterSnackBar).ToBeVisibleAsync();
+
+        var scrollWidth = await Page.EvaluateAsync<int>(
+            "() => document.documentElement.scrollWidth"
+        );
+        var innerWidth = await Page.EvaluateAsync<int>("() => window.innerWidth");
+        Assert.IsLessThanOrEqualTo(
+            scrollWidth,
+            innerWidth,
+            $"Shopping workspace with snackbar overflows at 360px: scrollWidth={scrollWidth}, innerWidth={innerWidth}"
+        );
+
+        var snackOverlapsNav = await Page.EvaluateAsync<bool>(
+            """
+            () => {
+                const nav = document.querySelector('.mobile-bottom-nav');
+                const snack = document.querySelector('mat-snack-bar-container:not([mat-exit])');
+                if (!nav || !snack) return true;
+                return snack.getBoundingClientRect().bottom > nav.getBoundingClientRect().top + 1;
+            }
+            """
+        );
+        Assert.IsFalse(snackOverlapsNav, "Undo snackbar overlapped mobile bottom navigation.");
+
+        await butterSnackBar.Locator("button", new() { HasText = "Undo" }).ClickAsync();
+        await Expect(butterRow).ToBeVisibleAsync();
+    }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task ShoppingList_GenerateModal_DateLabelsMatchSelectedDates()
+    {
+        await RegisterAndLoginAsync();
+
+        await Page.Locator("nav.desktop-nav a", new() { HasText = "Meal Plan" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/meal-plan.*"));
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var expectedStartDay = today.ToString("ddd", CultureInfo.InvariantCulture);
+        var expectedEndDay = today.AddDays(6).ToString("ddd", CultureInfo.InvariantCulture);
+
+        await Page.Locator("button.shop-week-btn").ClickAsync();
+        var genDialog = Page.Locator("mat-dialog-container");
+        await Expect(genDialog.Locator("h2")).ToContainTextAsync("Generate Shopping List");
+
+        await Expect(genDialog.Locator(".start-date-field mat-label"))
+            .ToHaveTextAsync($"Start Date ({expectedStartDay})");
+        await Expect(genDialog.Locator(".end-date-field mat-label"))
+            .ToHaveTextAsync($"End Date ({expectedEndDay})");
+
+        var startInput = genDialog.Locator("input[formcontrolname='startDate']");
+        await startInput.FillAsync("11/4/2026");
+        await startInput.PressAsync("Tab");
+        await Expect(genDialog.Locator(".start-date-field mat-label"))
+            .ToHaveTextAsync("Start Date (Wed)");
+
+        var endInput = genDialog.Locator("input[formcontrolname='endDate']");
+        await endInput.FillAsync("11/10/2026");
+        await endInput.PressAsync("Tab");
+        await Expect(genDialog.Locator(".end-date-field mat-label"))
+            .ToHaveTextAsync("End Date (Tue)");
+
+        await startInput.FillAsync("");
+        await startInput.BlurAsync();
+        await Expect(genDialog.Locator(".start-date-field mat-label"))
+            .ToHaveTextAsync("Start Date");
+
+        await genDialog.Locator("button", new() { HasText = "Cancel" }).ClickAsync();
+        await Expect(genDialog).Not.ToBeVisibleAsync();
+
+        await Page.Locator("nav.desktop-nav a", new() { HasText = "Shop" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/shopping.*"));
+        await Page.Locator("button.generate-btn").ClickAsync();
+
+        var shopGenDialog = Page.Locator("mat-dialog-container");
+        await Expect(shopGenDialog.Locator("h2")).ToContainTextAsync("Generate Shopping List");
+        await Expect(shopGenDialog.Locator(".start-date-field mat-label"))
+            .ToHaveTextAsync("Start Date (Sun)");
+        await Expect(shopGenDialog.Locator(".end-date-field mat-label"))
+            .ToHaveTextAsync("End Date (Sat)");
+
+        await Page.SetViewportSizeAsync(360, 740);
+        var scrollWidth = await Page.EvaluateAsync<int>(
+            "() => document.documentElement.scrollWidth"
+        );
+        var innerWidth = await Page.EvaluateAsync<int>("() => window.innerWidth");
+        Assert.IsLessThanOrEqualTo(
+            scrollWidth,
+            innerWidth,
+            $"Generate Shopping List modal overflows at 360px: scrollWidth={scrollWidth}, innerWidth={innerWidth}"
+        );
+    }
 }

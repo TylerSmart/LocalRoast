@@ -207,4 +207,35 @@ describe('GenerateShoppingListDialogComponent', () => {
     );
     expect(mockDialogRef.close).toHaveBeenCalledWith(createdResult);
   });
+
+  it('renders dynamic weekday names in start and end date labels and falls back when cleared', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const startLabel = () =>
+      compiled.querySelector('.start-date-field mat-label')?.textContent?.trim();
+    const endLabel = () => compiled.querySelector('.end-date-field mat-label')?.textContent?.trim();
+
+    // dialogData passes 2026-11-02 (Mon) through 2026-11-08 (Sun)
+    expect(component.startDateLabel()).toBe('Start Date (Mon)');
+    expect(component.endDateLabel()).toBe('End Date (Sun)');
+    expect(startLabel()).toBe('Start Date (Mon)');
+    expect(endLabel()).toBe('End Date (Sun)');
+
+    component.form.controls.startDate.setValue(new Date(2026, 10, 4));
+    component.form.controls.endDate.setValue(new Date(2026, 10, 10));
+    fixture.detectChanges();
+
+    expect(component.startDateLabel()).toBe('Start Date (Wed)');
+    expect(component.endDateLabel()).toBe('End Date (Tue)');
+    expect(startLabel()).toBe('Start Date (Wed)');
+    expect(endLabel()).toBe('End Date (Tue)');
+
+    component.form.controls.startDate.setValue(null as unknown as Date);
+    component.form.controls.endDate.setValue(null as unknown as Date);
+    fixture.detectChanges();
+
+    expect(component.startDateLabel()).toBe('Start Date');
+    expect(component.endDateLabel()).toBe('End Date');
+    expect(startLabel()).toBe('Start Date');
+    expect(endLabel()).toBe('End Date');
+  });
 });

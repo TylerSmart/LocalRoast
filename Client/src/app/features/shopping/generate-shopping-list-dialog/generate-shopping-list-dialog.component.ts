@@ -28,6 +28,7 @@ import {
   buildDefaultWeeklyShoppingListName,
   coerceToDateLocal,
   coerceToIsoDateLocal,
+  getShortDayName,
   getTodayIsoLocal,
   normalizeToSundayIso,
   shouldUseTouchDatepicker,
@@ -81,6 +82,16 @@ export class GenerateShoppingListDialogComponent implements OnInit {
   readonly promotedStaples = signal<Set<string>>(new Set());
   readonly selectedTargetListId = signal<string>(NEW_SHOPPING_LIST_ID);
   readonly isCreatingNewList = computed(() => this.selectedTargetListId() === NEW_SHOPPING_LIST_ID);
+  readonly startDateDay = signal<string | null>(null);
+  readonly endDateDay = signal<string | null>(null);
+  readonly startDateLabel = computed(() => {
+    const day = this.startDateDay();
+    return day ? `Start Date (${day})` : 'Start Date';
+  });
+  readonly endDateLabel = computed(() => {
+    const day = this.endDateDay();
+    return day ? `End Date (${day})` : 'End Date';
+  });
   private customListNameEdited = false;
 
   readonly form = this.fb.nonNullable.group({
@@ -98,15 +109,19 @@ export class GenerateShoppingListDialogComponent implements OnInit {
     const today = getTodayIsoLocal();
     const startIso = this.data?.startDate || normalizeToSundayIso(today);
     const endIso = this.data?.endDate || addDaysIso(startIso, 6);
+    const startDate = coerceToDateLocal(startIso);
+    const endDate = coerceToDateLocal(endIso);
 
     this.form.patchValue(
       {
-        startDate: coerceToDateLocal(startIso),
-        endDate: coerceToDateLocal(endIso),
+        startDate,
+        endDate,
         newListName: this.buildDefaultWeeklyListName(startIso, []),
       },
       { emitEvent: false },
     );
+    this.startDateDay.set(getShortDayName(startDate));
+    this.endDateDay.set(getShortDayName(endDate));
 
     this.loadLists();
 
@@ -130,13 +145,20 @@ export class GenerateShoppingListDialogComponent implements OnInit {
     this.form.controls.startDate.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((newStart) => {
-        if (this.isCreatingNewList() && !this.customListNameEdited) {
+        this.startDateDay.set(getShortDayName(newStart));
+        if (this.isCreatingNewList() && !this.customListNameEdited && newStart) {
           const startStr = coerceToIsoDateLocal(newStart);
           this.form.patchValue(
             { newListName: this.buildDefaultWeeklyListName(startStr, this.shoppingLists()) },
             { emitEvent: false },
           );
         }
+      });
+
+    this.form.controls.endDate.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((newEnd) => {
+        this.endDateDay.set(getShortDayName(newEnd));
       });
 
     merge(

@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -75,6 +75,23 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
 
   private readonly subscriptions = new Subscription();
   private readonly pendingCheckItemIds = new Map<string, boolean>();
+  private readonly pendingCheckTokens = new Map<string, number>();
+  private readonly inFlightCheckItemIds = new Set<string>();
+  private readonly queuedCheckToggles = new Map<
+    string,
+    {
+      listId: string;
+      isChecked: boolean;
+      token: number;
+      rollbackState: {
+        activeList: ShoppingListDetailDto;
+        lists: ShoppingListSummaryDto[];
+      };
+    }
+  >();
+  private nextCheckToken = 0;
+  private activeCheckOffSnackRef: MatSnackBarRef<TextOnlySnackBar> | null = null;
+  private activeCheckOffSnackItemId: string | null = null;
 
   protected readonly lists = signal<ShoppingListSummaryDto[]>([]);
   protected readonly activeList = signal<ShoppingListDetailDto | null>(null);
@@ -209,6 +226,7 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.dismissCheckOffSnackBar();
     this.subscriptions.unsubscribe();
     void this.shoppingRealtime.disconnect();
   }
@@ -248,6 +266,10 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
   }
 
   selectList(id: string, updateUrl = true): void {
+    if (this.activeList() && this.activeList()!.id !== id) {
+      this.dismissCheckOffSnackBar();
+    }
+
     void this.shoppingRealtime.watchList(id);
 
     if (updateUrl) {
@@ -340,6 +362,8 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const token = ++this.nextCheckToken;
+    this.pendingCheckTokens.set(item.id, token);
     this.pendingCheckItemIds.set(item.id, isChecked);
 
     // Optimistic local update
@@ -384,11 +408,101 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
       }),
     );
 
-    this.shoppingService.setItemChecked(current.id, item.id, isChecked).subscribe({
+    if (isChecked) {
+      const snackRef = this.snackBar.open(`Checked off ${item.displayName}`, 'Undo', {
+        duration: 5000,
+      });
+      this.activeCheckOffSnackRef = snackRef ?? null;
+      this.activeCheckOffSnackItemId = item.id;
+
+      if (snackRef?.onAction) {
+        this.subscriptions.add(
+          snackRef.onAction().subscribe(() => {
+            const latestList = this.activeList();
+            if (!latestList || latestList.id !== activeId) {
+              return;
+            }
+            const checkedItem = latestList.checkedItems.find((i) => i.id === item.id);
+            if (!checkedItem) {
+              return;
+            }
+            this.toggleItemChecked(checkedItem, false);
+          }),
+        );
+      }
+
+      if (snackRef?.afterDismissed) {
+        this.subscriptions.add(
+          snackRef.afterDismissed().subscribe(() => {
+            if (this.activeCheckOffSnackRef === snackRef) {
+              this.activeCheckOffSnackRef = null;
+              this.activeCheckOffSnackItemId = null;
+            }
+          }),
+        );
+      }
+    } else if (this.activeCheckOffSnackItemId === item.id) {
+      this.dismissCheckOffSnackBar();
+    }
+
+    this.dispatchSetItemChecked(activeId, item.id, isChecked, token, {
+      activeList: previousState,
+      lists: previousLists,
+    });
+  }
+
+  private dispatchSetItemChecked(
+    listId: string,
+    itemId: string,
+    isChecked: boolean,
+    token: number,
+    rollbackState: {
+      activeList: ShoppingListDetailDto;
+      lists: ShoppingListSummaryDto[];
+    },
+  ): void {
+    if (this.inFlightCheckItemIds.has(itemId)) {
+      this.queuedCheckToggles.set(itemId, {
+        listId,
+        isChecked,
+        token,
+        rollbackState,
+      });
+      return;
+    }
+
+    this.inFlightCheckItemIds.add(itemId);
+
+    this.shoppingService.setItemChecked(listId, itemId, isChecked).subscribe({
       next: (serverItem) => {
-        this.pendingCheckItemIds.delete(item.id);
+        this.inFlightCheckItemIds.delete(itemId);
+
+        let effectiveToken = token;
+        const queued = this.queuedCheckToggles.get(itemId);
+        if (queued) {
+          this.queuedCheckToggles.delete(itemId);
+          if (queued.isChecked !== isChecked || queued.listId !== listId) {
+            this.dispatchSetItemChecked(
+              queued.listId,
+              itemId,
+              queued.isChecked,
+              queued.token,
+              queued.rollbackState,
+            );
+            return;
+          }
+          effectiveToken = queued.token;
+        }
+
+        if (this.pendingCheckTokens.get(itemId) !== effectiveToken) {
+          return;
+        }
+
+        this.pendingCheckTokens.delete(itemId);
+        this.pendingCheckItemIds.delete(itemId);
+
         const refreshed = this.activeList();
-        if (refreshed) {
+        if (refreshed && refreshed.id === listId) {
           if (isChecked) {
             this.activeList.set({
               ...refreshed,
@@ -407,9 +521,38 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
-        this.pendingCheckItemIds.delete(item.id);
-        this.activeList.set(previousState);
-        this.lists.set(previousLists);
+        this.inFlightCheckItemIds.delete(itemId);
+
+        const queued = this.queuedCheckToggles.get(itemId);
+        if (queued) {
+          this.queuedCheckToggles.delete(itemId);
+          this.dispatchSetItemChecked(
+            queued.listId,
+            itemId,
+            queued.isChecked,
+            queued.token,
+            queued.rollbackState,
+          );
+          return;
+        }
+
+        if (this.pendingCheckTokens.get(itemId) !== token) {
+          return;
+        }
+
+        this.pendingCheckTokens.delete(itemId);
+        this.pendingCheckItemIds.delete(itemId);
+
+        if (this.activeList()?.id === listId) {
+          this.activeList.set(rollbackState.activeList);
+        }
+        this.lists.set(rollbackState.lists);
+
+        if (this.activeCheckOffSnackItemId === itemId) {
+          this.activeCheckOffSnackRef = null;
+          this.activeCheckOffSnackItemId = null;
+        }
+
         this.snackBar.open(
           err?.error?.detail || err?.error?.title || 'Failed to update item status',
           'Close',
@@ -417,6 +560,12 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
         );
       },
     });
+  }
+
+  private dismissCheckOffSnackBar(): void {
+    this.activeCheckOffSnackRef?.dismiss();
+    this.activeCheckOffSnackRef = null;
+    this.activeCheckOffSnackItemId = null;
   }
 
   deleteItem(item: ShoppingListItemDto): void {

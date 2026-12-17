@@ -5,6 +5,7 @@ import {
   formatMonthYearLabel,
   formatWeekRangeLabel,
   getMonthGrid,
+  getShortDayName,
   normalizeToSundayIso,
   parseIsoDateLocal,
 } from './meal-plan-date';
@@ -78,5 +79,22 @@ describe('meal-plan-date utils', () => {
     expect(date.getFullYear()).toBe(2026);
     expect(date.getMonth()).toBe(10);
     expect(date.getDate()).toBe(1);
+  });
+
+  it('resolves short weekday names for Date instances, ISO strings, and invalid values', () => {
+    expect(getShortDayName(new Date(2026, 10, 1))).toBe('Sun');
+    expect(getShortDayName(new Date(2026, 10, 4))).toBe('Wed');
+    expect(getShortDayName(new Date(2026, 10, 7))).toBe('Sat');
+
+    expect(getShortDayName('2026-11-01')).toBe('Sun');
+    expect(getShortDayName('2026-11-02')).toBe('Mon');
+    expect(getShortDayName('2026-11-07')).toBe('Sat');
+
+    expect(getShortDayName(null)).toBeNull();
+    expect(getShortDayName(undefined)).toBeNull();
+    expect(getShortDayName('')).toBeNull();
+    expect(getShortDayName('   ')).toBeNull();
+    expect(getShortDayName('not-a-date')).toBeNull();
+    expect(getShortDayName(new Date('invalid'))).toBeNull();
   });
 });
