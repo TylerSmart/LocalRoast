@@ -1,13 +1,14 @@
 {
   "/api/hubs": {
-    "target": "http://localhost:5150",
+    "target": "http://127.0.0.1:5150",
     "secure": false,
     "changeOrigin": true,
     "ws": true,
+    "xfwd": true,
     "logLevel": "silent"
   },
   "/api": {
-    "target": "http://localhost:5150",
+    "target": "http://127.0.0.1:5150",
     "secure": false,
     "changeOrigin": true,
     "xfwd": true,
@@ -16,14 +17,14 @@
     "proxyTimeout": 600000
   },
   "/.well-known": {
-    "target": "http://localhost:5150",
+    "target": "http://127.0.0.1:5150",
     "secure": false,
     "changeOrigin": true,
     "xfwd": true,
     "logLevel": "silent"
   },
   "/HealthCheck.svc": {
-    "target": "http://localhost:5150",
+    "target": "http://127.0.0.1:5150",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "silent"

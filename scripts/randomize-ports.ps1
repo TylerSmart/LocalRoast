@@ -132,7 +132,7 @@ function Get-ReservedPorts {
             $launchPath = Join-Path $dir.FullName 'API/Properties/launchSettings.json'
             if (Test-Path -LiteralPath $launchPath) {
                 $launchText = Read-Utf8Text $launchPath
-                foreach ($m in [regex]::Matches($launchText, 'https?://(?:localhost|127\.0\.0\.1):(\d+)')) {
+                foreach ($m in [regex]::Matches($launchText, 'https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\*):(\d+)')) {
                     [void]$reserved.Add([int]$m.Groups[1].Value)
                 }
             }
@@ -236,11 +236,11 @@ $oldHttps = 7127
 if (Test-Path -LiteralPath $launchSettingsPath) {
     $launchJson = Read-Utf8Text $launchSettingsPath | ConvertFrom-Json
     if ($null -ne $launchJson.profiles -and $null -ne $launchJson.profiles.PSObject.Properties['http']) {
-        $m = [regex]::Match([string]$launchJson.profiles.http.applicationUrl, 'http://localhost:(\d+)')
+        $m = [regex]::Match([string]$launchJson.profiles.http.applicationUrl, 'http://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\*):(\d+)')
         if ($m.Success) { $oldHttp = [int]$m.Groups[1].Value }
     }
     if ($null -ne $launchJson.profiles -and $null -ne $launchJson.profiles.PSObject.Properties['https']) {
-        $m = [regex]::Match([string]$launchJson.profiles.https.applicationUrl, 'https://localhost:(\d+)')
+        $m = [regex]::Match([string]$launchJson.profiles.https.applicationUrl, 'https://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\*):(\d+)')
         if ($m.Success) { $oldHttps = [int]$m.Groups[1].Value }
     }
 }
@@ -318,10 +318,10 @@ Update-FileIfChanged 'API/Properties/launchSettings.json' {
     $json = $text | ConvertFrom-Json
     if ($null -ne $json.profiles) {
         if ($null -ne $json.profiles.PSObject.Properties['http']) {
-            Set-JsonProperty $json.profiles.http 'applicationUrl' "http://localhost:$ApiHttpPort"
+            Set-JsonProperty $json.profiles.http 'applicationUrl' "http://0.0.0.0:$ApiHttpPort"
         }
         if ($null -ne $json.profiles.PSObject.Properties['https']) {
-            Set-JsonProperty $json.profiles.https 'applicationUrl' "https://localhost:$ApiHttpsPort;http://localhost:$ApiHttpPort"
+            Set-JsonProperty $json.profiles.https 'applicationUrl' "https://0.0.0.0:$ApiHttpsPort;http://0.0.0.0:$ApiHttpPort"
         }
     }
     ($json | ConvertTo-Json -Depth 12) + "`n"
@@ -336,6 +336,8 @@ Update-FileIfChanged 'Client/angular.json' {
         if ($null -eq $serve.PSObject.Properties['options']) {
             Set-JsonProperty $serve 'options' ([pscustomobject]@{})
         }
+        Set-JsonProperty $serve.options 'host' '0.0.0.0'
+        Set-JsonProperty $serve.options 'allowedHosts' $true
         Set-JsonProperty $serve.options 'proxyConfig' 'proxy.conf.json'
         Set-JsonProperty $serve.options 'port' ([int]$ClientPort)
     }
@@ -345,7 +347,7 @@ Update-FileIfChanged 'Client/angular.json' {
 # 6. Client/proxy.conf.json
 Update-FileIfChanged 'Client/proxy.conf.json' {
     param($text)
-    [regex]::Replace($text, "http://localhost:$([regex]::Escape("$oldHttp"))\b", "http://localhost:$ApiHttpPort")
+    [regex]::Replace($text, "http://(?:localhost|127\.0\.0\.1):$([regex]::Escape("$oldHttp"))\b", "http://127.0.0.1:$ApiHttpPort")
 }
 
 # 7. Client/.vscode/launch.json (Visual Studio .esproj Chrome/Edge launch profiles)
@@ -411,7 +413,7 @@ Update-FileIfChanged '.vscode/launch.json' {
                     Set-JsonProperty $cfg 'env' ([pscustomobject]@{})
                 }
                 Set-JsonProperty $cfg.env 'ASPNETCORE_ENVIRONMENT' 'Development'
-                Set-JsonProperty $cfg.env 'ASPNETCORE_URLS' "http://localhost:$ApiHttpPort"
+                Set-JsonProperty $cfg.env 'ASPNETCORE_URLS' "http://0.0.0.0:$ApiHttpPort"
             }
             elseif ($cfg.type -in @('chrome', 'msedge')) {
                 Set-JsonProperty $cfg 'url' "http://localhost:$ClientPort"
