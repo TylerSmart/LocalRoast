@@ -6,6 +6,7 @@ using App.Core.Ingestion;
 using App.Core.Maintenance;
 using App.Core.Mcp;
 using App.Core.MealPlans;
+using App.Core.Notifications;
 using App.Core.Push;
 using App.Core.Recipes;
 using App.Core.Shopping;
@@ -96,6 +97,7 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IAiKitchenHelperService, AiKitchenHelperService>();
         services.AddScoped<IAppDataMaintenanceService, AppDataMaintenanceService>();
         services.AddScoped<IPushNotificationService, PushNotificationService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         if (
             string.Equals(

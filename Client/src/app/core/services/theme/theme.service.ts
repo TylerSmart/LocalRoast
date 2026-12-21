@@ -27,6 +27,50 @@ const STORAGE_KEY = `${APP_STORAGE_PREFIX}-theme`;
 const STORAGE_CONFIG_KEY = `${APP_STORAGE_PREFIX}-theme-config`;
 const REMOTE_SAVE_DEBOUNCE_MS = 500;
 
+interface ChartSeriesColor {
+  readonly light: string;
+  readonly dark: string;
+}
+
+const CHART_SERIES_COLORS: readonly ChartSeriesColor[] = [
+  { light: '#1d4ed8', dark: '#60a5fa' }, // Blue
+  { light: '#7c3aed', dark: '#c084fc' }, // Violet
+  { light: '#0f766e', dark: '#2dd4bf' }, // Teal
+  { light: '#db2777', dark: '#f472b6' }, // Pink-Magenta
+];
+
+function parseHex(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => `${c}${c}`)
+          .join('')
+      : clean;
+  const num = Number.parseInt(full, 16);
+  if (Number.isNaN(num)) {
+    return [0, 0, 0];
+  }
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+function toHexChannel(value: number): string {
+  return Math.max(0, Math.min(255, Math.round(value)))
+    .toString(16)
+    .padStart(2, '0');
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const w = Math.max(0, Math.min(1, weightB));
+  const [r1, g1, b1] = parseHex(hexA);
+  const [r2, g2, b2] = parseHex(hexB);
+  const r = r1 * (1 - w) + r2 * w;
+  const g = g1 * (1 - w) + g2 * w;
+  const b = b1 * (1 - w) + b2 * w;
+  return `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`;
+}
+
 @Service()
 export class ThemeService {
   private readonly mediaQuery: MediaQueryList | null =
@@ -46,25 +90,12 @@ export class ThemeService {
   private readonly configState = signal<ThemeConfig>(this.readStoredConfig());
 
   readonly mode = computed<ThemeMode>(() => this.configState().mode);
-  readonly primaryPalette = computed<string>(() => this.configState().primaryPalette);
-  readonly secondaryPalette = computed<string>(() => this.configState().secondaryPalette);
-  readonly tertiaryPalette = computed<string>(() => this.configState().tertiaryPalette);
+  readonly themeColor = computed<string>(() => this.configState().themeColor);
   readonly fontFamily = computed<string>(() => this.configState().fontFamily);
 
-  readonly primaryPaletteDef = computed<ColorPalette>(
+  readonly themeColorDef = computed<ColorPalette>(
     () =>
-      COLOR_PALETTES_MAP[this.primaryPalette()] ??
-      COLOR_PALETTES_MAP[DEFAULT_THEME_CONFIG.primaryPalette],
-  );
-  readonly secondaryPaletteDef = computed<ColorPalette>(
-    () =>
-      COLOR_PALETTES_MAP[this.secondaryPalette()] ??
-      COLOR_PALETTES_MAP[DEFAULT_THEME_CONFIG.secondaryPalette],
-  );
-  readonly tertiaryPaletteDef = computed<ColorPalette>(
-    () =>
-      COLOR_PALETTES_MAP[this.tertiaryPalette()] ??
-      COLOR_PALETTES_MAP[DEFAULT_THEME_CONFIG.tertiaryPalette],
+      COLOR_PALETTES_MAP[this.themeColor()] ?? COLOR_PALETTES_MAP[DEFAULT_THEME_CONFIG.themeColor],
   );
   readonly fontFamilyDef = computed<FontOption>(
     () => FONT_OPTIONS_MAP[this.fontFamily()] ?? FONT_OPTIONS_MAP[DEFAULT_THEME_CONFIG.fontFamily],
@@ -129,7 +160,7 @@ export class ThemeService {
         }
 
         try {
-          const parsed = JSON.parse(rawTheme) as Partial<ThemeConfig>;
+          const parsed = JSON.parse(rawTheme) as Partial<ThemeConfig> & { primaryPalette?: string };
           const sanitized = this.sanitizeConfig(parsed);
           this.lastSyncedRemoteJson = rawTheme;
           this.setConfig(sanitized, false);
@@ -144,21 +175,9 @@ export class ThemeService {
     this.updateConfig({ mode });
   }
 
-  setPrimaryPalette(primaryPalette: string): void {
-    if (COLOR_PALETTES_MAP[primaryPalette]) {
-      this.updateConfig({ primaryPalette });
-    }
-  }
-
-  setSecondaryPalette(secondaryPalette: string): void {
-    if (COLOR_PALETTES_MAP[secondaryPalette]) {
-      this.updateConfig({ secondaryPalette });
-    }
-  }
-
-  setTertiaryPalette(tertiaryPalette: string): void {
-    if (COLOR_PALETTES_MAP[tertiaryPalette]) {
-      this.updateConfig({ tertiaryPalette });
+  setThemeColor(themeColor: string): void {
+    if (COLOR_PALETTES_MAP[themeColor]) {
+      this.updateConfig({ themeColor });
     }
   }
 
@@ -213,24 +232,17 @@ export class ThemeService {
     }
   }
 
-  private sanitizeConfig(parsed: Partial<ThemeConfig>): ThemeConfig {
+  private sanitizeConfig(parsed: Partial<ThemeConfig> & { primaryPalette?: string }): ThemeConfig {
+    const candidateColor = parsed.themeColor ?? parsed.primaryPalette;
     return {
       mode:
         parsed.mode === 'light' || parsed.mode === 'dark' || parsed.mode === 'system'
           ? parsed.mode
           : DEFAULT_THEME_CONFIG.mode,
-      primaryPalette:
-        parsed.primaryPalette && COLOR_PALETTES_MAP[parsed.primaryPalette]
-          ? parsed.primaryPalette
-          : DEFAULT_THEME_CONFIG.primaryPalette,
-      secondaryPalette:
-        parsed.secondaryPalette && COLOR_PALETTES_MAP[parsed.secondaryPalette]
-          ? parsed.secondaryPalette
-          : DEFAULT_THEME_CONFIG.secondaryPalette,
-      tertiaryPalette:
-        parsed.tertiaryPalette && COLOR_PALETTES_MAP[parsed.tertiaryPalette]
-          ? parsed.tertiaryPalette
-          : DEFAULT_THEME_CONFIG.tertiaryPalette,
+      themeColor:
+        candidateColor && COLOR_PALETTES_MAP[candidateColor]
+          ? candidateColor
+          : DEFAULT_THEME_CONFIG.themeColor,
       fontFamily:
         parsed.fontFamily && FONT_OPTIONS_MAP[parsed.fontFamily]
           ? parsed.fontFamily
@@ -246,7 +258,7 @@ export class ThemeService {
     const configRaw = localStorage.getItem(STORAGE_CONFIG_KEY);
     if (configRaw) {
       try {
-        const parsed = JSON.parse(configRaw) as Partial<ThemeConfig>;
+        const parsed = JSON.parse(configRaw) as Partial<ThemeConfig> & { primaryPalette?: string };
         return this.sanitizeConfig(parsed);
       } catch {
         // Fall back to legacy if json parse fails
@@ -276,77 +288,84 @@ export class ThemeService {
     const rootStyle = document.documentElement.style;
     rootStyle.colorScheme = theme;
 
-    const primaryTones = this.primaryPaletteDef().tones;
-    const secondaryTones = this.secondaryPaletteDef().tones;
-    const tertiaryTones = this.tertiaryPaletteDef().tones;
+    const palette = this.themeColorDef();
+    const tones = palette.tones;
     const font = this.fontFamilyDef();
 
     if (theme === 'light') {
       // Primary
-      rootStyle.setProperty('--mat-sys-primary', primaryTones[40]);
-      rootStyle.setProperty('--mat-sys-on-primary', primaryTones[100]);
-      rootStyle.setProperty('--mat-sys-primary-container', primaryTones[90]);
-      rootStyle.setProperty('--mat-sys-on-primary-container', primaryTones[10]);
-      rootStyle.setProperty('--mat-sys-inverse-primary', primaryTones[80]);
-      rootStyle.setProperty('--mat-sys-surface-tint', primaryTones[40]);
-      rootStyle.setProperty('--mat-sys-primary-fixed', primaryTones[90]);
-      rootStyle.setProperty('--mat-sys-primary-fixed-dim', primaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-primary-fixed', primaryTones[10]);
-      rootStyle.setProperty('--mat-sys-on-primary-fixed-variant', primaryTones[30]);
+      rootStyle.setProperty('--mat-sys-primary', tones[40]);
+      rootStyle.setProperty('--mat-sys-on-primary', tones[100]);
+      rootStyle.setProperty('--mat-sys-primary-container', tones[90]);
+      rootStyle.setProperty('--mat-sys-on-primary-container', tones[10]);
+      rootStyle.setProperty('--mat-sys-inverse-primary', tones[80]);
+      rootStyle.setProperty('--mat-sys-surface-tint', tones[40]);
+      rootStyle.setProperty('--mat-sys-primary-fixed', tones[90]);
+      rootStyle.setProperty('--mat-sys-primary-fixed-dim', tones[80]);
+      rootStyle.setProperty('--mat-sys-on-primary-fixed', tones[10]);
+      rootStyle.setProperty('--mat-sys-on-primary-fixed-variant', tones[30]);
 
-      // Secondary
-      rootStyle.setProperty('--mat-sys-secondary', secondaryTones[40]);
-      rootStyle.setProperty('--mat-sys-on-secondary', secondaryTones[100]);
-      rootStyle.setProperty('--mat-sys-secondary-container', secondaryTones[90]);
-      rootStyle.setProperty('--mat-sys-on-secondary-container', secondaryTones[10]);
-      rootStyle.setProperty('--mat-sys-secondary-fixed', secondaryTones[90]);
-      rootStyle.setProperty('--mat-sys-secondary-fixed-dim', secondaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-secondary-fixed', secondaryTones[10]);
-      rootStyle.setProperty('--mat-sys-on-secondary-fixed-variant', secondaryTones[30]);
+      // Secondary (muted monochrome tint of the active theme hue)
+      const secContainer = mixHex(tones[90], '#e6e8ec', 0.38);
+      rootStyle.setProperty('--mat-sys-secondary', mixHex(tones[40], '#5c6066', 0.32));
+      rootStyle.setProperty('--mat-sys-on-secondary', '#ffffff');
+      rootStyle.setProperty('--mat-sys-secondary-container', secContainer);
+      rootStyle.setProperty('--mat-sys-on-secondary-container', tones[10]);
+      rootStyle.setProperty('--mat-sys-secondary-fixed', secContainer);
+      rootStyle.setProperty('--mat-sys-secondary-fixed-dim', mixHex(tones[80], '#cfd3da', 0.35));
+      rootStyle.setProperty('--mat-sys-on-secondary-fixed', tones[10]);
+      rootStyle.setProperty('--mat-sys-on-secondary-fixed-variant', tones[30]);
 
-      // Tertiary
-      rootStyle.setProperty('--mat-sys-tertiary', tertiaryTones[40]);
-      rootStyle.setProperty('--mat-sys-on-tertiary', tertiaryTones[100]);
-      rootStyle.setProperty('--mat-sys-tertiary-container', tertiaryTones[90]);
-      rootStyle.setProperty('--mat-sys-on-tertiary-container', tertiaryTones[10]);
-      rootStyle.setProperty('--mat-sys-tertiary-fixed', tertiaryTones[90]);
-      rootStyle.setProperty('--mat-sys-tertiary-fixed-dim', tertiaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-tertiary-fixed', tertiaryTones[10]);
-      rootStyle.setProperty('--mat-sys-on-tertiary-fixed-variant', tertiaryTones[30]);
+      // Tertiary (deeper tonal step of the active theme hue)
+      const terContainer = mixHex(tones[90], tones[80], 0.32);
+      rootStyle.setProperty('--mat-sys-tertiary', tones[30]);
+      rootStyle.setProperty('--mat-sys-on-tertiary', '#ffffff');
+      rootStyle.setProperty('--mat-sys-tertiary-container', terContainer);
+      rootStyle.setProperty('--mat-sys-on-tertiary-container', tones[10]);
+      rootStyle.setProperty('--mat-sys-tertiary-fixed', terContainer);
+      rootStyle.setProperty('--mat-sys-tertiary-fixed-dim', tones[80]);
+      rootStyle.setProperty('--mat-sys-on-tertiary-fixed', tones[10]);
+      rootStyle.setProperty('--mat-sys-on-tertiary-fixed-variant', tones[30]);
     } else {
       // Dark theme
       // Primary
-      rootStyle.setProperty('--mat-sys-primary', primaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-primary', primaryTones[20]);
-      rootStyle.setProperty('--mat-sys-primary-container', primaryTones[30]);
-      rootStyle.setProperty('--mat-sys-on-primary-container', primaryTones[90]);
-      rootStyle.setProperty('--mat-sys-inverse-primary', primaryTones[40]);
-      rootStyle.setProperty('--mat-sys-surface-tint', primaryTones[80]);
-      rootStyle.setProperty('--mat-sys-primary-fixed', primaryTones[90]);
-      rootStyle.setProperty('--mat-sys-primary-fixed-dim', primaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-primary-fixed', primaryTones[10]);
-      rootStyle.setProperty('--mat-sys-on-primary-fixed-variant', primaryTones[30]);
+      rootStyle.setProperty('--mat-sys-primary', tones[80]);
+      rootStyle.setProperty('--mat-sys-on-primary', tones[20]);
+      rootStyle.setProperty('--mat-sys-primary-container', tones[30]);
+      rootStyle.setProperty('--mat-sys-on-primary-container', tones[90]);
+      rootStyle.setProperty('--mat-sys-inverse-primary', tones[40]);
+      rootStyle.setProperty('--mat-sys-surface-tint', tones[80]);
+      rootStyle.setProperty('--mat-sys-primary-fixed', tones[90]);
+      rootStyle.setProperty('--mat-sys-primary-fixed-dim', tones[80]);
+      rootStyle.setProperty('--mat-sys-on-primary-fixed', tones[10]);
+      rootStyle.setProperty('--mat-sys-on-primary-fixed-variant', tones[30]);
 
-      // Secondary
-      rootStyle.setProperty('--mat-sys-secondary', secondaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-secondary', secondaryTones[20]);
-      rootStyle.setProperty('--mat-sys-secondary-container', secondaryTones[30]);
-      rootStyle.setProperty('--mat-sys-on-secondary-container', secondaryTones[90]);
-      rootStyle.setProperty('--mat-sys-secondary-fixed', secondaryTones[90]);
-      rootStyle.setProperty('--mat-sys-secondary-fixed-dim', secondaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-secondary-fixed', secondaryTones[10]);
-      rootStyle.setProperty('--mat-sys-on-secondary-fixed-variant', secondaryTones[30]);
+      // Secondary (muted dark monochrome tint of the active theme hue)
+      rootStyle.setProperty('--mat-sys-secondary', mixHex(tones[80], '#a8aeb8', 0.32));
+      rootStyle.setProperty('--mat-sys-on-secondary', tones[20]);
+      rootStyle.setProperty('--mat-sys-secondary-container', mixHex(tones[30], '#2b2e33', 0.42));
+      rootStyle.setProperty('--mat-sys-on-secondary-container', tones[90]);
+      rootStyle.setProperty('--mat-sys-secondary-fixed', mixHex(tones[90], '#e6e8ec', 0.38));
+      rootStyle.setProperty('--mat-sys-secondary-fixed-dim', mixHex(tones[80], '#cfd3da', 0.35));
+      rootStyle.setProperty('--mat-sys-on-secondary-fixed', tones[10]);
+      rootStyle.setProperty('--mat-sys-on-secondary-fixed-variant', tones[30]);
 
-      // Tertiary
-      rootStyle.setProperty('--mat-sys-tertiary', tertiaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-tertiary', tertiaryTones[20]);
-      rootStyle.setProperty('--mat-sys-tertiary-container', tertiaryTones[30]);
-      rootStyle.setProperty('--mat-sys-on-tertiary-container', tertiaryTones[90]);
-      rootStyle.setProperty('--mat-sys-tertiary-fixed', tertiaryTones[90]);
-      rootStyle.setProperty('--mat-sys-tertiary-fixed-dim', tertiaryTones[80]);
-      rootStyle.setProperty('--mat-sys-on-tertiary-fixed', tertiaryTones[10]);
-      rootStyle.setProperty('--mat-sys-on-tertiary-fixed-variant', tertiaryTones[30]);
+      // Tertiary (richer dark tonal step of the active theme hue)
+      rootStyle.setProperty('--mat-sys-tertiary', tones[70]);
+      rootStyle.setProperty('--mat-sys-on-tertiary', tones[10]);
+      rootStyle.setProperty('--mat-sys-tertiary-container', mixHex(tones[25], tones[40], 0.35));
+      rootStyle.setProperty('--mat-sys-on-tertiary-container', tones[95]);
+      rootStyle.setProperty('--mat-sys-tertiary-fixed', mixHex(tones[90], tones[80], 0.32));
+      rootStyle.setProperty('--mat-sys-tertiary-fixed-dim', tones[80]);
+      rootStyle.setProperty('--mat-sys-on-tertiary-fixed', tones[10]);
+      rootStyle.setProperty('--mat-sys-on-tertiary-fixed-variant', tones[30]);
     }
+
+    // Fixed, theme-independent categorical chart series colors (distinct from semantic warning/error/success)
+    rootStyle.setProperty('--app-chart-1', CHART_SERIES_COLORS[0][theme]);
+    rootStyle.setProperty('--app-chart-2', CHART_SERIES_COLORS[1][theme]);
+    rootStyle.setProperty('--app-chart-3', CHART_SERIES_COLORS[2][theme]);
+    rootStyle.setProperty('--app-chart-4', CHART_SERIES_COLORS[3][theme]);
 
     // Sync PWA title bar / mobile status bar theme color
     const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

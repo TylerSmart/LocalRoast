@@ -751,12 +751,13 @@
     color: var(--app-on-success-container);
   }
   &.cat-equipment {
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
   }
   &.cat-protein {
-    background-color: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+    background-color: var(--app-warning-container);
+    color: var(--app-on-warning-container);
   }
   &.cat-occasion {
     background-color: var(--mat-sys-primary-container);

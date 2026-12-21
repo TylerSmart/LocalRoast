@@ -77,6 +77,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+
+    public DbSet<UserNotificationPreference> UserNotificationPreferences =>
+        Set<UserNotificationPreference>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

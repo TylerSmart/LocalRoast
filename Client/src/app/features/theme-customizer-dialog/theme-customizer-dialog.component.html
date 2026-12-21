@@ -6,8 +6,10 @@
         <mat-icon>palette</mat-icon>
       </div>
       <div>
-        <h2 class="dialog-title">Theme & Appearance</h2>
-        <p class="dialog-subtitle">Personalize your color palettes, theme mode, and typography.</p>
+        <h2 class="dialog-title">Theme &amp; Appearance</h2>
+        <p class="dialog-subtitle">
+          Personalize your theme color, appearance mode, and typography.
+        </p>
       </div>
     </div>
     <button
@@ -65,142 +67,53 @@
       </div>
     </section>
 
-    <!-- Color Roles -->
+    <!-- Single Theme Color Picker -->
     <section class="section-group">
-      <div class="section-header">
-        <mat-icon class="section-icon">color_lens</mat-icon>
-        <span class="section-title">Color Roles</span>
+      <div class="section-header-row">
+        <div class="section-header">
+          <mat-icon class="section-icon">color_lens</mat-icon>
+          <span class="section-title">Theme Color</span>
+        </div>
+        <span class="selected-color-pill">
+          <span
+            class="selected-color-dot"
+            [style.background-color]="themeService.themeColorDef().previewColor"
+          ></span>
+          <span>{{ themeService.themeColorDef().name }}</span>
+        </span>
       </div>
 
-      <mat-tab-group
-        animationDuration="150ms"
-        mat-stretch-tabs="true"
-        [disablePagination]="true"
-        class="color-roles-tabs"
-      >
-        <!-- Primary Palette Tab -->
-        <mat-tab>
-          <ng-template mat-tab-label>
-            <span
-              class="tab-color-dot"
-              [style.background-color]="themeService.primaryPaletteDef().previewColor"
-            ></span>
-            <span>Primary</span>
-          </ng-template>
-          <div class="palette-tab-content">
-            <p class="tab-description">
-              Controls primary actions, active tool selection, focused elements, and prominent UI
-              buttons.
-            </p>
-            <div class="swatches-grid" role="radiogroup" aria-label="Primary color palette">
-              @for (palette of palettes; track palette.id) {
-                <button
-                  type="button"
-                  class="swatch-btn"
-                  [class.active]="themeService.primaryPalette() === palette.id"
-                  [style.background-color]="palette.previewColor"
-                  [matTooltip]="palette.name"
-                  [attr.aria-label]="'Primary color: ' + palette.name"
-                  (click)="setPrimary(palette.id)"
-                  role="radio"
-                  [attr.aria-checked]="themeService.primaryPalette() === palette.id"
-                >
-                  @if (themeService.primaryPalette() === palette.id) {
-                    <mat-icon class="swatch-check">check</mat-icon>
-                  }
-                </button>
+      <div class="color-picker-card">
+        <p class="picker-description">
+          Choose a single accent color for buttons, active navigation, highlights, and surfaces.
+        </p>
+        <div class="swatches-grid" role="radiogroup" aria-label="Theme color palette">
+          @for (palette of palettes; track palette.id) {
+            <button
+              type="button"
+              class="swatch-btn"
+              [class.active]="themeService.themeColor() === palette.id"
+              [style.background-color]="palette.previewColor"
+              [matTooltip]="palette.name"
+              [attr.aria-label]="'Theme color: ' + palette.name"
+              (click)="setThemeColor(palette.id)"
+              role="radio"
+              [attr.aria-checked]="themeService.themeColor() === palette.id"
+            >
+              @if (themeService.themeColor() === palette.id) {
+                <mat-icon class="swatch-check">check</mat-icon>
               }
-            </div>
-            <div class="active-palette-name">
-              Selected: <strong>{{ themeService.primaryPaletteDef().name }}</strong>
-            </div>
-          </div>
-        </mat-tab>
-
-        <!-- Secondary Palette Tab -->
-        <mat-tab>
-          <ng-template mat-tab-label>
-            <span
-              class="tab-color-dot"
-              [style.background-color]="themeService.secondaryPaletteDef().previewColor"
-            ></span>
-            <span>Secondary</span>
-          </ng-template>
-          <div class="palette-tab-content">
-            <p class="tab-description">
-              Controls secondary buttons, badges, filter chips, and floating interactive controls.
-            </p>
-            <div class="swatches-grid" role="radiogroup" aria-label="Secondary color palette">
-              @for (palette of palettes; track palette.id) {
-                <button
-                  type="button"
-                  class="swatch-btn"
-                  [class.active]="themeService.secondaryPalette() === palette.id"
-                  [style.background-color]="palette.previewColor"
-                  [matTooltip]="palette.name"
-                  [attr.aria-label]="'Secondary color: ' + palette.name"
-                  (click)="setSecondary(palette.id)"
-                  role="radio"
-                  [attr.aria-checked]="themeService.secondaryPalette() === palette.id"
-                >
-                  @if (themeService.secondaryPalette() === palette.id) {
-                    <mat-icon class="swatch-check">check</mat-icon>
-                  }
-                </button>
-              }
-            </div>
-            <div class="active-palette-name">
-              Selected: <strong>{{ themeService.secondaryPaletteDef().name }}</strong>
-            </div>
-          </div>
-        </mat-tab>
-
-        <!-- Tertiary Palette Tab -->
-        <mat-tab>
-          <ng-template mat-tab-label>
-            <span
-              class="tab-color-dot"
-              [style.background-color]="themeService.tertiaryPaletteDef().previewColor"
-            ></span>
-            <span>Tertiary</span>
-          </ng-template>
-          <div class="palette-tab-content">
-            <p class="tab-description">
-              Controls accent highlights, tags, contrast badges, and complementary status
-              indicators.
-            </p>
-            <div class="swatches-grid" role="radiogroup" aria-label="Tertiary color palette">
-              @for (palette of palettes; track palette.id) {
-                <button
-                  type="button"
-                  class="swatch-btn"
-                  [class.active]="themeService.tertiaryPalette() === palette.id"
-                  [style.background-color]="palette.previewColor"
-                  [matTooltip]="palette.name"
-                  [attr.aria-label]="'Tertiary color: ' + palette.name"
-                  (click)="setTertiary(palette.id)"
-                  role="radio"
-                  [attr.aria-checked]="themeService.tertiaryPalette() === palette.id"
-                >
-                  @if (themeService.tertiaryPalette() === palette.id) {
-                    <mat-icon class="swatch-check">check</mat-icon>
-                  }
-                </button>
-              }
-            </div>
-            <div class="active-palette-name">
-              Selected: <strong>{{ themeService.tertiaryPaletteDef().name }}</strong>
-            </div>
-          </div>
-        </mat-tab>
-      </mat-tab-group>
+            </button>
+          }
+        </div>
+      </div>
     </section>
 
     <!-- Font Family Selection -->
     <section class="section-group">
       <div class="section-header">
         <mat-icon class="section-icon">font_download</mat-icon>
-        <span class="section-title">Typography & Font</span>
+        <span class="section-title">Typography &amp; Font</span>
       </div>
       <div class="fonts-list" role="radiogroup" aria-label="Application font family">
         @for (font of fonts; track font.id; let isFirst = $first) {

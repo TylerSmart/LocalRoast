@@ -1,0 +1,98 @@
+<section class="prefs-card" data-testid="notification-preferences-panel">
+  <div class="prefs-header">
+    <div>
+      <h3>Alert Preferences &amp; Quiet Hours</h3>
+      <p>Choose which {{ appName }} events notify you and configure quiet hours for Web Push.</p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="prefs-loading">
+      <mat-spinner diameter="22"></mat-spinner>
+      <span>Loading notification preferences...</span>
+    </div>
+  } @else {
+    @if (errorMessage(); as error) {
+      <div class="prefs-error" role="alert">{{ error }}</div>
+    }
+
+    <form [formGroup]="form" class="prefs-form" (ngSubmit)="save()">
+      <div class="toggle-grid">
+        <mat-slide-toggle formControlName="notifyOnGeneral" data-testid="pref-general-toggle">
+          General notifications
+        </mat-slide-toggle>
+        <mat-slide-toggle
+          formControlName="notifyOnRecipeImported"
+          data-testid="pref-imported-toggle"
+        >
+          Recipe imported alerts
+        </mat-slide-toggle>
+        <mat-slide-toggle
+          formControlName="notifyOnRecipeReviewNeeded"
+          data-testid="pref-review-toggle"
+        >
+          Recipe review alerts
+        </mat-slide-toggle>
+        <mat-slide-toggle
+          formControlName="notifyOnRecipeImportFailed"
+          data-testid="pref-failed-toggle"
+        >
+          Import failure alerts
+        </mat-slide-toggle>
+        <mat-slide-toggle formControlName="notifyOnSystem" data-testid="pref-system-toggle">
+          System &amp; workspace notices
+        </mat-slide-toggle>
+        <mat-slide-toggle formControlName="enableWebPush" data-testid="pref-webpush-toggle">
+          Bridge alerts to Web Push
+        </mat-slide-toggle>
+      </div>
+
+      <div class="select-row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Time zone</mat-label>
+          <mat-select formControlName="timeZoneId" data-testid="pref-timezone-select">
+            @for (tz of timeZoneOptions(); track tz) {
+              <mat-option [value]="tz">{{ tz }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Quiet Start (UTC)</mat-label>
+          <mat-select formControlName="quietHoursStartUtc">
+            <mat-option [value]="null">Off</mat-option>
+            @for (hour of utcHours; track hour) {
+              <mat-option [value]="hour">{{ hour.toString().padStart(2, '0') }}:00</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Quiet End (UTC)</mat-label>
+          <mat-select formControlName="quietHoursEndUtc">
+            <mat-option [value]="null">Off</mat-option>
+            @for (hour of utcHours; track hour) {
+              <mat-option [value]="hour">{{ hour.toString().padStart(2, '0') }}:00</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="prefs-actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="saving()"
+          data-testid="save-notification-prefs-btn"
+        >
+          @if (saving()) {
+            <span>Saving...</span>
+          } @else {
+            <span>Save Preferences</span>
+          }
+        </button>
+      </div>
+    </form>
+  }
+</section>

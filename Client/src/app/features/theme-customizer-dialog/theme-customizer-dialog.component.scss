@@ -68,6 +68,14 @@
   flex-direction: column;
   gap: 8px;
 
+  .section-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
   .section-header {
     display: flex;
     align-items: center;
@@ -88,6 +96,27 @@
       letter-spacing: 0.05em;
       color: var(--mat-sys-on-surface-variant);
     }
+  }
+}
+
+.selected-color-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background-color: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+
+  .selected-color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 22%, transparent);
   }
 }
 
@@ -133,56 +162,17 @@
   }
 }
 
-// Color Roles Tabs
-.color-roles-tabs {
+// Single Theme Color Card & 24-Swatch Grid
+.color-picker-card {
   background-color: var(--mat-sys-surface-container-lowest);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
-  overflow: hidden;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 
-  ::ng-deep {
-    .mat-mdc-tab-header {
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-    }
-
-    .mat-mdc-tab {
-      min-width: 0;
-      padding-inline: 0.5rem;
-      height: 42px;
-
-      .mdc-tab__text-label {
-        display: inline-flex;
-        align-items: center;
-        color: var(--mat-sys-on-surface-variant);
-        font-weight: 500;
-        font-size: 0.85rem;
-      }
-
-      &.mdc-tab--active .mdc-tab__text-label {
-        color: var(--mat-sys-primary);
-        font-weight: 650;
-      }
-    }
-  }
-
-  .tab-color-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    display: inline-block;
-    margin-right: 6px;
-    flex-shrink: 0;
-    border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 22%, transparent);
-  }
-
-  .palette-tab-content {
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .tab-description {
+  .picker-description {
     margin: 0;
     font-size: 0.8rem;
     color: var(--mat-sys-on-surface-variant);
@@ -191,14 +181,15 @@
 
   .swatches-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    justify-items: center;
+    gap: 10px 8px;
     align-items: center;
   }
 
   .swatch-btn {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     border: 2px solid transparent;
     cursor: pointer;
@@ -218,7 +209,7 @@
     }
 
     &.active {
-      transform: scale(1.06);
+      transform: scale(1.08);
       border-color: var(--mat-sys-surface);
       box-shadow:
         0 0 0 2px var(--mat-sys-primary),
@@ -232,17 +223,6 @@
       color: #ffffff;
       filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
       pointer-events: none;
-    }
-  }
-
-  .active-palette-name {
-    font-size: 0.8rem;
-    color: var(--mat-sys-on-surface-variant);
-    display: flex;
-    gap: 4px;
-
-    strong {
-      color: var(--mat-sys-on-surface);
     }
   }
 }
@@ -382,8 +362,9 @@
       white-space: nowrap;
 
       &.tertiary-chip {
-        background-color: var(--mat-sys-tertiary-container);
-        color: var(--mat-sys-on-tertiary-container);
+        background-color: transparent;
+        color: var(--mat-sys-primary);
+        border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 42%, transparent);
       }
     }
   }
@@ -424,8 +405,8 @@
       }
 
       &.secondary-btn {
-        background-color: var(--mat-sys-secondary-container);
-        color: var(--mat-sys-on-secondary-container);
+        background-color: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
       }
     }
   }
@@ -452,23 +433,17 @@
     padding: 10px 16px 12px !important;
   }
 
-  .color-roles-tabs {
-    ::ng-deep .mat-mdc-tab {
-      padding-inline: 0.3rem;
+  .color-picker-card {
+    padding: 10px 12px;
 
-      .mdc-tab__text-label {
-        font-size: 0.78rem;
-      }
+    .swatches-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
     }
 
-    .tab-color-dot {
-      width: 8px;
-      height: 8px;
-      margin-right: 4px;
-    }
-
-    .palette-tab-content {
-      padding: 10px 12px;
+    .swatch-btn {
+      width: 32px;
+      height: 32px;
     }
   }
 

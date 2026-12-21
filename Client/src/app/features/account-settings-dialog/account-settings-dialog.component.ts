@@ -44,6 +44,7 @@ import {
   ImportAppDataDialogComponent,
   ImportAppDataDialogResult,
 } from './import-app-data-dialog/import-app-data-dialog.component';
+import { NotificationPreferencesPanelComponent } from '../notifications/notification-preferences-panel/notification-preferences-panel.component';
 import { PushNotificationsPanelComponent } from '../push-notifications/push-notifications-panel/push-notifications-panel.component';
 import {
   ResetAppDataDialogComponent,
@@ -90,6 +91,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
     MatTabsModule,
     MatProgressSpinnerModule,
     PersonalAccessTokensPanelComponent,
+    NotificationPreferencesPanelComponent,
     PushNotificationsPanelComponent,
     UsersManagementPanelComponent,
   ],

@@ -405,8 +405,8 @@
   }
 
   .stale-notice {
-    color: var(--mat-sys-on-tertiary-container);
-    background: var(--mat-sys-tertiary-container);
+    color: var(--app-on-warning-container);
+    background: var(--app-warning-container);
     padding: 0.5rem;
     border-radius: 0.5rem;
   }
@@ -571,8 +571,9 @@
   }
 
   .recipe-reference-pill {
-    background-color: var(--mat-sys-tertiary-container, #ffd8e4);
-    color: var(--mat-sys-on-tertiary-container, #31111d);
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
   }
 
   .new-food-item-banner {

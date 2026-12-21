@@ -3,6 +3,7 @@ using App.Core.Exceptions;
 using App.Core.FoodCatalog;
 using App.Core.Ingestion;
 using App.Core.Media;
+using App.Core.Notifications;
 using App.Core.Push;
 using App.Core.Recipes;
 using App.Data.Entities;
@@ -26,7 +27,8 @@ public sealed class IngestionProcessor(
     IRecipeEmbeddingService? recipeEmbeddingService = null,
     IIngestionLiveTracker? liveTracker = null,
     IIngestionRealtimeNotifier? realtimeNotifier = null,
-    IPushNotificationService? pushNotificationService = null
+    IPushNotificationService? pushNotificationService = null,
+    INotificationService? notificationService = null
 ) : IIngestionProcessor
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -946,29 +948,27 @@ public sealed class IngestionProcessor(
                 : job.DisplayTitle.Trim();
             if (publishedSuccessfully)
             {
-                await TrySendIngestionPushAsync(
-                    new PushNotificationMessage(
-                        Title: "Recipe Imported",
-                        Body: $"\"{recipeTitle}\" is ready in your cookbook.",
-                        Url: job.ResultingRecipeId.HasValue
-                            ? $"/recipes/{job.ResultingRecipeId.Value}"
-                            : "/ingest",
-                        Tag: $"localroast-ingest-{job.Id}",
-                        Urgency: PushNotificationUrgency.Normal
-                    ),
+                await TryNotifyIngestionOutcomeAsync(
+                    NotificationType.RecipeImported,
+                    "Recipe Imported",
+                    $"\"{recipeTitle}\" is ready in your cookbook.",
+                    job.ResultingRecipeId.HasValue
+                        ? $"/recipes/{job.ResultingRecipeId.Value}"
+                        : "/ingest",
+                    $"localroast-ingest-{job.Id}",
+                    PushNotificationUrgency.Normal,
                     jobCt
                 );
             }
             else
             {
-                await TrySendIngestionPushAsync(
-                    new PushNotificationMessage(
-                        Title: "Recipe Ready for Review",
-                        Body: $"\"{recipeTitle}\" needs your review before publishing.",
-                        Url: "/ingest",
-                        Tag: $"localroast-ingest-{job.Id}",
-                        Urgency: PushNotificationUrgency.Normal
-                    ),
+                await TryNotifyIngestionOutcomeAsync(
+                    NotificationType.RecipeReviewNeeded,
+                    "Recipe Ready for Review",
+                    $"\"{recipeTitle}\" needs your review before publishing.",
+                    "/ingest",
+                    $"localroast-ingest-{job.Id}",
+                    PushNotificationUrgency.Normal,
                     jobCt
                 );
             }
@@ -1190,14 +1190,13 @@ public sealed class IngestionProcessor(
                     var failedTitle = string.IsNullOrWhiteSpace(trackedJob.DisplayTitle)
                         ? "Recipe import"
                         : trackedJob.DisplayTitle.Trim();
-                    await TrySendIngestionPushAsync(
-                        new PushNotificationMessage(
-                            Title: "Recipe Import Failed",
-                            Body: TruncateForPush($"\"{failedTitle}\" failed: {ex.Message}", 220),
-                            Url: "/ingest",
-                            Tag: $"localroast-ingest-{trackedJob.Id}",
-                            Urgency: PushNotificationUrgency.Low
-                        ),
+                    await TryNotifyIngestionOutcomeAsync(
+                        NotificationType.RecipeImportFailed,
+                        "Recipe Import Failed",
+                        TruncateForPush($"\"{failedTitle}\" failed: {ex.Message}", 220),
+                        "/ingest",
+                        $"localroast-ingest-{trackedJob.Id}",
+                        PushNotificationUrgency.Low,
                         CancellationToken.None
                     );
                     return false;
@@ -3200,6 +3199,58 @@ public sealed class IngestionProcessor(
         {
             logger.LogDebug(ex, "Non-fatal error broadcasting ingestion queue update.");
         }
+    }
+
+    private async Task TryNotifyIngestionOutcomeAsync(
+        NotificationType type,
+        string title,
+        string body,
+        string url,
+        string tag,
+        PushNotificationUrgency urgency,
+        CancellationToken cancellationToken
+    )
+    {
+        if (notificationService is not null)
+        {
+            try
+            {
+                await notificationService.NotifyAllUsersAsync(
+                    new BroadcastNotificationInput(
+                        type,
+                        title,
+                        body,
+                        ActionUrl: url,
+                        DeduplicationKey: null,
+                        BridgeToWebPush: true,
+                        PushTag: tag,
+                        Urgency: urgency
+                    ),
+                    cancellationToken
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Non-fatal failure dispatching ingestion notification '{Title}'.",
+                    title
+                );
+            }
+
+            return;
+        }
+
+        await TrySendIngestionPushAsync(
+            new PushNotificationMessage(
+                Title: title,
+                Body: body,
+                Url: url,
+                Tag: tag,
+                Urgency: urgency
+            ),
+            cancellationToken
+        );
     }
 
     private async Task TrySendIngestionPushAsync(

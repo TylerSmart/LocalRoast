@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { APP_STORAGE_PREFIX } from '../../../app.branding';
 import { CurrentUserDto } from '../../models/auth.models';
 import { AuthService } from '../auth/auth.service';
-import { DEFAULT_THEME_CONFIG, ThemeService } from './theme.service';
+import { COLOR_PALETTES, DEFAULT_THEME_CONFIG, ThemeService } from './theme.service';
 
 describe('ThemeService', () => {
   let service: ThemeService;
@@ -29,13 +29,12 @@ describe('ThemeService', () => {
     vi.useRealTimers();
   });
 
-  it('should initialize with system mode when no preference stored', () => {
+  it('should initialize with system mode and default theme color when no preference stored', () => {
     expect(service.mode()).toBe('system');
     expect(document.documentElement.getAttribute('data-theme')).toBe('system');
-    expect(service.primaryPalette()).toBe(DEFAULT_THEME_CONFIG.primaryPalette);
-    expect(service.secondaryPalette()).toBe(DEFAULT_THEME_CONFIG.secondaryPalette);
-    expect(service.tertiaryPalette()).toBe(DEFAULT_THEME_CONFIG.tertiaryPalette);
+    expect(service.themeColor()).toBe(DEFAULT_THEME_CONFIG.themeColor);
     expect(service.fontFamily()).toBe(DEFAULT_THEME_CONFIG.fontFamily);
+    expect(COLOR_PALETTES.length).toBe(24);
   });
 
   it('should update mode and persist to localStorage on setMode', () => {
@@ -65,28 +64,48 @@ describe('ThemeService', () => {
     expect(restoredService.effectiveTheme()).toBe('dark');
   });
 
-  it('should update primary, secondary, and tertiary palettes and set CSS variables', () => {
-    service.setPrimaryPalette('azure');
-    expect(service.primaryPalette()).toBe('azure');
-    expect(service.primaryPaletteDef().name).toBe('Azure');
+  it('should derive monochrome primary, secondary, tertiary tokens from themeColor and keep distinct theme-independent chart tokens', () => {
+    service.setMode('light');
+    service.setThemeColor('terracotta');
 
-    service.setSecondaryPalette('rose');
-    expect(service.secondaryPalette()).toBe('rose');
-    expect(service.secondaryPaletteDef().name).toBe('Rose');
+    expect(service.themeColor()).toBe('terracotta');
+    expect(service.themeColorDef().name).toBe('Terracotta');
 
-    service.setTertiaryPalette('chartreuse');
-    expect(service.tertiaryPalette()).toBe('chartreuse');
-    expect(service.tertiaryPaletteDef().name).toBe('Chartreuse');
+    const rootStyle = document.documentElement.style;
+    expect(rootStyle.getPropertyValue('--mat-sys-primary')).toBeTruthy();
+    expect(rootStyle.getPropertyValue('--mat-sys-secondary')).toBeTruthy();
+    expect(rootStyle.getPropertyValue('--mat-sys-tertiary')).toBeTruthy();
 
-    expect(document.documentElement.style.getPropertyValue('--mat-sys-primary')).toBeTruthy();
-    expect(document.documentElement.style.getPropertyValue('--mat-sys-secondary')).toBeTruthy();
-    expect(document.documentElement.style.getPropertyValue('--mat-sys-tertiary')).toBeTruthy();
+    const readChartTokens = (): string[] => [
+      rootStyle.getPropertyValue('--app-chart-1').trim(),
+      rootStyle.getPropertyValue('--app-chart-2').trim(),
+      rootStyle.getPropertyValue('--app-chart-3').trim(),
+      rootStyle.getPropertyValue('--app-chart-4').trim(),
+    ];
+
+    const lightChartTokens = readChartTokens();
+    expect(new Set(lightChartTokens).size).toBe(4);
+    expect(lightChartTokens).not.toContain('');
+
+    for (const colorId of ['red', 'amber', 'green', 'graphite']) {
+      service.setThemeColor(colorId);
+      expect(readChartTokens()).toEqual(lightChartTokens);
+    }
+
+    service.setMode('dark');
+    const darkChartTokens = readChartTokens();
+    expect(new Set(darkChartTokens).size).toBe(4);
+    expect(darkChartTokens).not.toContain('');
+    expect(darkChartTokens).not.toEqual(lightChartTokens);
+
+    service.setThemeColor('red');
+    expect(readChartTokens()).toEqual(darkChartTokens);
   });
 
-  it('should ignore invalid palette ids', () => {
-    const original = service.primaryPalette();
-    service.setPrimaryPalette('non-existent-palette');
-    expect(service.primaryPalette()).toBe(original);
+  it('should ignore invalid themeColor ids', () => {
+    const original = service.themeColor();
+    service.setThemeColor('non-existent-palette');
+    expect(service.themeColor()).toBe(original);
   });
 
   it('should update font family and set font CSS variables', () => {
@@ -112,41 +131,52 @@ describe('ThemeService', () => {
 
   it('should reset defaults properly', () => {
     service.setMode('dark');
-    service.setPrimaryPalette('green');
-    service.setSecondaryPalette('yellow');
-    service.setTertiaryPalette('magenta');
+    service.setThemeColor('teal');
     service.setFontFamily('pacifico');
 
     service.resetDefaults();
 
     expect(service.mode()).toBe(DEFAULT_THEME_CONFIG.mode);
-    expect(service.primaryPalette()).toBe(DEFAULT_THEME_CONFIG.primaryPalette);
-    expect(service.secondaryPalette()).toBe(DEFAULT_THEME_CONFIG.secondaryPalette);
-    expect(service.tertiaryPalette()).toBe(DEFAULT_THEME_CONFIG.tertiaryPalette);
+    expect(service.themeColor()).toBe(DEFAULT_THEME_CONFIG.themeColor);
     expect(service.fontFamily()).toBe(DEFAULT_THEME_CONFIG.fontFamily);
   });
 
-  it('should restore full config from stored theme config in localStorage', () => {
-    const customConfig = {
-      mode: 'dark',
-      primaryPalette: 'blue',
-      secondaryPalette: 'orange',
-      tertiaryPalette: 'red',
-      fontFamily: 'share-tech',
-    };
-    localStorage.setItem(`${APP_STORAGE_PREFIX}-theme-config`, JSON.stringify(customConfig));
+  it('should restore themeColor from stored config and migrate legacy primaryPalette', () => {
+    localStorage.setItem(
+      `${APP_STORAGE_PREFIX}-theme-config`,
+      JSON.stringify({
+        mode: 'dark',
+        themeColor: 'cobalt',
+        fontFamily: 'share-tech',
+      }),
+    );
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [ThemeService],
-    });
+    TestBed.configureTestingModule({ providers: [ThemeService] });
     const restoredService = TestBed.inject(ThemeService);
 
     expect(restoredService.mode()).toBe('dark');
-    expect(restoredService.primaryPalette()).toBe('blue');
-    expect(restoredService.secondaryPalette()).toBe('orange');
-    expect(restoredService.tertiaryPalette()).toBe('red');
+    expect(restoredService.themeColor()).toBe('cobalt');
     expect(restoredService.fontFamily()).toBe('share-tech');
+
+    // Legacy config migration using primaryPalette
+    localStorage.setItem(
+      `${APP_STORAGE_PREFIX}-theme-config`,
+      JSON.stringify({
+        mode: 'light',
+        primaryPalette: 'plum',
+        secondaryPalette: 'cyan',
+        tertiaryPalette: 'magenta',
+        fontFamily: 'roboto',
+      }),
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [ThemeService] });
+    const migratedService = TestBed.inject(ThemeService);
+
+    expect(migratedService.mode()).toBe('light');
+    expect(migratedService.themeColor()).toBe('plum');
   });
 
   it('should open theme settings dialog when openThemeSettingsDialog is called', async () => {
@@ -154,7 +184,7 @@ describe('ThemeService', () => {
     expect(dialogSpy.open).toHaveBeenCalled();
   });
 
-  it('applies remote theme settings from authenticated user without triggering a PUT loop', () => {
+  it('applies remote theme settings (including legacy primaryPalette) without triggering a PUT loop', () => {
     vi.useFakeTimers();
     const userSignal = signal<CurrentUserDto | null>(null);
 
@@ -184,9 +214,7 @@ describe('ThemeService', () => {
       username: 'alice',
       themeSettings: JSON.stringify({
         mode: 'dark',
-        primaryPalette: 'azure',
-        secondaryPalette: 'rose',
-        tertiaryPalette: 'chartreuse',
+        primaryPalette: 'sage',
         fontFamily: 'caveat',
       }),
     });
@@ -195,7 +223,7 @@ describe('ThemeService', () => {
     vi.advanceTimersByTime(1000);
 
     expect(syncedService.mode()).toBe('dark');
-    expect(syncedService.primaryPalette()).toBe('azure');
+    expect(syncedService.themeColor()).toBe('sage');
     expect(syncedService.fontFamily()).toBe('caveat');
     httpMock.expectNone('/api/account/theme');
     httpMock.verify();
@@ -232,7 +260,7 @@ describe('ThemeService', () => {
     const httpMock = TestBed.inject(HttpTestingController);
 
     syncedService.setMode('dark');
-    syncedService.setPrimaryPalette('azure');
+    syncedService.setThemeColor('indigo');
 
     vi.advanceTimersByTime(499);
     httpMock.expectNone('/api/account/theme');
@@ -241,7 +269,7 @@ describe('ThemeService', () => {
     const req = httpMock.expectOne('/api/account/theme');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body.settings.mode).toBe('dark');
-    expect(req.request.body.settings.primaryPalette).toBe('azure');
+    expect(req.request.body.settings.themeColor).toBe('indigo');
     req.flush({ themeSettings: JSON.stringify(req.request.body.settings) });
 
     expect(updateUserSpy).toHaveBeenCalledTimes(1);

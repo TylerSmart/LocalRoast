@@ -28,10 +28,12 @@ describe('ThemeCustomizerDialogComponent', () => {
     localStorage.clear();
   });
 
-  it('should create the dialog component', () => {
+  it('should create the dialog component with 24 theme color palettes and 5 fonts', () => {
     expect(component).toBeTruthy();
-    expect(component.palettes.length).toBeGreaterThan(0);
+    expect(component.palettes.length).toBe(24);
     expect(component.fonts.length).toBe(5);
+    const swatches = fixture.nativeElement.querySelectorAll('.swatches-grid button.swatch-btn');
+    expect(swatches.length).toBe(24);
   });
 
   it('should switch mode when setMode is called', () => {
@@ -45,15 +47,16 @@ describe('ThemeCustomizerDialogComponent', () => {
     expect(themeService.mode()).toBe('system');
   });
 
-  it('should update primary, secondary, and tertiary palettes', () => {
-    component.setPrimary('azure');
-    expect(themeService.primaryPalette()).toBe('azure');
+  it('should update single themeColor across legacy and newly added options', () => {
+    component.setThemeColor('azure');
+    expect(themeService.themeColor()).toBe('azure');
 
-    component.setSecondary('rose');
-    expect(themeService.secondaryPalette()).toBe('rose');
+    component.setThemeColor('terracotta');
+    expect(themeService.themeColor()).toBe('terracotta');
+    expect(themeService.themeColorDef().name).toBe('Terracotta');
 
-    component.setTertiary('spring-green');
-    expect(themeService.tertiaryPalette()).toBe('spring-green');
+    component.setThemeColor('graphite');
+    expect(themeService.themeColor()).toBe('graphite');
   });
 
   it('should update font family', () => {
@@ -66,15 +69,13 @@ describe('ThemeCustomizerDialogComponent', () => {
 
   it('should reset to defaults when resetDefaults is called', () => {
     component.setMode('dark');
-    component.setPrimary('cyan');
+    component.setThemeColor('cyan');
     component.setFont('pacifico');
 
     component.resetDefaults();
 
     expect(themeService.mode()).toBe(DEFAULT_THEME_CONFIG.mode);
-    expect(themeService.primaryPalette()).toBe(DEFAULT_THEME_CONFIG.primaryPalette);
-    expect(themeService.secondaryPalette()).toBe(DEFAULT_THEME_CONFIG.secondaryPalette);
-    expect(themeService.tertiaryPalette()).toBe(DEFAULT_THEME_CONFIG.tertiaryPalette);
+    expect(themeService.themeColor()).toBe(DEFAULT_THEME_CONFIG.themeColor);
     expect(themeService.fontFamily()).toBe(DEFAULT_THEME_CONFIG.fontFamily);
   });
 

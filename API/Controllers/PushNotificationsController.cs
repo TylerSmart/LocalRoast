@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using App.API.Http;
 using App.Core.Exceptions;
+using App.Core.Notifications;
 using App.Core.Push;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +12,10 @@ namespace App.API.Controllers;
 [ApiController]
 [Route("push")]
 [Authorize]
-public sealed class PushNotificationsController(IPushNotificationService pushNotificationService)
-    : ControllerBase
+public sealed class PushNotificationsController(
+    IPushNotificationService pushNotificationService,
+    INotificationService? notificationService = null
+) : ControllerBase
 {
     private Guid? TryGetCurrentUserId()
     {
@@ -250,6 +253,19 @@ public sealed class PushNotificationsController(IPushNotificationService pushNot
                 subscriptionId,
                 cancellationToken
             );
+            if (result.SuccessCount > 0 && notificationService is not null)
+            {
+                await notificationService.NotifyAsync(
+                    new CreateNotificationInput(
+                        userId.Value,
+                        NotificationType.General,
+                        "Push test delivered",
+                        "Web Push delivery succeeded for your subscribed device.",
+                        BridgeToWebPush: false
+                    ),
+                    cancellationToken
+                );
+            }
             return Ok(result);
         }
         catch (NotFoundException ex)

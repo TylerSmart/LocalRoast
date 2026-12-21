@@ -56,8 +56,9 @@
   }
 
   &.is-mixture {
-    background: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
+    background: var(--mat-sys-surface-container-highest);
+    color: var(--mat-sys-on-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
   }
 }
 
@@ -66,8 +67,9 @@
   color: var(--mat-sys-on-secondary-container);
 
   &.is-timer {
-    background: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+    background: color-mix(in srgb, var(--mat-sys-primary-container) 38%, var(--mat-sys-surface));
+    border: 1px dashed color-mix(in srgb, var(--mat-sys-primary) 55%, transparent);
+    color: var(--mat-sys-primary);
   }
 
   &.is-dimension,

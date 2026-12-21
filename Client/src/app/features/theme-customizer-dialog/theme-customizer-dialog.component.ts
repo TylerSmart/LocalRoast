@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   APP_NAME,
@@ -23,7 +22,7 @@ import {
 
 @Component({
   selector: 'app-theme-customizer-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatTooltipModule, MatTabsModule],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './theme-customizer-dialog.component.html',
   styleUrl: './theme-customizer-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,16 +46,8 @@ export class ThemeCustomizerDialogComponent {
     this.themeService.setMode(mode);
   }
 
-  setPrimary(id: string): void {
-    this.themeService.setPrimaryPalette(id);
-  }
-
-  setSecondary(id: string): void {
-    this.themeService.setSecondaryPalette(id);
-  }
-
-  setTertiary(id: string): void {
-    this.themeService.setTertiaryPalette(id);
+  setThemeColor(id: string): void {
+    this.themeService.setThemeColor(id);
   }
 
   setFont(id: string): void {
