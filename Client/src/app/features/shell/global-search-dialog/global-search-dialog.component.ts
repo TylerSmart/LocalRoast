@@ -5,6 +5,7 @@ import {
   ElementRef,
   OnInit,
   ViewChild,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -26,9 +27,12 @@ import { formatMinutes } from '../../../core/utils/culinary-math';
 import { searchKitchenReference } from '../../../core/utils/kitchen-converter';
 import { KitchenReferenceTab } from '../../../core/utils/kitchen-reference-data';
 
+export type SearchSectionLabel = 'Quick Actions' | 'Collections' | 'Kitchen Reference' | 'Recipes';
+
 export interface SearchResultItem {
   id: string;
   type: 'action' | 'collection' | 'recipe' | 'reference';
+  section: SearchSectionLabel;
   title: string;
   subtitle?: string;
   icon: string;
@@ -55,6 +59,7 @@ export interface SearchResultItem {
 })
 export class GlobalSearchDialogComponent implements OnInit {
   protected readonly dialogRef = inject(MatDialogRef<GlobalSearchDialogComponent>);
+  private readonly hostRef = inject(ElementRef<HTMLElement>);
   private readonly router = inject(Router);
   private readonly recipeService = inject(RecipeService);
   private readonly taxonomyService = inject(TaxonomyService);
@@ -76,6 +81,7 @@ export class GlobalSearchDialogComponent implements OnInit {
     {
       id: 'action-new-recipe',
       type: 'action',
+      section: 'Quick Actions',
       title: 'New Recipe',
       subtitle: 'Create a new recipe card',
       icon: 'add_circle',
@@ -84,6 +90,7 @@ export class GlobalSearchDialogComponent implements OnInit {
     {
       id: 'action-matcher',
       type: 'action',
+      section: 'Quick Actions',
       title: 'Use Up Ingredients',
       subtitle: 'Match recipes to what is in your fridge',
       icon: 'blender',
@@ -92,6 +99,7 @@ export class GlobalSearchDialogComponent implements OnInit {
     {
       id: 'action-catalog',
       type: 'action',
+      section: 'Quick Actions',
       title: 'Food Catalog',
       subtitle: 'Manage ingredients & pantry staples',
       icon: 'kitchen',
@@ -100,6 +108,7 @@ export class GlobalSearchDialogComponent implements OnInit {
     {
       id: 'action-kitchen-reference',
       type: 'action',
+      section: 'Quick Actions',
       title: 'Kitchen Reference & Utilities',
       subtitle: 'Unit converter, safe temperatures, culinary glossary & swaps',
       icon: 'import_contacts',
@@ -118,6 +127,7 @@ export class GlobalSearchDialogComponent implements OnInit {
         .map((c) => ({
           id: `col-${c.id}`,
           type: 'collection',
+          section: 'Collections',
           title: c.name,
           subtitle: `Collection • ${c.recipeCount} recipes`,
           icon: 'collections_bookmark',
@@ -140,6 +150,7 @@ export class GlobalSearchDialogComponent implements OnInit {
       .map((c) => ({
         id: `col-${c.id}`,
         type: 'collection',
+        section: 'Collections',
         title: c.name,
         subtitle: `Collection • ${c.recipeCount} recipes`,
         icon: 'collections_bookmark',
@@ -150,6 +161,7 @@ export class GlobalSearchDialogComponent implements OnInit {
     const recipeItems: SearchResultItem[] = this.recipes().map((r) => ({
       id: `rec-${r.id}`,
       type: 'recipe',
+      section: 'Recipes',
       title: r.title,
       subtitle: r.description
         ? r.description
@@ -163,6 +175,7 @@ export class GlobalSearchDialogComponent implements OnInit {
       ...refHits.glossary.map((g) => ({
         id: `ref-${g.id}`,
         type: 'reference' as const,
+        section: 'Kitchen Reference' as const,
         title: g.term,
         subtitle: g.specBadge ? `${g.category} • ${g.specBadge}` : g.category,
         icon: 'import_contacts',
@@ -172,6 +185,7 @@ export class GlobalSearchDialogComponent implements OnInit {
       ...refHits.temperatures.map((t) => ({
         id: `ref-${t.id}`,
         type: 'reference' as const,
+        section: 'Kitchen Reference' as const,
         title: `${t.item} (${t.donenessOrStage})`,
         subtitle: `${t.tempF}°F • ${t.category}`,
         icon: 'thermostat',
@@ -181,6 +195,7 @@ export class GlobalSearchDialogComponent implements OnInit {
       ...refHits.substitutions.map((s) => ({
         id: `ref-${s.id}`,
         type: 'reference' as const,
+        section: 'Kitchen Reference' as const,
         title: `Swap: ${s.ingredient}`,
         subtitle: s.replacement,
         icon: 'swap_horiz',
@@ -190,6 +205,7 @@ export class GlobalSearchDialogComponent implements OnInit {
       ...refHits.timings.map((r) => ({
         id: `ref-${r.id}`,
         type: 'reference' as const,
+        section: 'Kitchen Reference' as const,
         title: r.item,
         subtitle: `${r.ratioDisplay} • ${r.cookTimeLabel}`,
         icon: 'timer',
@@ -200,6 +216,12 @@ export class GlobalSearchDialogComponent implements OnInit {
 
     return [...matchedActions, ...matchedCollections, ...referenceItems, ...recipeItems];
   });
+
+  constructor() {
+    afterNextRender(() => {
+      this.searchInputRef?.nativeElement.focus();
+    });
+  }
 
   ngOnInit(): void {
     this.loadInitialData();
@@ -256,6 +278,7 @@ export class GlobalSearchDialogComponent implements OnInit {
     const count = this.searchResults().length;
     if (count > 0) {
       this.activeIndex.update((i) => (i + 1) % count);
+      this.scrollActiveIntoView();
     }
   }
 
@@ -264,7 +287,19 @@ export class GlobalSearchDialogComponent implements OnInit {
     const count = this.searchResults().length;
     if (count > 0) {
       this.activeIndex.update((i) => (i - 1 + count) % count);
+      this.scrollActiveIntoView();
     }
+  }
+
+  private scrollActiveIntoView(): void {
+    setTimeout(() => {
+      const activeEl = this.hostRef.nativeElement.querySelector(
+        '.result-item.active',
+      ) as HTMLElement | null;
+      if (typeof activeEl?.scrollIntoView === 'function') {
+        activeEl.scrollIntoView({ block: 'nearest' });
+      }
+    });
   }
 
   clearSearch(): void {

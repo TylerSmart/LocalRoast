@@ -220,4 +220,18 @@ describe('GlobalSearchDialogComponent', () => {
       vi.useRealTimers();
     }
   });
+
+  it('renders grouped section labels and supports keyboard cycling safely', () => {
+    const labels = Array.from(fixture.nativeElement.querySelectorAll('.results-section-label')).map(
+      (el) => (el as HTMLElement).textContent?.trim(),
+    );
+    expect(labels).toEqual(['Quick Actions', 'Collections']);
+
+    const eventDown = new KeyboardEvent('keydown', { key: 'ArrowDown' });
+    const eventUp = new KeyboardEvent('keydown', { key: 'ArrowUp' });
+    component.onArrowDown(eventDown);
+    expect(component['activeIndex']()).toBe(1);
+    component.onArrowUp(eventUp);
+    expect(component['activeIndex']()).toBe(0);
+  });
 });

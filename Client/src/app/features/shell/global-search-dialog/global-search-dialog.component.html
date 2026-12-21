@@ -37,15 +37,17 @@
 
   <div class="results-list" role="listbox" aria-label="Search results">
     @for (item of searchResults(); track item.id; let idx = $index) {
-      <div
+      @if (idx === 0 || searchResults()[idx - 1].section !== item.section) {
+        <div class="results-section-label" aria-hidden="true">{{ item.section }}</div>
+      }
+      <button
+        type="button"
         class="result-item"
         [class.active]="idx === activeIndex()"
         role="option"
-        tabindex="0"
         [attr.aria-selected]="idx === activeIndex()"
         (mouseenter)="activeIndex.set(idx)"
         (click)="selectResult(item)"
-        (keydown.enter)="selectResult(item)"
       >
         <div class="item-icon-wrapper" [class]="'type-' + item.type">
           <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
@@ -59,7 +61,7 @@
         <div class="item-type-badge">
           {{ item.type }}
         </div>
-      </div>
+      </button>
     }
 
     @if (searchResults().length === 0 && !isSearching()) {

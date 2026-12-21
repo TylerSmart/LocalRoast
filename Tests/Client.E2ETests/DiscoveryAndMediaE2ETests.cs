@@ -279,9 +279,15 @@ public sealed class DiscoveryAndMediaE2ETests : E2ETestBase
         await Expect(secondCard.Locator(".recipe-title")).ToContainTextAsync(recipeBTitle);
         await Expect(secondCard.Locator(".readiness-badge")).ToContainTextAsync("Needs 2 more");
 
-        // 5. Test Global Instant Search Dialog via Ctrl+K
+        // 5. Test Global Instant Search Dialog via Ctrl+K (open -> toggle close -> reopen)
         await Page.Keyboard.PressAsync("Control+k");
         var searchDialog = Page.Locator("app-global-search-dialog");
+        await Expect(searchDialog).ToBeVisibleAsync();
+
+        await Page.Keyboard.PressAsync("Control+k");
+        await Expect(searchDialog).Not.ToBeVisibleAsync();
+
+        await Page.Keyboard.PressAsync("Control+k");
         await Expect(searchDialog).ToBeVisibleAsync();
 
         var dialogInput = searchDialog.Locator(".dialog-search-input");

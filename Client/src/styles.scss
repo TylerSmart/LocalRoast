@@ -38,6 +38,8 @@
   --app-on-warning-container: light-dark(#8a3b00, #ffd9b0);
   --app-page-gutter: clamp(1rem, 2.5vw, 2rem);
   --app-content-width: 1280px;
+  --app-top-bar-height: 60px;
+  --app-mobile-nav-height: 62px;
   --app-sticky-offset: 5.5rem;
 
   --app-font-family: 'Roboto', sans-serif;
@@ -476,9 +478,20 @@ textarea,
   max-height: calc(100dvh - 2rem) !important;
 }
 
+.cdk-overlay-pane.search-dialog-panel {
+  max-height: calc(100dvh - min(8vh, 64px) - 1rem) !important;
+}
+
 .cdk-overlay-pane.search-dialog-panel .mat-mdc-dialog-surface,
 .cdk-overlay-pane.attachment-viewer-dialog-panel .mat-mdc-dialog-surface {
   border-radius: 16px;
+  overflow: hidden;
+}
+
+.cdk-overlay-pane.search-dialog-panel .mat-mdc-dialog-surface {
+  max-height: calc(100dvh - min(8vh, 64px) - 1rem);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24);
 }
 
 .mat-mdc-dialog-surface {
@@ -689,7 +702,72 @@ textarea,
   }
 }
 
+.results-list,
+.mat-mdc-dialog-container .mat-mdc-dialog-content {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mat-sys-outline) 45%, transparent) transparent;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-secondary-container);
+}
+
+.empty-state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px dashed var(--mat-sys-outline-variant);
+  background: color-mix(in srgb, var(--mat-sys-surface-container-low) 75%, transparent);
+}
+
+.empty-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+  color: var(--mat-sys-primary);
+}
+
+.app-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--mat-sys-error) 35%, transparent);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
 @media (max-width: 768px) {
+  :root {
+    --app-top-bar-height: 54px;
+  }
+
   .cdk-overlay-container .cdk-overlay-pane .mat-mdc-snack-bar-container {
     margin-bottom: calc(6rem + env(safe-area-inset-bottom));
   }

@@ -15,6 +15,7 @@ import {
 import { LlmSettingsService } from '../../../core/services/llm-settings/llm-settings.service';
 import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ThemeService } from '../../../core/services/theme/theme.service';
+import { GlobalSearchDialogComponent } from '../global-search-dialog/global-search-dialog.component';
 import { AppShellComponent } from './app-shell.component';
 
 describe('AppShellComponent', () => {
@@ -145,9 +146,28 @@ describe('AppShellComponent', () => {
     expect(badge.textContent.trim()).toBe('2');
   });
 
-  it('opens search dialog on openGlobalSearch()', () => {
+  it('opens and toggles search dialog on openGlobalSearch() with single circular button', () => {
+    const searchBtns = fixture.nativeElement.querySelectorAll('[data-testid="global-search-btn"]');
+    expect(searchBtns.length).toBe(1);
+    expect((searchBtns[0] as HTMLElement).hasAttribute('mat-icon-button')).toBe(true);
+
+    const mockClose = vi.fn();
+    mockDialog.open.mockReturnValue({ close: mockClose });
+
     component.openGlobalSearch();
-    expect(mockDialog.open).toHaveBeenCalled();
+    expect(mockDialog.open).toHaveBeenCalledTimes(1);
+    const config = mockDialog.open.mock.calls[0]?.[1];
+    expect(config?.width).toBe('620px');
+    expect(config?.autoFocus).toBe(false);
+
+    mockDialog.openDialogs.push({
+      componentInstance: Object.create(GlobalSearchDialogComponent.prototype),
+      close: mockClose,
+    });
+
+    component.openGlobalSearch();
+    expect(mockDialog.open).toHaveBeenCalledTimes(1);
+    expect(mockClose).toHaveBeenCalledTimes(1);
   });
 
   it('handles Ctrl+K shortcut to open search', () => {

@@ -158,19 +158,20 @@ export class AppShellComponent implements OnInit {
   }
 
   openGlobalSearch(): void {
-    // Avoid opening duplicate search dialogs
-    const isOpen = this.dialog.openDialogs.some(
+    const existing = this.dialog.openDialogs?.find(
       (d) => d.componentInstance instanceof GlobalSearchDialogComponent,
     );
-    if (isOpen) {
+    if (existing) {
+      existing.close();
       return;
     }
 
     this.dialog.open(GlobalSearchDialogComponent, {
-      width: '600px',
+      width: '620px',
       maxWidth: '95vw',
       position: { top: 'min(8vh, 64px)' },
       panelClass: 'search-dialog-panel',
+      autoFocus: false,
     });
   }
 

@@ -97,22 +97,12 @@
       <!-- Quick Search Trigger -->
       <button
         type="button"
-        mat-button
-        class="search-trigger-btn desktop-search-btn"
-        (click)="openGlobalSearch()"
-        aria-label="Open quick search"
-      >
-        <mat-icon>search</mat-icon>
-        <span class="search-label">Search</span>
-        <kbd class="shortcut-kbd">Ctrl+K</kbd>
-      </button>
-
-      <button
-        type="button"
         mat-icon-button
-        class="mobile-search-btn"
+        class="search-trigger-btn mobile-search-btn"
+        data-testid="global-search-btn"
         (click)="openGlobalSearch()"
         aria-label="Open quick search"
+        matTooltip="Search (Ctrl+K)"
       >
         <mat-icon>search</mat-icon>
       </button>

@@ -32,6 +32,7 @@
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-height: var(--app-top-bar-height, 60px);
   padding: calc(0.65rem + env(safe-area-inset-top))
     max(var(--app-page-gutter), env(safe-area-inset-right)) 0.65rem
     max(var(--app-page-gutter), env(safe-area-inset-left));
@@ -117,18 +118,18 @@
 .desktop-nav {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.25rem;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 
   .nav-link {
-    --mat-button-text-container-height: 40px;
-    --mat-button-text-horizontal-padding: 0.75rem;
-    --mat-button-text-with-icon-horizontal-padding: 0.75rem;
+    --mat-button-text-container-height: 38px;
+    --mat-button-text-horizontal-padding: 0.85rem;
+    --mat-button-text-with-icon-horizontal-padding: 0.85rem;
     --mat-button-text-leading-icon-leading-space: 0;
-    --mat-button-text-leading-icon-trailing-space: 0.35rem;
-    padding-inline: 0.75rem;
+    --mat-button-text-leading-icon-trailing-space: 0.4rem;
+    padding-inline: 0.85rem;
     min-width: 0;
     flex-shrink: 0;
     font-size: 0.875rem;
@@ -181,11 +182,11 @@
   align-items: center;
   gap: 0.3rem;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
-.search-trigger-btn,
 .active-timer-nav-pill {
-  min-height: 40px;
+  min-height: 38px;
   border-radius: 9999px;
   border: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
@@ -222,22 +223,6 @@
   .timer-nav-title {
     display: none;
   }
-}
-
-.shortcut-kbd {
-  padding: 0.1rem 0.38rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0.35rem;
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface-variant);
-  font: inherit;
-  font-size: 0.7rem;
-  font-weight: 600;
-  margin-left: 0.25rem;
-}
-
-.mobile-search-btn {
-  display: none;
 }
 
 .user-name {
@@ -384,7 +369,7 @@
   .desktop-nav {
     order: 1;
     flex-basis: 100%;
-    justify-content: center;
+    justify-content: flex-start;
     padding-top: 0.4rem;
     border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
   }
@@ -418,13 +403,8 @@
     font-size: 1.05rem;
   }
 
-  .desktop-nav,
-  .desktop-search-btn {
+  .desktop-nav {
     display: none;
-  }
-
-  .mobile-search-btn {
-    display: inline-flex;
   }
 
   .top-actions {
@@ -513,6 +493,19 @@
       padding-inline: 0.22rem;
       font-size: 0.64rem;
     }
+  }
+}
+
+@media (max-width: 480px) {
+  .top-actions {
+    gap: 0;
+  }
+
+  .top-actions ::ng-deep .mat-mdc-icon-button.mat-mdc-button-base {
+    --mdc-icon-button-state-layer-size: 36px;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
   }
 }
 
