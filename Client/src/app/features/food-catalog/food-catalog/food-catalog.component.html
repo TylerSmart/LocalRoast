@@ -35,7 +35,11 @@
   <mat-card class="filter-card">
     <div class="filter-row">
       <!-- Search Input -->
-      <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+      <mat-form-field
+        appearance="outline"
+        class="search-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Search food items, aliases...</mat-label>
         <mat-icon matPrefix>search</mat-icon>
         <input
@@ -53,7 +57,11 @@
       </mat-form-field>
 
       <!-- Category Filter -->
-      <mat-form-field appearance="outline" class="category-filter-field" subscriptSizing="dynamic">
+      <mat-form-field
+        appearance="outline"
+        class="category-filter-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Category</mat-label>
         <mat-select
           [value]="categoryFilter()"
@@ -69,7 +77,11 @@
 
       <!-- Sort Controls -->
       <div class="sort-controls">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort-form-field">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="sort-form-field compact-mat-field"
+        >
           <mat-label>Sort by</mat-label>
           <mat-icon matPrefix>sort</mat-icon>
           <mat-select

@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  padding-bottom: 14px;
   max-width: 100%;
 }
 
@@ -368,6 +369,7 @@
         }
 
         .copy-inline-btn {
+          --compact-btn-size: 28px;
           width: 28px;
           height: 28px;
           padding: 0;

@@ -16,11 +16,12 @@
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 1rem;
   flex-wrap: wrap;
 
   .header-titles {
+    flex: 1 1 260px;
     min-width: 0;
   }
 
@@ -65,6 +66,7 @@
     align-items: center;
     gap: 0.65rem;
     flex-wrap: wrap;
+    flex-shrink: 0;
   }
 }
 
@@ -257,7 +259,7 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  height: 44px;
+  height: 40px;
   margin: 0;
   border-radius: 9999px;
   padding: 0 1.05rem !important;
@@ -782,7 +784,6 @@
 }
 
 .card-meta-row {
-  margin-top: auto;
   padding-top: 0.35rem;
   display: flex;
   align-items: center;
@@ -806,6 +807,7 @@
 }
 
 .card-footer-row {
+  margin-top: auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -856,13 +858,13 @@
   align-items: center;
   justify-content: flex-start;
   gap: 0.65rem;
-  padding: 0.55rem 0.95rem;
+  padding: 0.45rem 0.85rem;
   border-radius: 0.55rem;
   border: 1px solid var(--mat-sys-outline-variant);
   background-color: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   cursor: pointer;
-  min-height: 54px;
+  min-height: 44px;
   width: 100%;
   text-align: left;
   user-select: none;
@@ -997,11 +999,14 @@
     .filter-toggle-btn,
     .manage-tags-toggle-btn {
       flex: 1 1 auto;
+      min-height: 44px;
+      height: auto;
     }
   }
 
   .filters-grid-primary {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
   }
 
   .tags-manager-header {

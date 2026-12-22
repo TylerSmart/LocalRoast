@@ -16,17 +16,19 @@
       <button
         mat-icon-button
         type="button"
-        class="clear-query-btn"
+        class="clear-query-btn compact-icon-btn"
         aria-label="Clear search"
         (click)="clearSearch()"
         (keydown.enter)="$event.stopPropagation()"
       >
         <mat-icon>backspace</mat-icon>
       </button>
+      <span class="search-action-divider" aria-hidden="true"></span>
     }
     <button
       mat-icon-button
       type="button"
+      class="close-btn compact-icon-btn"
       aria-label="Close search"
       (click)="dialogRef.close()"
       (keydown.enter)="$event.stopPropagation()"

@@ -100,7 +100,11 @@
   <mat-card class="filter-card">
     <div class="search-and-filter-bar">
       <!-- Search Input -->
-      <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+      <mat-form-field
+        appearance="outline"
+        class="search-field compact-mat-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>Search recipes...</mat-label>
         <mat-icon matPrefix class="search-prefix-icon" aria-hidden="true">search</mat-icon>
         <input
@@ -200,7 +204,7 @@
             @if (tags().length > 0) {
               <mat-form-field
                 appearance="outline"
-                class="tag-manager-search"
+                class="tag-manager-search compact-mat-field"
                 subscriptSizing="dynamic"
               >
                 <mat-icon matPrefix class="search-prefix-icon" aria-hidden="true">search</mat-icon>
@@ -304,7 +308,11 @@
     @if (filtersExpanded()) {
       <div class="expanded-filters-stack" role="region" aria-label="Recipe Filters">
         <div class="filters-grid-primary">
-          <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="filter-field compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Status</mat-label>
             <mat-select [ngModel]="selectedStatus()" (ngModelChange)="onStatusChange($event)">
               <mat-option value="Published">Published</mat-option>
@@ -314,7 +322,11 @@
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="filter-field compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Difficulty</mat-label>
             <mat-select
               [ngModel]="selectedDifficulty()"
@@ -327,7 +339,11 @@
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="filter-field compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Max Time</mat-label>
             <mat-select [ngModel]="maxTimeMinutes()" (ngModelChange)="onMaxTimeChange($event)">
               <mat-option [value]="null">Any Duration</mat-option>
@@ -338,7 +354,11 @@
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+          <mat-form-field
+            appearance="outline"
+            class="filter-field compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Rating</mat-label>
             <mat-select [ngModel]="minRating()" (ngModelChange)="onMinRatingChange($event)">
               <mat-option [value]="null">Any Rating</mat-option>

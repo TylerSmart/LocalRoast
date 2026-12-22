@@ -260,25 +260,25 @@
   display: grid;
   grid-template-columns: minmax(90px, 0.9fr) minmax(0, 1.3fr) auto minmax(0, 1.3fr);
   gap: 8px;
-  align-items: start;
+  align-items: center;
 }
 
 .pan-converter-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 8px;
-  align-items: start;
+  align-items: center;
 }
 
 .temp-converter-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  align-items: start;
+  align-items: center;
 }
 
 .swap-units-btn {
-  margin-top: 6px;
+  margin-top: 0;
 }
 
 .density-field {
@@ -651,12 +651,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(95px, 0.75fr) auto;
   gap: 8px;
-  align-items: start;
+  align-items: center;
 }
 
 .start-quick-timer-btn {
-  margin-top: 4px;
-  height: 46px;
+  margin-top: 0;
+  height: 40px;
 }
 
 .active-timers-list {
@@ -841,10 +841,12 @@
 
   .converter-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 
   .pan-converter-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 
   .temp-converter-grid {
@@ -857,13 +859,21 @@
 
   .swap-units-btn {
     justify-self: center;
-    margin-top: 0;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    margin: -2px 0;
     transform: rotate(90deg);
   }
 
   .start-quick-timer-btn {
     margin-top: 0;
     width: 100%;
+  }
+
+  .ref-dialog-actions {
+    justify-content: flex-end;
   }
 
   .shortcut-footer-hint {

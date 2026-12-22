@@ -32,10 +32,12 @@
           (click)="themeService.setMode('light')"
         >
           <mat-icon>light_mode</mat-icon>
-          <span>Light</span>
-          @if (themeService.mode() === 'light') {
-            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
-          }
+          <span class="menu-item-row">
+            <span>Light</span>
+            @if (themeService.mode() === 'light') {
+              <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+            }
+          </span>
         </button>
         <button
           mat-menu-item
@@ -43,10 +45,12 @@
           (click)="themeService.setMode('dark')"
         >
           <mat-icon>dark_mode</mat-icon>
-          <span>Dark</span>
-          @if (themeService.mode() === 'dark') {
-            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
-          }
+          <span class="menu-item-row">
+            <span>Dark</span>
+            @if (themeService.mode() === 'dark') {
+              <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+            }
+          </span>
         </button>
         <button
           mat-menu-item
@@ -54,10 +58,12 @@
           (click)="themeService.setMode('system')"
         >
           <mat-icon>brightness_auto</mat-icon>
-          <span>System</span>
-          @if (themeService.mode() === 'system') {
-            <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
-          }
+          <span class="menu-item-row">
+            <span>System</span>
+            @if (themeService.mode() === 'system') {
+              <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+            }
+          </span>
         </button>
         <mat-divider></mat-divider>
         <button mat-menu-item (click)="themeService.openThemeSettingsDialog()">

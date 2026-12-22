@@ -57,7 +57,7 @@
     }
 
     <form [formGroup]="inviteForm" (ngSubmit)="createInvite()" class="create-form">
-      <mat-form-field appearance="outline" class="field-label">
+      <mat-form-field appearance="outline" class="field-label" subscriptSizing="dynamic">
         <mat-label>Invitation Label</mat-label>
         <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">badge</mat-icon>
         <input matInput formControlName="label" placeholder="e.g. Family Member" maxlength="100" />
@@ -68,27 +68,7 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="field-role">
-        <mat-label>Assigned Role</mat-label>
-        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">shield_person</mat-icon>
-        <mat-select formControlName="role" data-testid="invite-role-select">
-          @for (role of roleOptions(); track role.name) {
-            <mat-option [value]="role.name">{{ role.displayName }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="field-expiration">
-        <mat-label>Expires In</mat-label>
-        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">schedule</mat-icon>
-        <mat-select formControlName="expirationDays">
-          @for (option of expirationOptions; track option.days) {
-            <mat-option [value]="option.days">{{ option.label }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="field-email">
+      <mat-form-field appearance="outline" class="field-email" subscriptSizing="dynamic">
         <mat-label>Restrict to Email (Optional)</mat-label>
         <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
         <input
@@ -101,6 +81,26 @@
         @if (inviteForm.controls.email.hasError('email')) {
           <mat-error>Enter a valid email address</mat-error>
         }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="field-role" subscriptSizing="dynamic">
+        <mat-label>Assigned Role</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">shield_person</mat-icon>
+        <mat-select formControlName="role" data-testid="invite-role-select">
+          @for (role of roleOptions(); track role.name) {
+            <mat-option [value]="role.name">{{ role.displayName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="field-expiration" subscriptSizing="dynamic">
+        <mat-label>Expires In</mat-label>
+        <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">schedule</mat-icon>
+        <mat-select formControlName="expirationDays">
+          @for (option of expirationOptions; track option.days) {
+            <mat-option [value]="option.days">{{ option.label }}</mat-option>
+          }
+        </mat-select>
       </mat-form-field>
 
       <div class="form-actions">
@@ -170,13 +170,6 @@
             <div class="invite-main-col">
               <div class="invite-name-row">
                 <span class="invite-label">{{ invite.label }}</span>
-                <code class="invite-prefix">{{ invite.tokenPrefix }}...</code>
-
-                @if (invite.email) {
-                  <span class="invite-email-chip">{{ invite.email }}</span>
-                }
-
-                <span class="invite-role-chip">{{ invite.role || 'User' }}</span>
 
                 @if (invite.isRedeemed || invite.redeemedAt) {
                   <span class="status-badge badge-redeemed">Redeemed</span>
@@ -186,6 +179,14 @@
                   <span class="status-badge badge-expired">Expired</span>
                 } @else {
                   <span class="status-badge badge-active">Active</span>
+                }
+
+                <code class="invite-prefix">{{ invite.tokenPrefix }}...</code>
+
+                <span class="invite-role-chip">{{ invite.role || 'User' }}</span>
+
+                @if (invite.email) {
+                  <span class="invite-email-chip">{{ invite.email }}</span>
                 }
               </div>
 

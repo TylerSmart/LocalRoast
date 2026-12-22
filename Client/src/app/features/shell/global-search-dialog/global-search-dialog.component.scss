@@ -39,7 +39,15 @@
   }
 
   .clear-query-btn {
+    --compact-btn-size: 36px;
     color: var(--mat-sys-on-surface-variant);
+  }
+
+  .search-action-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--mat-sys-outline-variant);
+    flex-shrink: 0;
   }
 
   .search-spinner {
@@ -242,6 +250,10 @@
 }
 
 @media (max-width: 600px) {
+  .results-list {
+    padding: 8px 8px 14px;
+  }
+
   .search-input-wrapper {
     padding: 8px 8px 8px 14px;
     gap: 6px;

@@ -176,6 +176,16 @@ select {
   border: 0;
 }
 
+.compact-mat-field {
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-container-text-size: 0.875rem;
+  --mat-form-field-container-text-line-height: 1.35rem;
+  --mat-form-field-outlined-label-text-size: 0.875rem;
+  --mat-select-trigger-text-size: 0.875rem;
+  --mat-select-trigger-text-line-height: 1.35rem;
+}
+
 mat-form-field,
 mat-card,
 mat-tab-group,
@@ -528,6 +538,7 @@ textarea,
   max-height: none !important;
   overflow: auto !important;
   overscroll-behavior: contain;
+  scroll-padding-top: 1.5rem;
 }
 
 .mat-mdc-dialog-container .mat-mdc-dialog-title {
@@ -569,14 +580,38 @@ textarea,
   flex-shrink: 0;
 }
 
+/* Menu item trailing checkmark layout */
+.mat-mdc-menu-item .mat-mdc-menu-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.menu-item-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.menu-item-row .menu-check-icon {
+  margin-left: auto;
+  margin-right: 0 !important;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
 /* Standardized Material 3 Dialog Anatomy */
-.mat-mdc-dialog-container .dialog-header {
+.mat-mdc-dialog-container :is(.dialog-header, .account-dialog-header, .theme-dialog-header) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 14px 20px 12px;
-  margin: 0;
+  padding: 16px 20px 14px !important;
+  margin: 0 !important;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   flex-shrink: 0;
 
@@ -653,6 +688,26 @@ textarea,
   }
 }
 
+.mat-mdc-dialog-container .mat-mdc-dialog-title.dialog-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.25 !important;
+
+  &::before {
+    display: none;
+  }
+}
+
+.mat-mdc-dialog-container .mat-mdc-dialog-title.dialog-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.25 !important;
+
+  &::before {
+    display: none;
+  }
+}
+
 .mat-mdc-dialog-container .dialog-content {
   width: 100%;
   min-width: 0;
@@ -677,8 +732,20 @@ textarea,
   .mat-mdc-dialog-container .dialog-header,
   .mat-mdc-dialog-container .account-dialog-header,
   .mat-mdc-dialog-container .theme-dialog-header {
-    padding: 12px 16px 10px;
+    padding: 14px 16px 12px !important;
     gap: 0.5rem;
+  }
+
+  .cdk-overlay-pane:has(.notification-feed-menu) {
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    width: calc(100vw - 1.5rem) !important;
+    max-width: calc(100vw - 1.5rem) !important;
+  }
+
+  .mat-mdc-menu-panel.notification-feed-menu {
+    width: 100%;
+    max-width: 100%;
   }
 
   .mat-mdc-dialog-container .mat-mdc-dialog-content,
@@ -882,6 +949,7 @@ body.meal-drag-copy-mode {
 .mat-mdc-menu-panel.notification-feed-menu {
   width: min(400px, calc(100vw - 16px));
   max-width: min(400px, calc(100vw - 16px));
+  margin-top: 6px;
   border-radius: 16px !important;
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);

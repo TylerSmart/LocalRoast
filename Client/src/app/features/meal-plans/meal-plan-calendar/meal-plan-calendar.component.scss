@@ -176,6 +176,11 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0.7rem;
   }
+
+  .start-cooking-meal-btn {
+    padding: 0 0.55rem !important;
+    font-size: 0.72rem !important;
+  }
 }
 
 .day-column {
@@ -360,6 +365,10 @@
   &.ondeck-item {
     background-color: var(--mat-sys-surface);
     border-color: color-mix(in srgb, var(--mat-sys-primary) 50%, var(--mat-sys-outline-variant));
+
+    .meal-card-content {
+      height: 100%;
+    }
   }
 }
 
@@ -489,7 +498,7 @@
   font-size: 0.78rem !important;
   height: 30px !important;
   padding: 0 0.75rem !important;
-  margin-top: 0.1rem;
+  margin-top: auto;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;

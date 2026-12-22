@@ -115,7 +115,7 @@
     }
 
     <form [formGroup]="clientForm" (ngSubmit)="createClient()" class="create-client-form">
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
         <mat-label>Client Name</mat-label>
         <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">apps</mat-icon>
         <input
@@ -211,7 +211,7 @@
                 <button
                   mat-icon-button
                   type="button"
-                  class="copy-inline-btn"
+                  class="copy-inline-btn compact-icon-btn"
                   aria-label="Copy client ID"
                   (click)="copyClientId(client.clientId)"
                 >

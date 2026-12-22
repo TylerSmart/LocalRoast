@@ -165,7 +165,11 @@
 
             <!-- Balanced 4-Column Row: Servings, Yield, Difficulty, Status -->
             <div class="basics-meta-grid">
-              <mat-form-field appearance="outline" id="field-base-servings">
+              <mat-form-field
+                appearance="outline"
+                class="compact-mat-field"
+                id="field-base-servings"
+              >
                 <mat-label>Base Servings</mat-label>
                 <input
                   matInput
@@ -178,7 +182,7 @@
                 />
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="compact-mat-field">
                 <mat-label>Yield Description</mat-label>
                 <input
                   matInput
@@ -187,7 +191,7 @@
                 />
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="compact-mat-field">
                 <mat-label>Difficulty</mat-label>
                 <mat-select formControlName="difficulty">
                   <mat-option value="Easy">Easy</mat-option>
@@ -196,7 +200,7 @@
                 </mat-select>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="compact-mat-field">
                 <mat-label>Status</mat-label>
                 <mat-select formControlName="status">
                   <mat-option value="Published">Published</mat-option>
@@ -208,17 +212,17 @@
 
             <!-- Balanced 3-Column Row: Prep, Cook, Total Time -->
             <div class="basics-timing-grid">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="compact-mat-field">
                 <mat-label>Prep Time (min)</mat-label>
                 <input matInput type="number" min="0" formControlName="prepTimeMinutes" />
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="compact-mat-field">
                 <mat-label>Cook Time (min)</mat-label>
                 <input matInput type="number" min="0" formControlName="cookTimeMinutes" />
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="compact-mat-field">
                 <mat-label>Total Time (min)</mat-label>
                 <input
                   matInput

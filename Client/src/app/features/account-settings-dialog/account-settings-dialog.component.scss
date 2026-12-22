@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 20px 12px;
+  padding: 16px 20px 14px;
   margin: 0;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 
@@ -61,15 +61,21 @@
 }
 
 .account-dialog-content {
-  padding: 8px 20px 16px !important;
+  padding: 0 20px 20px !important;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
 }
 
 .account-tabs {
   ::ng-deep {
     .mat-mdc-tab-header {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      background-color: var(--mat-dialog-container-color, var(--mat-sys-surface-container-high));
+      margin-inline: -20px;
+      padding-inline: 20px;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
 
@@ -104,7 +110,7 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 16px 2px 6px;
+  padding: 18px 2px 10px;
 }
 
 .full-width {
@@ -320,23 +326,31 @@
 
 @media (max-width: 600px) {
   .account-dialog-header {
-    padding: 12px 16px 10px;
+    padding: 14px 16px 12px;
     gap: 8px;
   }
 
   .account-dialog-content {
-    padding: 8px 16px 14px !important;
+    padding: 0 16px 20px !important;
   }
 
   .account-dialog-actions {
     padding: 10px 16px 12px !important;
   }
 
-  .account-tabs ::ng-deep .mat-mdc-tab {
-    padding-inline: 0.45rem;
+  .account-tabs ::ng-deep {
+    .mat-mdc-tab-header {
+      margin-inline: -16px;
+      padding-inline: 16px;
+      --mat-tab-container-height: 42px;
+    }
 
-    .mdc-tab__text-label {
-      font-size: 0.8rem;
+    .mat-mdc-tab {
+      padding-inline: 0.45rem;
+
+      .mdc-tab__text-label {
+        font-size: 0.8rem;
+      }
     }
   }
 

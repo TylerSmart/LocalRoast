@@ -2,18 +2,28 @@
   <!-- Registered Users Section -->
   <section class="users-section" data-testid="registered-users-section">
     <div class="section-header">
-      <div class="section-heading-group">
-        <h3 class="section-title">Registered Users</h3>
-        @if (users().length > 0) {
-          <span class="count-pill">{{ users().length }}</span>
-        }
-        @if (isLoading()) {
-          <mat-spinner diameter="18"></mat-spinner>
-        }
+      <div class="section-heading-col">
+        <div class="section-heading-group">
+          <h3 class="section-title">Registered Users</h3>
+          @if (users().length > 0) {
+            <span class="count-pill">{{ users().length }}</span>
+          }
+          @if (isLoading()) {
+            <mat-spinner diameter="18"></mat-spinner>
+          }
+        </div>
+        <p class="section-subtitle">
+          Manage user access levels and roles across this instance. Role changes take effect
+          immediately.
+        </p>
       </div>
 
       @if (users().length > 2) {
-        <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+        <mat-form-field
+          appearance="outline"
+          class="search-field compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
           <input
             matInput
@@ -27,6 +37,7 @@
               mat-icon-button
               matSuffix
               type="button"
+              class="compact-icon-btn"
               aria-label="Clear user filter"
               (click)="updateSearchQuery('')"
             >
@@ -36,11 +47,6 @@
         </mat-form-field>
       }
     </div>
-
-    <p class="section-subtitle">
-      Manage user access levels and roles across this instance. Role changes take effect
-      immediately.
-    </p>
 
     @if (loadError()) {
       <div class="alert-banner alert-error" role="alert">
@@ -91,7 +97,7 @@
             <div class="user-controls">
               <mat-form-field
                 appearance="outline"
-                class="role-select-field"
+                class="role-select-field compact-mat-field"
                 subscriptSizing="dynamic"
                 [matTooltip]="
                   user.id === currentUserId()

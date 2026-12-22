@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
+  margin-top: 16px;
   margin-bottom: 16px;
   border-radius: 12px;
   background-color: var(--mat-sys-surface-container-low);
@@ -42,7 +43,7 @@
 .prefs-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
 }
 
 .toggle-grid {
@@ -54,10 +55,12 @@
 .select-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
+  padding-top: 6px;
 
   @media (max-width: 600px) {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 }
 

@@ -83,7 +83,11 @@
 
       <!-- Mobile List Selector -->
       <div class="mobile-list-select-wrapper">
-        <mat-form-field appearance="outline" class="mobile-list-select" subscriptSizing="dynamic">
+        <mat-form-field
+          appearance="outline"
+          class="mobile-list-select compact-mat-field"
+          subscriptSizing="dynamic"
+        >
           <mat-label>Select List</mat-label>
           <mat-select
             [value]="activeList()?.id"
@@ -177,7 +181,7 @@
       <form class="quick-add-bar" (submit)="onQuickAddSubmit(); $event.preventDefault()">
         <mat-form-field
           appearance="outline"
-          class="quick-add-input-field"
+          class="quick-add-input-field compact-mat-field"
           subscriptSizing="dynamic"
         >
           <mat-label>Quick Add Item</mat-label>

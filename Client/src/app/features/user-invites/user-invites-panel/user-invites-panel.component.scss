@@ -110,13 +110,9 @@
 
   .create-form {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(130px, 0.68fr) minmax(130px, 0.68fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     align-items: start;
-
-    .field-email {
-      grid-column: 1 / -1;
-    }
 
     .form-actions {
       grid-column: 1 / -1;
@@ -258,8 +254,8 @@
 
         .invite-email-chip,
         .invite-role-chip {
-          font-size: 0.75rem;
-          padding: 2px 8px;
+          font-size: 0.72rem;
+          padding: 1px 7px;
           border-radius: 9999px;
           background-color: var(--mat-sys-surface-container);
           color: var(--mat-sys-on-surface-variant);

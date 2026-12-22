@@ -297,7 +297,11 @@
                 </div>
 
                 <div class="converter-grid">
-                  <mat-form-field appearance="outline" class="amount-field">
+                  <mat-form-field
+                    appearance="outline"
+                    class="amount-field compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Amount</mat-label>
                     <input
                       matInput
@@ -310,7 +314,11 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline" class="unit-field">
+                  <mat-form-field
+                    appearance="outline"
+                    class="unit-field compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>From unit</mat-label>
                     <mat-select
                       [ngModel]="fromUnit()"
@@ -334,7 +342,11 @@
                     <mat-icon>swap_horiz</mat-icon>
                   </button>
 
-                  <mat-form-field appearance="outline" class="unit-field">
+                  <mat-form-field
+                    appearance="outline"
+                    class="unit-field compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>To unit</mat-label>
                     <mat-select
                       [ngModel]="toUnit()"
@@ -348,7 +360,11 @@
                   </mat-form-field>
                 </div>
 
-                <mat-form-field appearance="outline" class="density-field">
+                <mat-form-field
+                  appearance="outline"
+                  class="density-field compact-mat-field"
+                  subscriptSizing="dynamic"
+                >
                   <mat-label>Ingredient density (for Volume ↔ Weight)</mat-label>
                   <mat-select
                     [ngModel]="selectedIngredientId()"
@@ -448,7 +464,11 @@
                 </div>
 
                 <div class="temp-converter-grid">
-                  <mat-form-field appearance="outline">
+                  <mat-form-field
+                    appearance="outline"
+                    class="compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Fahrenheit (°F)</mat-label>
                     <input
                       matInput
@@ -460,7 +480,11 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline">
+                  <mat-form-field
+                    appearance="outline"
+                    class="compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Celsius (°C)</mat-label>
                     <input
                       matInput
@@ -496,7 +520,11 @@
             @case ('dimensions') {
               <div class="calculator-card">
                 <div class="temp-converter-grid">
-                  <mat-form-field appearance="outline">
+                  <mat-form-field
+                    appearance="outline"
+                    class="compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Length / Pan Size</mat-label>
                     <input
                       matInput
@@ -509,7 +537,11 @@
                     />
                   </mat-form-field>
 
-                  <mat-form-field appearance="outline">
+                  <mat-form-field
+                    appearance="outline"
+                    class="compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Unit</mat-label>
                     <mat-select
                       [ngModel]="dimensionUnit()"
@@ -535,7 +567,11 @@
             @case ('baking-pans') {
               <div class="calculator-card">
                 <div class="pan-converter-grid">
-                  <mat-form-field appearance="outline" class="pan-field">
+                  <mat-form-field
+                    appearance="outline"
+                    class="pan-field compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>Recipe calls for pan</mat-label>
                     <mat-select
                       [ngModel]="fromPanId()"
@@ -561,7 +597,11 @@
                     <mat-icon>swap_horiz</mat-icon>
                   </button>
 
-                  <mat-form-field appearance="outline" class="pan-field">
+                  <mat-form-field
+                    appearance="outline"
+                    class="pan-field compact-mat-field"
+                    subscriptSizing="dynamic"
+                  >
                     <mat-label>You are using pan</mat-label>
                     <mat-select
                       [ngModel]="toPanId()"
@@ -800,7 +840,11 @@
             </div>
 
             <div class="quick-timer-form">
-              <mat-form-field appearance="outline" class="timer-label-field">
+              <mat-form-field
+                appearance="outline"
+                class="timer-label-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
                 <mat-label>Timer label</mat-label>
                 <input
                   matInput
@@ -811,7 +855,11 @@
                 />
               </mat-form-field>
 
-              <mat-form-field appearance="outline" class="timer-mins-field">
+              <mat-form-field
+                appearance="outline"
+                class="timer-mins-field compact-mat-field"
+                subscriptSizing="dynamic"
+              >
                 <mat-label>Minutes</mat-label>
                 <input
                   matInput

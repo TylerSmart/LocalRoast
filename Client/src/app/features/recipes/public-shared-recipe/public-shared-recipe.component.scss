@@ -903,13 +903,34 @@
   }
 
   .scaling-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.7rem;
+    gap: 0.65rem 0.85rem;
 
     .toolbar-divider {
       display: none;
     }
+  }
+}
+
+@media (max-width: 600px) {
+  .recipe-stats-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+
+    .stat-pill {
+      padding: 0.45rem 0.65rem;
+
+      &.source-stat,
+      &.model-stat {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  .scaling-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
 
     .servings-stepper,
     .unit-system-toggle {

@@ -24,7 +24,7 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end" class="dialog-actions">
-    <button mat-button type="button" (click)="dialogRef.close(false)">
+    <button mat-button type="button" cdkFocusInitial (click)="dialogRef.close(false)">
       {{ data.cancelText || 'Cancel' }}
     </button>
     <button

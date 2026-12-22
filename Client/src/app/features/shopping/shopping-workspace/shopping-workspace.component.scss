@@ -257,6 +257,10 @@
   flex-shrink: 0;
 }
 
+.quick-add-submit-btn {
+  height: 40px;
+}
+
 .active-items-card {
   background-color: var(--mat-sys-surface);
   border-radius: 14px;
@@ -629,5 +633,7 @@
   .quick-add-submit-btn {
     grid-column: 1;
     grid-row: 2;
+    min-height: 44px;
+    height: auto;
   }
 }

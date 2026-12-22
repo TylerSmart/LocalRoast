@@ -376,8 +376,9 @@
   color: var(--mat-sys-on-surface-variant);
 
   .switch-tab-btn {
+    --mat-button-text-horizontal-padding: 0.45rem;
     min-height: 36px;
-    padding-inline: 0.5rem;
+    padding-inline: 0.45rem;
     font-weight: 600;
   }
 
