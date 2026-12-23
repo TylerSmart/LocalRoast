@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { APP_BRAND_MARK_SRC } from '../../app.branding';
 import { AuthService } from '../../core/services/auth/auth.service';
@@ -19,9 +19,7 @@ describe('LoginComponent', () => {
     getProviders: ReturnType<typeof vi.fn>;
     getRegistrationStatus: ReturnType<typeof vi.fn>;
   };
-  let mockRouter: {
-    navigateByUrl: ReturnType<typeof vi.fn>;
-  };
+  let navigateByUrlSpy: ReturnType<typeof vi.spyOn>;
   let mockSnackBar: {
     open: ReturnType<typeof vi.fn>;
   };
@@ -67,10 +65,6 @@ describe('LoginComponent', () => {
       ),
     };
 
-    mockRouter = {
-      navigateByUrl: vi.fn(),
-    };
-
     mockSnackBar = {
       open: vi.fn(),
     };
@@ -78,8 +72,8 @@ describe('LoginComponent', () => {
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
+        provideRouter([]),
         { provide: AuthService, useValue: mockAuthService },
-        { provide: Router, useValue: mockRouter },
         { provide: MatSnackBar, useValue: mockSnackBar },
         {
           provide: ActivatedRoute,
@@ -92,6 +86,9 @@ describe('LoginComponent', () => {
         ThemeService,
       ],
     }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    navigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(LoginComponent);
     component = fixture.componentInstance;
@@ -127,7 +124,7 @@ describe('LoginComponent', () => {
       email: 'user@example.com',
       password: 'password123',
     });
-    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    expect(navigateByUrlSpy).toHaveBeenCalledWith('/dashboard');
   });
 
   it('should display error message on failed login', () => {
@@ -180,7 +177,7 @@ describe('LoginComponent', () => {
       email: 'new@example.com',
       password: 'secretpassword',
     });
-    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    expect(navigateByUrlSpy).toHaveBeenCalledWith('/dashboard');
   });
 
   it('should display error if provider has missing oauth configuration', () => {
@@ -267,7 +264,7 @@ describe('LoginComponent', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith('Signed in successfully', 'Close', {
       duration: 3000,
     });
-    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/boards/123');
+    expect(navigateByUrlSpy).toHaveBeenCalledWith('/boards/123');
     expect(sessionStorage.getItem('oauth_return_url')).toBeNull();
   });
 
@@ -395,5 +392,12 @@ describe('LoginComponent', () => {
       password: 'Password123!',
       inviteToken: 'inv_valid_invite_token_1234567890',
     });
+  });
+
+  it('renders public about, privacy policy, and terms footer links', () => {
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.auth-legal-footer a'),
+    ) as HTMLAnchorElement[];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/about', '/privacy', '/terms']);
   });
 });

@@ -48,3 +48,41 @@ export const APP_MCP_CAPABILITIES: readonly { readonly icon: string; readonly la
   { icon: 'calendar_month', label: 'Meal Planning' },
   { icon: 'shopping_cart', label: 'Live Shopping Lists' },
 ];
+
+export interface AppLegalScope {
+  readonly scope: string;
+  readonly purpose: string;
+}
+
+export interface AppLegalConfig {
+  readonly appSummary: string;
+  readonly features: readonly string[];
+  readonly dataCollected: readonly string[];
+  readonly googleApiScopes?: readonly AppLegalScope[];
+  readonly thirdPartyServices: readonly string[];
+  readonly repositoryUrl: string;
+  readonly lastUpdated: string;
+}
+
+export const APP_LEGAL: AppLegalConfig = {
+  appSummary:
+    'Self-hosted household cookbook, optional local-AI multimodal recipe ingestion, weekly meal planner, pantry matcher, and live collaborative shopping list platform.',
+  features: [
+    'Curate household recipes with structured ingredients, cook mode, and shareable links',
+    'Ingest recipes from web URLs, text, or photos using an optional self-hosted local AI endpoint',
+    'Plan weekly meals, match available fridge ingredients, and sync live shopping lists across devices',
+    'Automate cookbook workflows through scoped OAuth / personal access tokens and MCP support',
+  ],
+  dataCollected: [
+    'Account profile information (username, email address, and external sign-in provider identifier)',
+    'Recipes, food catalog items, meal plans, shopping lists, uploaded recipe media, and user theme preferences',
+    'Optional Web Push subscription endpoints and personal access / OAuth client tokens created in account settings',
+  ],
+  thirdPartyServices: [
+    'Optional OIDC/OAuth identity providers configured by your instance administrator (such as Google or Microsoft)',
+    'Optional self-hosted local LLM or recipe URLs fetched at user request during ingestion',
+    'Google Fonts stylesheets loaded by the web client unless customized or disabled by your deployment',
+  ],
+  repositoryUrl: 'https://github.com/TylerSmart/LocalRoast',
+  lastUpdated: 'December 23, 2026',
+};

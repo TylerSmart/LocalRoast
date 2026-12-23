@@ -1,0 +1,396 @@
+<div class="legal-page">
+  <header class="legal-header">
+    <a class="brand" routerLink="/about">
+      <span
+        class="brand-badge"
+        [class.has-svg-mark]="!!brandMarkSrc"
+        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+        aria-hidden="true"
+      >
+        @if (brandMarkSrc) {
+          <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+        } @else {
+          <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
+        }
+      </span>
+      <span class="brand-name">{{ appName }}</span>
+    </a>
+
+    <div class="header-actions">
+      <button
+        mat-icon-button
+        class="theme-toggle-btn"
+        [matMenuTriggerFor]="themeMenu"
+        [attr.aria-label]="'Current theme: ' + themeLabel() + '. Switch theme'"
+        [matTooltip]="'Theme: ' + themeLabel()"
+      >
+        <mat-icon>{{ themeIcon() }}</mat-icon>
+      </button>
+      <mat-menu #themeMenu="matMenu">
+        <button
+          mat-menu-item
+          [class.active-theme-item]="themeService.mode() === 'light'"
+          (click)="themeService.setMode('light')"
+        >
+          <mat-icon>light_mode</mat-icon>
+          <span class="menu-item-row">
+            <span>Light</span>
+            @if (themeService.mode() === 'light') {
+              <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+            }
+          </span>
+        </button>
+        <button
+          mat-menu-item
+          [class.active-theme-item]="themeService.mode() === 'dark'"
+          (click)="themeService.setMode('dark')"
+        >
+          <mat-icon>dark_mode</mat-icon>
+          <span class="menu-item-row">
+            <span>Dark</span>
+            @if (themeService.mode() === 'dark') {
+              <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+            }
+          </span>
+        </button>
+        <button
+          mat-menu-item
+          [class.active-theme-item]="themeService.mode() === 'system'"
+          (click)="themeService.setMode('system')"
+        >
+          <mat-icon>brightness_auto</mat-icon>
+          <span class="menu-item-row">
+            <span>System</span>
+            @if (themeService.mode() === 'system') {
+              <mat-icon class="menu-check-icon" aria-hidden="true">check</mat-icon>
+            }
+          </span>
+        </button>
+        <mat-divider></mat-divider>
+        <button mat-menu-item (click)="themeService.openThemeSettingsDialog()">
+          <mat-icon>palette</mat-icon>
+          <span>Customize Theme...</span>
+        </button>
+      </mat-menu>
+
+      @if (authService.isAuthenticated()) {
+        <a mat-flat-button color="primary" routerLink="/" class="header-cta">
+          Open {{ appName }}
+        </a>
+      } @else {
+        <a mat-flat-button color="primary" routerLink="/login" class="header-cta">Sign In</a>
+      }
+    </div>
+  </header>
+
+  <main class="legal-main">
+    <nav class="legal-nav" aria-label="Application information and policies">
+      <a routerLink="/about" routerLinkActive="active-tab" class="legal-tab">About {{ appName }}</a>
+      <a routerLink="/privacy" routerLinkActive="active-tab" class="legal-tab">Privacy Policy</a>
+      <a routerLink="/terms" routerLinkActive="active-tab" class="legal-tab">Terms of Service</a>
+    </nav>
+
+    @if (page() === 'about') {
+      <mat-card class="legal-card hero-card">
+        <div class="hero-header">
+          <div
+            class="hero-emblem"
+            [class.has-svg-mark]="!!brandMarkSrc"
+            [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
+            aria-hidden="true"
+          >
+            @if (brandMarkSrc) {
+              <img [src]="brandMarkSrc" alt="" class="brand-emblem-icon" />
+            } @else {
+              <mat-icon class="brand-emblem-fallback-icon">{{ brandIcon }}</mat-icon>
+            }
+          </div>
+          <div class="hero-copy">
+            <h1>{{ appName }}</h1>
+            <p class="hero-summary">{{ legal.appSummary }}</p>
+            <div class="hero-actions">
+              @if (authService.isAuthenticated()) {
+                <a mat-flat-button color="primary" routerLink="/">Open {{ appName }}</a>
+              } @else {
+                <a mat-flat-button color="primary" routerLink="/login">Sign In to {{ appName }}</a>
+              }
+              <a
+                mat-stroked-button
+                [href]="legal.repositoryUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <mat-icon aria-hidden="true">code</mat-icon>
+                <span>Source Code on GitHub</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </mat-card>
+
+      <mat-card class="legal-card">
+        <section class="legal-section">
+          <h2>Key Features</h2>
+          <ul>
+            @for (feature of legal.features; track feature) {
+              <li>{{ feature }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="legal-section">
+          <h2>Self-Hosted Privacy &amp; Google Integrations</h2>
+          <p>
+            {{ appName }} is open-source, self-hosted software operated on infrastructure managed by
+            its instance owner. Your account data remains in this instance's database and is never
+            sold or used for advertising.
+          </p>
+          @if (legal.googleApiScopes?.length) {
+            <p>
+              When you choose to connect Google Sign-In or Google APIs, {{ appName }} requests only
+              the scopes needed for those features and adheres strictly to the Google API Services
+              User Data Policy, including the Limited Use requirements.
+            </p>
+          } @else {
+            <p>
+              When Google Sign-In is enabled by an administrator, {{ appName }} requests only basic
+              authentication profile scopes needed to sign you in.
+            </p>
+          }
+          <p class="inline-policy-links">
+            Read our full <a routerLink="/privacy">Privacy Policy</a> and
+            <a routerLink="/terms">Terms of Service</a>.
+          </p>
+        </section>
+      </mat-card>
+    }
+
+    @if (page() === 'privacy') {
+      <mat-card class="legal-card">
+        <div class="doc-header">
+          <h1>Privacy Policy</h1>
+          <p class="doc-meta">Applies to {{ appName }} · Last updated: {{ legal.lastUpdated }}</p>
+        </div>
+
+        <section class="legal-section">
+          <h2>1. Overview &amp; Self-Hosted Operation</h2>
+          <p>
+            {{ appName }} ({{ legal.appSummary }}) is open-source software operated as a self-hosted
+            deployment. References to "the service", "we", or "this instance" refer to the
+            administrator operating the {{ appName }} deployment you access.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>2. Information Collected &amp; Stored</h2>
+          <ul>
+            @for (item of legal.dataCollected; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="legal-section">
+          <h2>3. How Information Is Used</h2>
+          <p>Information stored by {{ appName }} is used solely to provide its core features:</p>
+          <ul>
+            @for (feature of legal.features; track feature) {
+              <li>{{ feature }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="legal-section">
+          <h2>4. Google User Data &amp; Limited Use Policy</h2>
+          <p>
+            If Google Sign-In or Google API integrations are enabled on this instance, {{ appName }}
+            accesses Google user data only after your explicit consent:
+          </p>
+          <ul>
+            <li>
+              <code>openid</code>, <code>email</code>, <code>profile</code> — verifies your identity
+              and associates your Google account with your local {{ appName }} account.
+            </li>
+            @for (apiScope of legal.googleApiScopes ?? []; track apiScope.scope) {
+              <li>
+                <code>{{ apiScope.scope }}</code> — {{ apiScope.purpose }}
+              </li>
+            }
+          </ul>
+          <p class="callout-box">
+            {{ appName }}'s use and transfer to any other app of information received from Google
+            APIs will adhere to the
+            <a
+              href="https://developers.google.com/terms/api-services-user-data-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google API Services User Data Policy
+            </a>
+            , including the Limited Use requirements.
+          </p>
+          <p>
+            Google user data is never sold, rented, used to serve advertisements, or transferred to
+            third parties or external AI providers, and humans do not read Google user data except
+            with your explicit affirmative consent for support, for security/abuse investigation, or
+            as required by law.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>5. Third-Party &amp; Optional Services</h2>
+          <ul>
+            @for (svc of legal.thirdPartyServices; track svc) {
+              <li>{{ svc }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="legal-section">
+          <h2>6. Storage, Security &amp; Retention</h2>
+          <p>
+            All application data is stored in the self-hosted instance database configured by your
+            instance owner. OAuth tokens and sensitive integration credentials stored on the server
+            are encrypted using ASP.NET Core Data Protection. Data is retained until you disconnect
+            an integration, delete items inside {{ appName }}, or request account deletion from the
+            instance administrator.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>7. Revoking Access &amp; Deleting Your Data</h2>
+          <p>
+            You can disconnect connected integrations inside Account or application Settings, revoke
+            Google OAuth access at any time from
+            <a
+              href="https://myaccount.google.com/permissions"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google Account Permissions
+            </a>
+            , or contact your instance administrator to remove your account and stored data.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>8. Open-Source Project &amp; Contact</h2>
+          <p>
+            {{ appName }} source code and documentation are published at
+            <a [href]="legal.repositoryUrl" target="_blank" rel="noopener noreferrer">{{
+              legal.repositoryUrl
+            }}</a
+            >. For questions about data stored on a specific deployment, contact the owner or
+            administrator of that instance.
+          </p>
+        </section>
+      </mat-card>
+    }
+
+    @if (page() === 'terms') {
+      <mat-card class="legal-card">
+        <div class="doc-header">
+          <h1>Terms of Service</h1>
+          <p class="doc-meta">Applies to {{ appName }} · Last updated: {{ legal.lastUpdated }}</p>
+        </div>
+
+        <section class="legal-section">
+          <h2>1. Acceptance of Terms</h2>
+          <p>
+            By accessing or using this instance of {{ appName }}, you agree to these Terms of
+            Service and our <a routerLink="/privacy">Privacy Policy</a>. If you do not agree, do not
+            use the service.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>2. Description of Service</h2>
+          <p>
+            {{ appName }} is open-source, self-hosted software providing the following capabilities:
+            {{ legal.appSummary }}
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>3. Accounts &amp; Security</h2>
+          <p>
+            You are responsible for safeguarding your login credentials, personal access tokens, and
+            connected third-party accounts, as well as any activity performed under your account.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>4. User Content &amp; Ownership</h2>
+          <p>
+            You retain full ownership of the content, data, and configurations you enter into
+            {{ appName }}. You grant the self-hosted service only the technical permissions needed
+            to store, process, and display that content back to you.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>5. Third-Party Services &amp; Integrations</h2>
+          <p>
+            Optional integrations (including Google Sign-In or connected external services) remain
+            governed by those providers' own terms and privacy policies. You may disconnect them at
+            any time.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>6. Acceptable Use</h2>
+          <p>
+            You agree not to misuse the service, attempt unauthorized access to another user's data,
+            disrupt instance availability, or use automated tokens in violation of applicable law.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>7. Open-Source License &amp; Disclaimer of Warranties</h2>
+          <p>
+            {{ appName }} is open-source software (MIT License at
+            <a [href]="legal.repositoryUrl" target="_blank" rel="noopener noreferrer">{{
+              legal.repositoryUrl
+            }}</a
+            >) and is provided on an "AS IS" and "AS AVAILABLE" basis without warranties of any
+            kind, express or implied, including merchantability, fitness for a particular purpose,
+            availability, or non-infringement.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>8. Limitation of Liability</h2>
+          <p>
+            To the maximum extent permitted by applicable law, the authors, contributors, and
+            instance operators of {{ appName }} are not liable for any indirect, incidental,
+            special, consequential, or punitive damages, or loss of data arising from use of the
+            software.
+          </p>
+        </section>
+
+        <section class="legal-section">
+          <h2>9. Termination &amp; Changes to Terms</h2>
+          <p>
+            You may stop using {{ appName }} at any time. Instance administrators may suspend or
+            terminate accounts that violate these terms, and these terms may be updated as
+            {{ appName }} evolves.
+          </p>
+        </section>
+      </mat-card>
+    }
+  </main>
+
+  <footer class="legal-footer" aria-label="Footer navigation">
+    <a routerLink="/about">About {{ appName }}</a>
+    <span class="legal-sep" aria-hidden="true">·</span>
+    <a routerLink="/privacy">Privacy Policy</a>
+    <span class="legal-sep" aria-hidden="true">·</span>
+    <a routerLink="/terms">Terms of Service</a>
+    <span class="legal-sep" aria-hidden="true">·</span>
+    @if (authService.isAuthenticated()) {
+      <a routerLink="/">Open {{ appName }}</a>
+    } @else {
+      <a routerLink="/login">Sign In</a>
+    }
+  </footer>
+</div>

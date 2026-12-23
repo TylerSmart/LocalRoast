@@ -388,6 +388,29 @@
   }
 }
 
+.auth-legal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0 var(--app-page-gutter) 1.5rem;
+  font-size: 0.8rem;
+  color: var(--mat-sys-on-surface-variant);
+
+  a {
+    color: inherit;
+    text-decoration: none;
+    text-underline-offset: 2px;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--mat-sys-on-surface);
+      text-decoration: underline;
+    }
+  }
+}
+
 @media (max-width: 600px) {
   .auth-header {
     padding-block: 0.65rem;

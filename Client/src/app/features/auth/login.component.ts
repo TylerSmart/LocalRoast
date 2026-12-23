@@ -26,7 +26,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DomSanitizer } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   APP_BRAND_ICON,
   APP_BRAND_MARK_SRC,
@@ -90,6 +90,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
     MatMenuModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
+    RouterLink,
   ],
   selector: 'app-login',
   styleUrl: './login.component.scss',
