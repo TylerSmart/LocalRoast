@@ -32,5 +32,6 @@ All vector assets in this directory are exported from the single source of truth
 | `app-icon-adaptive-fg.svg` / `.png` | Transparent `66%` safe-zone foreground for Android adaptive icons |
 | `app-icon-mono-1024.svg` / `.png` | Transparent monochrome safe-zone icon |
 | `favicon.svg` | Rounded-tile browser favicon (`512×512`) |
+| `oauth-logo-120x120.png` | `120×120` rounded-tile logo for OAuth consent screens (e.g. Google Cloud) |
 | `social-banner-1280x640.svg` / `.png` | Repository social preview & README hero banner |
 | `brand-palette-guide.svg` | Visual typography & color spec sheet |
