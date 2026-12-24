@@ -11,7 +11,13 @@ namespace App.API.Mcp;
 [McpServerToolType]
 public sealed class IngestionMcpTools(IMcpCookbookService mcpCookbookService)
 {
-    [McpServerTool(Name = "enqueue_recipe_ingestion")]
+    [McpServerTool(
+        Name = "enqueue_recipe_ingestion",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = true
+    )]
     [Description(
         "Submit a Web Recipe URL or raw text block into the async local LLM ingestion queue."
     )]
@@ -41,7 +47,13 @@ public sealed class IngestionMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "save_structured_recipe")]
+    [McpServerTool(
+        Name = "save_structured_recipe",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description(
         "Directly create or update a structured recipe with ingredients, sections, steps, timers, and tags from an AI conversation."
     )]
@@ -107,7 +119,13 @@ public sealed class IngestionMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "get_ingestion_summary")]
+    [McpServerTool(
+        Name = "get_ingestion_summary",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Get counts of recipe ingestion jobs by status (Queued, Processing, ReadyForReview, Approved, Failed, etc.)."
     )]
@@ -123,7 +141,13 @@ public sealed class IngestionMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "list_ingestion_jobs")]
+    [McpServerTool(
+        Name = "list_ingestion_jobs",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "List recipe ingestion jobs with optional status filter (e.g. ReadyForReview, Failed, Approved) and search text."
     )]
@@ -167,7 +191,13 @@ public sealed class IngestionMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "get_ingestion_job")]
+    [McpServerTool(
+        Name = "get_ingestion_job",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Get full details of a specific recipe ingestion job including source text, extracted draft, validation issues, and triage decisions."
     )]

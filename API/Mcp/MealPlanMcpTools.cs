@@ -9,7 +9,13 @@ namespace App.API.Mcp;
 [McpServerToolType]
 public sealed class MealPlanMcpTools(IMcpMealAndShoppingService mcpMealAndShoppingService)
 {
-    [McpServerTool(Name = "get_meal_plan", ReadOnly = true)]
+    [McpServerTool(
+        Name = "get_meal_plan",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Get scheduled household meal plan entries and weekly on-deck tray for a date range (defaults to current week Sunday-Saturday when omitted)."
     )]
@@ -42,7 +48,13 @@ public sealed class MealPlanMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         );
     }
 
-    [McpServerTool(Name = "plan_meals")]
+    [McpServerTool(
+        Name = "plan_meals",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description(
         "Schedule one or more recipes (by ID, slug, or title), leftovers, or freeform notes onto meal plan calendar slots or weekly on-deck tray."
     )]
@@ -67,7 +79,13 @@ public sealed class MealPlanMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         );
     }
 
-    [McpServerTool(Name = "remove_meal_plan_entry")]
+    [McpServerTool(
+        Name = "remove_meal_plan_entry",
+        ReadOnly = false,
+        Destructive = true,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description(
         "Delete or reschedule a meal plan entry (move to a new date, new slot, or weekly on-deck tray)."
     )]

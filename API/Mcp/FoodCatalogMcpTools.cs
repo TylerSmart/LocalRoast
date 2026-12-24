@@ -10,7 +10,13 @@ namespace App.API.Mcp;
 [McpServerToolType]
 public sealed class FoodCatalogMcpTools(IMcpFoodCatalogService mcpFoodCatalogService)
 {
-    [McpServerTool(Name = "list_food_items", ReadOnly = true)]
+    [McpServerTool(
+        Name = "list_food_items",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "List canonical household food catalog items with optional search text, pantry staple filter, category filter, sorting, and pagination."
     )]
@@ -53,7 +59,13 @@ public sealed class FoodCatalogMcpTools(IMcpFoodCatalogService mcpFoodCatalogSer
         );
     }
 
-    [McpServerTool(Name = "create_food_item")]
+    [McpServerTool(
+        Name = "create_food_item",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description("Create a new canonical food item in the household catalog.")]
     public Task<CallToolResult> CreateFoodItemAsync(
         [Description("Canonical food item name (max 150 chars)")] string name,
@@ -79,7 +91,13 @@ public sealed class FoodCatalogMcpTools(IMcpFoodCatalogService mcpFoodCatalogSer
         );
     }
 
-    [McpServerTool(Name = "update_food_items")]
+    [McpServerTool(
+        Name = "update_food_items",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Update one or more canonical food items (up to 500 per call). Only supplied fields (name, isPantryStaple, category, aliases) are modified; omitted fields are preserved."
     )]
@@ -100,7 +118,13 @@ public sealed class FoodCatalogMcpTools(IMcpFoodCatalogService mcpFoodCatalogSer
         );
     }
 
-    [McpServerTool(Name = "merge_food_items")]
+    [McpServerTool(
+        Name = "merge_food_items",
+        ReadOnly = false,
+        Destructive = true,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description(
         "Merge one or more duplicate source food items into a target canonical food item, repointing recipes and shopping list items."
     )]

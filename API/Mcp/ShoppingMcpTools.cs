@@ -9,7 +9,13 @@ namespace App.API.Mcp;
 [McpServerToolType]
 public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppingService)
 {
-    [McpServerTool(Name = "get_shopping_lists", ReadOnly = true)]
+    [McpServerTool(
+        Name = "get_shopping_lists",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Get household shopping lists with active checklist items, checked off items, and excluded pantry staples."
     )]
@@ -41,7 +47,13 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         );
     }
 
-    [McpServerTool(Name = "generate_shopping_list_from_meal_plan")]
+    [McpServerTool(
+        Name = "generate_shopping_list_from_meal_plan",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false
+    )]
     [Description(
         "Generate consolidated shopping list items from scheduled meal plan recipes for a date range (excluding leftovers/notes and isolating pantry staples)."
     )]
@@ -94,7 +106,13 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         );
     }
 
-    [McpServerTool(Name = "upsert_shopping_list_items")]
+    [McpServerTool(
+        Name = "upsert_shopping_list_items",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Add or update items on a shopping list (e.g. 'Paper Towels', '2 gallons Milk') with natural unit normalization and automatic food catalog matching."
     )]
@@ -128,7 +146,13 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         );
     }
 
-    [McpServerTool(Name = "set_shopping_list_item_checked")]
+    [McpServerTool(
+        Name = "set_shopping_list_item_checked",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description("Check or uncheck an item on a shopping list by item ID or display name.")]
     public Task<CallToolResult> SetShoppingListItemCheckedAsync(
         [Description("Set item to checked (true) or unchecked (false, default true)")]
@@ -164,7 +188,13 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
         );
     }
 
-    [McpServerTool(Name = "clear_shopping_list_items")]
+    [McpServerTool(
+        Name = "clear_shopping_list_items",
+        ReadOnly = false,
+        Destructive = true,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Clear all items (or only checked-off items) from a shopping list without deleting the list itself. Defaults to the household's default Shopping List when no ID or name is supplied."
     )]

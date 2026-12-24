@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,8 +7,10 @@ using App.Core.Authentication;
 using App.Core.Mcp;
 using App.Core.Recipes;
 using App.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -170,6 +173,66 @@ public sealed class McpServerIntegrationTests
         Assert.IsTrue(toolNames.Contains("get_ingestion_summary"), "Missing get_ingestion_summary");
         Assert.IsTrue(toolNames.Contains("list_ingestion_jobs"), "Missing list_ingestion_jobs");
         Assert.IsTrue(toolNames.Contains("get_ingestion_job"), "Missing get_ingestion_job");
+
+        var expectedAnnotations = new Dictionary<
+            string,
+            (bool ReadOnly, bool Destructive, bool Idempotent, bool OpenWorld)
+        >(StringComparer.Ordinal)
+        {
+            ["search_recipes"] = (true, false, true, false),
+            ["get_recipe"] = (true, false, true, false),
+            ["match_recipes_by_ingredients"] = (true, false, true, false),
+            ["list_collections_and_tags"] = (true, false, true, false),
+            ["list_food_items"] = (true, false, true, false),
+            ["create_food_item"] = (false, false, false, false),
+            ["update_food_items"] = (false, false, true, false),
+            ["merge_food_items"] = (false, true, false, false),
+            ["enqueue_recipe_ingestion"] = (false, false, false, true),
+            ["save_structured_recipe"] = (false, false, false, false),
+            ["get_ingestion_summary"] = (true, false, true, false),
+            ["list_ingestion_jobs"] = (true, false, true, false),
+            ["get_ingestion_job"] = (true, false, true, false),
+            ["get_meal_plan"] = (true, false, true, false),
+            ["plan_meals"] = (false, false, false, false),
+            ["remove_meal_plan_entry"] = (false, true, false, false),
+            ["get_shopping_lists"] = (true, false, true, false),
+            ["generate_shopping_list_from_meal_plan"] = (false, false, false, false),
+            ["upsert_shopping_list_items"] = (false, false, true, false),
+            ["set_shopping_list_item_checked"] = (false, false, true, false),
+            ["clear_shopping_list_items"] = (false, true, true, false),
+        };
+
+        Assert.HasCount(expectedAnnotations.Count, tools);
+        foreach (var expected in expectedAnnotations)
+        {
+            var tool = tools.FirstOrDefault(t => t.Name == expected.Key);
+            Assert.IsNotNull(tool, $"Missing tool '{expected.Key}'.");
+            var annotations = tool.ProtocolTool.Annotations;
+            Assert.IsNotNull(
+                annotations,
+                $"Expected explicit ToolAnnotations for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.ReadOnly,
+                annotations.ReadOnlyHint,
+                $"ReadOnlyHint mismatch for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.Destructive,
+                annotations.DestructiveHint,
+                $"DestructiveHint mismatch for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.Idempotent,
+                annotations.IdempotentHint,
+                $"IdempotentHint mismatch for '{expected.Key}'."
+            );
+            Assert.AreEqual(
+                expected.Value.OpenWorld,
+                annotations.OpenWorldHint,
+                $"OpenWorldHint mismatch for '{expected.Key}'."
+            );
+        }
     }
 
     [TestMethod]
@@ -725,5 +788,116 @@ public sealed class McpServerIntegrationTests
         var created = await response.Content.ReadFromJsonAsync<CreatedPersonalAccessTokenDto>();
         Assert.IsNotNull(created);
         return created;
+    }
+
+    [TestMethod]
+    public async Task BulkImportEndpoint_WithAdminPat_ReturnsOkAndDoesNotLogDualBearerFailure()
+    {
+        using var logProvider = new CapturingLoggerProvider();
+        using var baseFactory = new AppWebApplicationFactory();
+        using var capturingFactory = baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.AddSingleton<ILoggerFactory>(_ =>
+                    LoggerFactory.Create(logging =>
+                        logging.SetMinimumLevel(LogLevel.Information).AddProvider(logProvider)
+                    )
+                )
+            )
+        );
+        using var client = capturingFactory.CreateClient();
+
+        var regResp = await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest("bulkadmin@example.com", "bulkadmin", "Password123!")
+        );
+        Assert.AreEqual(HttpStatusCode.OK, regResp.StatusCode);
+        var auth = await regResp.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.IsNotNull(auth);
+        Assert.IsTrue(auth.IsAdmin);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            auth.Token
+        );
+        var patResp = await client.PostAsJsonAsync(
+            "/api/account/tokens",
+            new CreatePersonalAccessTokenRequest("Bulk Import Admin PAT")
+        );
+        Assert.AreEqual(HttpStatusCode.Created, patResp.StatusCode);
+        var pat = await patResp.Content.ReadFromJsonAsync<CreatedPersonalAccessTokenDto>();
+        Assert.IsNotNull(pat);
+
+        logProvider.Clear();
+
+        using var pingReq = new HttpRequestMessage(HttpMethod.Get, "/api/bulk-import/ping");
+        pingReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pat.PlaintextToken);
+        var pingResp = await client.SendAsync(pingReq);
+        Assert.AreEqual(HttpStatusCode.OK, pingResp.StatusCode);
+
+        var failures = logProvider.GetDualBearerFailureMessages();
+        Assert.IsEmpty(
+            failures,
+            $"Unexpected DualBearerAuthenticationHandler failure logs on /api/bulk-import/ping: {string.Join(" | ", failures)}"
+        );
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        private readonly ConcurrentQueue<string> _dualBearerFailureMessages = new();
+
+        public ILogger CreateLogger(string categoryName) =>
+            new CapturingLogger(categoryName, _dualBearerFailureMessages);
+
+        public void Dispose() { }
+
+        public void Clear()
+        {
+            while (_dualBearerFailureMessages.TryDequeue(out _)) { }
+        }
+
+        public List<string> GetDualBearerFailureMessages() => [.. _dualBearerFailureMessages];
+
+        private sealed class CapturingLogger(
+            string categoryName,
+            ConcurrentQueue<string> dualBearerFailureMessages
+        ) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter
+            )
+            {
+                if (
+                    logLevel < LogLevel.Information
+                    || !categoryName.Contains(
+                        "DualBearerAuthenticationHandler",
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    return;
+                }
+
+                var message = formatter(state, exception);
+                if (
+                    message.Contains("was not authenticated", StringComparison.Ordinal)
+                    || message.Contains(
+                        "only valid on the /api/mcp endpoint",
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    dualBearerFailureMessages.Enqueue(message);
+                }
+            }
+        }
     }
 }

@@ -10,7 +10,13 @@ namespace App.API.Mcp;
 [McpServerToolType]
 public sealed class CookbookMcpTools(IMcpCookbookService mcpCookbookService)
 {
-    [McpServerTool(Name = "search_recipes", ReadOnly = true)]
+    [McpServerTool(
+        Name = "search_recipes",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Search household recipes by keyword query, tag, collection, max cooking time, minimum rating, difficulty, or forgotten favorites."
     )]
@@ -64,7 +70,13 @@ public sealed class CookbookMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "get_recipe", ReadOnly = true)]
+    [McpServerTool(
+        Name = "get_recipe",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Get a full structured recipe with ingredients, sections, steps, step ingredient callouts, timers, and cook history notes by recipe ID or slug."
     )]
@@ -95,7 +107,13 @@ public sealed class CookbookMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "match_recipes_by_ingredients", ReadOnly = true)]
+    [McpServerTool(
+        Name = "match_recipes_by_ingredients",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "Rank saved recipes by matching a list of on-hand ingredient names, reporting resolved canonical food items, unresolved ingredients, and match scores."
     )]
@@ -123,7 +141,13 @@ public sealed class CookbookMcpTools(IMcpCookbookService mcpCookbookService)
         );
     }
 
-    [McpServerTool(Name = "list_collections_and_tags", ReadOnly = true)]
+    [McpServerTool(
+        Name = "list_collections_and_tags",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
     [Description(
         "List all household collections, categorized tags, and supported measurement unit codes."
     )]

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using App.Core.Authentication;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -18,7 +19,8 @@ public sealed class DualBearerAuthenticationHandler(
     IOptions<JwtOptions> jwtOptions,
     IOidcService oidcService,
     IAuthService authService,
-    IMemoryCache cache
+    IMemoryCache cache,
+    IAuthorizationPolicyProvider authorizationPolicyProvider
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private static readonly JwtSecurityTokenHandler TokenHandler = new();
@@ -52,27 +54,26 @@ public sealed class DualBearerAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
-        if (
-            token.StartsWith(
-                PersonalAccessTokenGenerator.Prefix,
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
-        {
-            return AuthenticateResult.Fail(
-                "Personal access tokens are only valid on the /api/mcp endpoint."
-            );
-        }
+        var isPatToken = token.StartsWith(
+            PersonalAccessTokenGenerator.Prefix,
+            StringComparison.OrdinalIgnoreCase
+        );
+        var isMcpOAuthToken = token.StartsWith(
+            McpOAuthTokenGenerator.AccessTokenPrefix,
+            StringComparison.OrdinalIgnoreCase
+        );
 
-        if (
-            token.StartsWith(
-                McpOAuthTokenGenerator.AccessTokenPrefix,
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
+        if (isPatToken || isMcpOAuthToken)
         {
+            if (await EndpointAllowsMcpPatSchemeAsync())
+            {
+                return AuthenticateResult.NoResult();
+            }
+
             return AuthenticateResult.Fail(
-                "MCP access tokens are only valid on the /api/mcp endpoint."
+                isPatToken
+                    ? "Personal access tokens are only valid on the /api/mcp endpoint."
+                    : "MCP access tokens are only valid on the /api/mcp endpoint."
             );
         }
 
@@ -188,5 +189,68 @@ public sealed class DualBearerAuthenticationHandler(
         var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);
         return new AuthenticationTicket(principal, Scheme.Name);
+    }
+
+    private async Task<bool> EndpointAllowsMcpPatSchemeAsync()
+    {
+        if (
+            Request.Path.StartsWithSegments("/api/mcp")
+            || Request.Path.StartsWithSegments("/api/oauth/userinfo")
+        )
+        {
+            return true;
+        }
+
+        var endpoint = Context.GetEndpoint();
+        if (endpoint is null)
+        {
+            return false;
+        }
+
+        var authorizeData = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+        if (authorizeData.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var data in authorizeData)
+        {
+            if (
+                !string.IsNullOrWhiteSpace(data.AuthenticationSchemes)
+                && data.AuthenticationSchemes.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                    .Any(scheme =>
+                        string.Equals(
+                            scheme,
+                            AuthenticationServiceCollectionExtensions.McpPatScheme,
+                            StringComparison.Ordinal
+                        )
+                    )
+            )
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(data.Policy))
+            {
+                var policy = await authorizationPolicyProvider.GetPolicyAsync(data.Policy);
+                if (
+                    policy?.AuthenticationSchemes.Any(scheme =>
+                        string.Equals(
+                            scheme,
+                            AuthenticationServiceCollectionExtensions.McpPatScheme,
+                            StringComparison.Ordinal
+                        )
+                    ) == true
+                )
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }
