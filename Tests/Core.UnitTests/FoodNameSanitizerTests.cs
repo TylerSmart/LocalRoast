@@ -107,6 +107,12 @@ public sealed class FoodNameSanitizerTests
     [DataRow("garlic cloves", "clove", null, "garlic", true)]
     [DataRow("scallions", null, "sliced", "green onion", true)]
     [DataRow("strawberries", "cup", "hulled", "strawberry", true)]
+    [DataRow("skiness chicken breast", null, null, "chicken breast", true)]
+    [DataRow("boneless, skinless chicken breasts", null, null, "chicken breast", true)]
+    [DataRow("bone-in, skin-on chicken thighs", null, null, "chicken thigh", true)]
+    [DataRow("85% lean ground beef", null, null, "ground beef", true)]
+    [DataRow("90/10 ground beef", null, null, "ground beef", true)]
+    [DataRow("chicken thigh", null, null, "chicken breast", false)]
     public void IsCompatibleFoodItemMatch_BlocksCrossSkuCollisionsAndAllowsTrueSynonyms(
         string rawName,
         string? rawUnit,
@@ -144,5 +150,126 @@ public sealed class FoodNameSanitizerTests
             expected,
             FoodNameSanitizer.NormalizeRejectedFallbackFoodName(rawName, rawUnit, rawPrepNote)
         );
+    }
+
+    [TestMethod]
+    public void ExtractCanonicalFoodAndModifiers_ExtractsTrimsFatRatiosAndPrep_AndPreservesGroceryIdentity()
+    {
+        var chicken = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+            "boneless, skinless chicken breasts",
+            null,
+            "trimmed"
+        );
+        Assert.AreEqual("chicken breast", chicken.CanonicalFoodName);
+        Assert.AreEqual("chicken breasts", chicken.CleanDisplayName);
+        Assert.AreEqual("boneless, skinless, trimmed", chicken.MergedPreparationNote);
+
+        var typoChicken = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+            "skiness chicken breast",
+            null,
+            "pounded thin"
+        );
+        Assert.AreEqual("chicken breast", typoChicken.CanonicalFoodName);
+        Assert.AreEqual("chicken breast", typoChicken.CleanDisplayName);
+        Assert.AreEqual("skinless, pounded thin", typoChicken.MergedPreparationNote);
+
+        var boneInThighs = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+            "bone-in, skin-on chicken thighs",
+            null,
+            null
+        );
+        Assert.AreEqual("chicken thigh", boneInThighs.CanonicalFoodName);
+        Assert.AreEqual("chicken thighs", boneInThighs.CleanDisplayName);
+        Assert.AreEqual("bone-in, skin-on", boneInThighs.MergedPreparationNote);
+
+        var beef = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers("85% lean ground beef");
+        Assert.AreEqual("ground beef", beef.CanonicalFoodName);
+        Assert.AreEqual("ground beef", beef.CleanDisplayName);
+        Assert.AreEqual("85% lean", beef.MergedPreparationNote);
+
+        var slashBeef = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers("80/20 ground beef");
+        Assert.AreEqual("ground beef", slashBeef.CanonicalFoodName);
+        Assert.AreEqual("ground beef", slashBeef.CleanDisplayName);
+        Assert.AreEqual("80/20", slashBeef.MergedPreparationNote);
+
+        var pecans = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers("finely chopped pecans");
+        Assert.AreEqual("pecan", pecans.CanonicalFoodName);
+        Assert.AreEqual("pecans", pecans.CleanDisplayName);
+        Assert.AreEqual("finely chopped", pecans.MergedPreparationNote);
+
+        var driedHerb = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers("dried rosemary");
+        Assert.AreEqual("dried rosemary", driedHerb.CanonicalFoodName);
+        Assert.AreEqual("dried rosemary", driedHerb.CleanDisplayName);
+        Assert.IsNull(driedHerb.MergedPreparationNote);
+
+        var cannedTomatoes = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+            "diced tomatoes",
+            "can",
+            "drained"
+        );
+        Assert.AreEqual("diced tomato", cannedTomatoes.CanonicalFoodName);
+        Assert.AreEqual("diced tomatoes", cannedTomatoes.CleanDisplayName);
+        Assert.AreEqual("drained", cannedTomatoes.MergedPreparationNote);
+
+        var sesame = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers("toasted sesame oil");
+        Assert.AreEqual("toasted sesame oil", sesame.CanonicalFoodName);
+        Assert.AreEqual("toasted sesame oil", sesame.CleanDisplayName);
+        Assert.IsNull(sesame.MergedPreparationNote);
+    }
+
+    [TestMethod]
+    [DataRow("scallion", "green onion", true)]
+    [DataRow("garbanzo bean", "chickpea", true)]
+    [DataRow("confectioners' sugar", "powdered sugar", true)]
+    [DataRow("skiness chicken breast", "chicken breast", false)]
+    [DataRow("boneless, skinless chicken breasts", "chicken breast", false)]
+    [DataRow("chopped pecans", "pecan", false)]
+    [DataRow("85% lean ground beef", "ground beef", false)]
+    [DataRow("chicken breasts", "chicken breast", false)]
+    public void IsTrueSynonymCandidate_DistinguishesTrueSynonymsFromPrepAndTypoVariants(
+        string candidateAlias,
+        string canonicalTarget,
+        bool expected
+    )
+    {
+        Assert.AreEqual(
+            expected,
+            FoodNameSanitizer.IsTrueSynonymCandidate(candidateAlias, canonicalTarget)
+        );
+    }
+
+    [TestMethod]
+    public void PlanIngredientCleanupForMerge_BackfillsSourceModifiersAndRespectsConflicts()
+    {
+        var fromTypoSource = FoodNameSanitizer.PlanIngredientCleanupForMerge(
+            currentDisplayName: "skiness chicken breasts",
+            currentPrepNote: "pounded thin",
+            originalRawText: "1 1/2 lb skiness chicken breasts, pounded thin",
+            sourceFoodName: "skiness chicken breast",
+            targetCanonicalName: "chicken breast"
+        );
+        Assert.AreEqual("chicken breasts", fromTypoSource.ProposedDisplayName);
+        Assert.AreEqual("skinless, pounded thin", fromTypoSource.ProposedPreparationNote);
+        Assert.IsTrue(fromTypoSource.HasChanges);
+
+        var fromBeefSource = FoodNameSanitizer.PlanIngredientCleanupForMerge(
+            currentDisplayName: "ground beef",
+            currentPrepNote: null,
+            originalRawText: "1 lb 85% lean ground beef",
+            sourceFoodName: "85% lean ground beef",
+            targetCanonicalName: "ground beef"
+        );
+        Assert.AreEqual("ground beef", fromBeefSource.ProposedDisplayName);
+        Assert.AreEqual("85% lean", fromBeefSource.ProposedPreparationNote);
+        Assert.IsTrue(fromBeefSource.HasChanges);
+
+        var conflictSkipped = FoodNameSanitizer.PlanIngredientCleanupForMerge(
+            currentDisplayName: "chicken thighs",
+            currentPrepNote: "bone-in",
+            originalRawText: "4 bone-in chicken thighs",
+            sourceFoodName: "boneless chicken thighs",
+            targetCanonicalName: "chicken thigh"
+        );
+        Assert.AreEqual("bone-in", conflictSkipped.ProposedPreparationNote);
     }
 }

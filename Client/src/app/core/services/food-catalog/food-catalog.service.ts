@@ -12,6 +12,8 @@ import {
   FoodItemRecipeUsageDto,
   MergeFoodItemsRequest,
   MergeFoodItemsResultDto,
+  SuggestDuplicateFoodItemsRequest,
+  SuggestDuplicateFoodItemsResponseDto,
   UnlinkFoodItemRecipesResultDto,
   UpdateFoodItemRequest,
 } from '../../models/food-catalog.models';
@@ -96,6 +98,15 @@ export class FoodCatalogService {
 
   mergeFoodItems(request: MergeFoodItemsRequest): Observable<MergeFoodItemsResultDto> {
     return this.http.post<MergeFoodItemsResultDto>(apiUrl('/food-items/merge'), request);
+  }
+
+  suggestDuplicates(
+    request?: SuggestDuplicateFoodItemsRequest,
+  ): Observable<SuggestDuplicateFoodItemsResponseDto> {
+    return this.http.post<SuggestDuplicateFoodItemsResponseDto>(
+      apiUrl('/food-items/suggest-duplicates'),
+      request ?? {},
+    );
   }
 
   getFoodItemRecipesPaged(

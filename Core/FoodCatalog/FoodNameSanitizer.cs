@@ -5,6 +5,13 @@ using App.Core.Recipes;
 
 namespace App.Core.FoodCatalog;
 
+public sealed record CanonicalFoodExtraction(
+    string CanonicalFoodName,
+    string CleanDisplayName,
+    string? MergedPreparationNote,
+    IReadOnlyList<string> ExtractedModifiers
+);
+
 public static partial class FoodNameSanitizer
 {
     [GeneratedRegex(
@@ -280,12 +287,21 @@ public static partial class FoodNameSanitizer
         "divided",
         "packed",
         "cooked",
+        "cooled",
         "lean",
         "percent",
         "bone",
         "boneless",
+        "bonless",
         "skin",
         "skinless",
+        "skiness",
+        "untrimmed",
+        "squeezed",
+        "crumbled",
+        "cubed",
+        "julienned",
+        "thawed",
         "stalk",
         "rib",
         "sprig",
@@ -705,7 +721,8 @@ public static partial class FoodNameSanitizer
         List<string> singularTokens,
         List<string> combinedSingularTokens,
         string unitNorm,
-        bool applyContextualRawRules
+        bool applyContextualRawRules,
+        bool canonicalizeSynonyms = true
     )
     {
         var hasTomatoOrRedPepper =
@@ -717,7 +734,15 @@ public static partial class FoodNameSanitizer
         var hasBay = singularTokens.Contains("bay");
 
         // Apply multi-word grocery synonyms BEFORE stripping "fresh"/"leaf".
-        var working = CanonicalizeMultiWordPhraseTokens(singularTokens);
+        var working = canonicalizeSynonyms
+            ? CanonicalizeMultiWordPhraseTokens(singularTokens)
+            : singularTokens;
+
+        var hasGroundMeat =
+            working.Contains("ground")
+            && working.Any(w =>
+                w is "beef" or "turkey" or "pork" or "chicken" or "lamb" or "veal" or "meat"
+            );
 
         // Strip prep/size/cut words.
         var filtered = new List<string>(working.Count);
@@ -729,6 +754,7 @@ public static partial class FoodNameSanitizer
                 && (
                     working.Contains("percent")
                     || working.Contains("lean")
+                    || hasGroundMeat
                     || working.Contains("beef")
                     || working.Contains("turkey")
                     || working.Contains("pork")
@@ -972,5 +998,932 @@ public static partial class FoodNameSanitizer
             "confectioners" => "confectioners",
             _ => RecipeUnitAndSectionHelpers.Singularize(lower),
         };
+    }
+
+    private static readonly Dictionary<string, string> TrimTypoCorrections = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ["skiness"] = "skinless",
+        ["bonless"] = "boneless",
+    };
+
+    private static readonly HashSet<string> ExtractablePrepWords = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "boneless",
+        "bonless",
+        "skinless",
+        "skiness",
+        "bone-in",
+        "skin-on",
+        "untrimmed",
+        "trimmed",
+        "minced",
+        "chopped",
+        "sliced",
+        "grated",
+        "shredded",
+        "melted",
+        "softened",
+        "cooled",
+        "chilled",
+        "warmed",
+        "peeled",
+        "unpeeled",
+        "seeded",
+        "stemmed",
+        "cored",
+        "hulled",
+        "halved",
+        "quartered",
+        "beaten",
+        "whisked",
+        "sifted",
+        "drained",
+        "rinsed",
+        "scrubbed",
+        "divided",
+        "packed",
+        "squeezed",
+        "crumbled",
+        "cubed",
+        "julienned",
+        "thawed",
+        "cooked",
+        "toasted",
+        "diced",
+        "crushed",
+    };
+
+    private static readonly HashSet<string> PrepModifierAdverbs = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "finely",
+        "coarsely",
+        "roughly",
+        "thinly",
+        "thickly",
+        "lightly",
+        "freshly",
+        "very",
+    };
+
+    private static readonly HashSet<string> SilentCanonicalSizeWords = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "large",
+        "medium",
+        "small",
+        "jumbo",
+        "extra-large",
+    };
+
+    private static readonly HashSet<string> FreshProtectedFollowWords = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "pasta",
+        "mozzarella",
+        "noodle",
+        "noodles",
+        "tortellini",
+        "ravioli",
+        "ramen",
+        "udon",
+        "yeast",
+    };
+
+    [GeneratedRegex(
+        @"^(?<pct>\d{2})\s*(?:%|percent)\s+lean\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex LeadingFatPercentLeanRegex();
+
+    [GeneratedRegex(
+        @"\b(?<pct>\d{2})\s*(?:%|percent)\s+lean\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex FatPercentLeanRegex();
+
+    [GeneratedRegex(
+        @"\b(?<ratio>(?:7[035]|8[05]|9[035])\s*/\s*(?:[0-3]?[0-9]))\b",
+        RegexOptions.CultureInvariant
+    )]
+    private static partial Regex FatSlashRatioRegex();
+
+    [GeneratedRegex(
+        @"^(?:at\s+room\s+temperature|room[- ]temperature)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex LeadingRoomTempRegex();
+
+    [GeneratedRegex(@"\s*\((?<inner>[^()]+)\)\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingParenClauseRegex();
+
+    [GeneratedRegex(@"\s*,\s*(?<clause>[^,]+)\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingCommaClauseRegex();
+
+    /// <summary>
+    /// Separates leaked kitchen prep, butcher-trim, OCR trim typo, and fat-percentage qualifiers
+    /// from an ingredient name into <see cref="CanonicalFoodExtraction.MergedPreparationNote" />,
+    /// producing a clean recipe display name and singularized canonical grocery item name.
+    /// </summary>
+    public static CanonicalFoodExtraction ExtractCanonicalFoodAndModifiers(
+        string? rawName,
+        string? rawUnit = null,
+        string? rawPrepNote = null
+    )
+    {
+        var existingPrep = RecipeUnitAndSectionHelpers.CleanPreparationNote(rawPrepNote, 200);
+        if (string.IsNullOrWhiteSpace(rawName))
+        {
+            return new CanonicalFoodExtraction(string.Empty, string.Empty, existingPrep, []);
+        }
+
+        var working = Regex.Replace(rawName.Trim(), @"\s+", " ", RegexOptions.CultureInvariant);
+        var lowerFull = StripDiacritics(working.ToLowerInvariant());
+        var hasTomato = Regex.IsMatch(
+            lowerFull,
+            @"\btomato(?:es)?\b",
+            RegexOptions.CultureInvariant
+        );
+        var hasPepperOrChile = Regex.IsMatch(
+            lowerFull,
+            @"\b(?:peppers?|chiles?|chilis?)\b",
+            RegexOptions.CultureInvariant
+        );
+        var hasWater = Regex.IsMatch(lowerFull, @"\bwater\b", RegexOptions.CultureInvariant);
+        var hasIceCubes = Regex.IsMatch(
+            lowerFull,
+            @"\bice\s+cubes?\b",
+            RegexOptions.CultureInvariant
+        );
+        var isToastedSesame = lowerFull.Contains("sesame", StringComparison.Ordinal);
+        var isGroundMeat = Regex.IsMatch(
+            lowerFull,
+            @"\bground\s+(?:beef|turkey|pork|chicken|lamb|veal|meat)\b",
+            RegexOptions.CultureInvariant
+        );
+        var isPreservedTomato =
+            hasTomato
+            && (
+                string.Equals(rawUnit?.Trim(), "can", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rawUnit?.Trim(), "jar", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rawUnit?.Trim(), "tube", StringComparison.OrdinalIgnoreCase)
+                || PreservedTomatoKeywords.Any(k =>
+                    Regex.IsMatch(
+                        lowerFull,
+                        $@"\b{Regex.Escape(k)}\b",
+                        RegexOptions.CultureInvariant
+                    )
+                )
+            );
+
+        var extractedModifiers = new List<string>();
+        var trailingModifiers = new List<string>();
+
+        // 1. Peel trailing pure-modifier parenthetical/comma clauses (e.g. "chicken breasts, boneless and skinless").
+        var changedTrailing = true;
+        while (changedTrailing)
+        {
+            changedTrailing = false;
+
+            var parenMatch = TrailingParenClauseRegex().Match(working);
+            if (parenMatch.Success)
+            {
+                var before = working[..parenMatch.Index].Trim();
+                if (
+                    !string.IsNullOrWhiteSpace(before)
+                    && TryParsePureModifierClause(
+                        parenMatch.Groups["inner"].Value,
+                        isPreservedTomato,
+                        hasPepperOrChile,
+                        hasWater,
+                        hasIceCubes,
+                        isToastedSesame,
+                        isGroundMeat,
+                        out var clauseMods
+                    )
+                )
+                {
+                    trailingModifiers.InsertRange(0, clauseMods);
+                    working = before;
+                    changedTrailing = true;
+                    continue;
+                }
+            }
+
+            var commaMatch = TrailingCommaClauseRegex().Match(working);
+            if (commaMatch.Success)
+            {
+                var before = working[..commaMatch.Index].Trim();
+                if (
+                    !string.IsNullOrWhiteSpace(before)
+                    && TryParsePureModifierClause(
+                        commaMatch.Groups["clause"].Value,
+                        isPreservedTomato,
+                        hasPepperOrChile,
+                        hasWater,
+                        hasIceCubes,
+                        isToastedSesame,
+                        isGroundMeat,
+                        out var clauseMods
+                    )
+                )
+                {
+                    trailingModifiers.InsertRange(0, clauseMods);
+                    working = before;
+                    changedTrailing = true;
+                }
+            }
+        }
+
+        // 2. Scan leading/inline modifiers from left to right.
+        var cleanBase = StripInlineModifiers(
+            working,
+            isPreservedTomato,
+            hasPepperOrChile,
+            hasWater,
+            hasIceCubes,
+            isToastedSesame,
+            isGroundMeat,
+            out var inlineMods
+        );
+
+        extractedModifiers.AddRange(inlineMods);
+        extractedModifiers.AddRange(trailingModifiers);
+
+        var cleanDisplayName = string.IsNullOrWhiteSpace(cleanBase) ? working : cleanBase;
+        var canonicalName = BuildCanonicalNameFromDisplay(cleanDisplayName);
+
+        var mergedPrep = MergeModifiersWithPreparationNote(extractedModifiers, existingPrep);
+
+        return new CanonicalFoodExtraction(
+            CanonicalFoodName: canonicalName,
+            CleanDisplayName: cleanDisplayName,
+            MergedPreparationNote: mergedPrep,
+            ExtractedModifiers: extractedModifiers
+        );
+    }
+
+    /// <summary>
+    /// Returns true only when <paramref name="candidateAlias" /> is a clean lexical synonym of
+    /// <paramref name="canonicalTargetName" /> (e.g. "scallion" -> "green onion"), rejecting
+    /// prep/trim/fat-% variants, OCR typos, plurals, and unsplit "or" alternatives.
+    /// </summary>
+    public static bool IsTrueSynonymCandidate(string? candidateAlias, string? canonicalTargetName)
+    {
+        if (
+            string.IsNullOrWhiteSpace(candidateAlias)
+            || string.IsNullOrWhiteSpace(canonicalTargetName)
+            || !IsValidFoodName(candidateAlias)
+        )
+        {
+            return false;
+        }
+
+        var trimmedAlias = candidateAlias.Trim();
+        var trimmedTarget = canonicalTargetName.Trim();
+        if (
+            trimmedAlias.Length > 80
+            || trimmedAlias.Any(char.IsDigit)
+            || trimmedAlias.IndexOfAny(['%', '/', '(', ')', ',', ';']) >= 0
+            || Regex.IsMatch(
+                trimmedAlias,
+                @"\bor\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+            )
+        )
+        {
+            return false;
+        }
+
+        var aliasWordsRaw = trimmedAlias.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (aliasWordsRaw.Any(w => TrimTypoCorrections.ContainsKey(w.Trim(',', ';', '.'))))
+        {
+            return false;
+        }
+
+        var extraction = ExtractCanonicalFoodAndModifiers(trimmedAlias);
+        if (extraction.ExtractedModifiers.Count > 0)
+        {
+            return false;
+        }
+
+        var aliasNorm = NormalizeAsciiLowerPhrase(trimmedAlias);
+        var targetNorm = NormalizeAsciiLowerPhrase(trimmedTarget);
+        if (
+            string.IsNullOrWhiteSpace(aliasNorm)
+            || string.Equals(aliasNorm, targetNorm, StringComparison.Ordinal)
+        )
+        {
+            return false;
+        }
+
+        var aliasTokens = SingularizeTokens(
+            aliasNorm.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        );
+        var targetTokens = SingularizeTokens(
+            targetNorm.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        );
+
+        var aliasSigNoSyn = BuildSignificantWordSet(
+            aliasTokens,
+            aliasTokens,
+            string.Empty,
+            applyContextualRawRules: false,
+            canonicalizeSynonyms: false
+        );
+        var targetSigNoSyn = BuildSignificantWordSet(
+            targetTokens,
+            targetTokens,
+            string.Empty,
+            applyContextualRawRules: false,
+            canonicalizeSynonyms: false
+        );
+
+        if (aliasSigNoSyn.Count == 0 || aliasSigNoSyn.SetEquals(targetSigNoSyn))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Computes clean <c>DisplayName</c> and <c>PreparationNote</c> edits for a recipe ingredient
+    /// when merging <paramref name="sourceFoodName" /> into <paramref name="targetCanonicalName" />,
+    /// ensuring stripped trim/prep qualifiers from both the ingredient name and merged catalog item
+    /// are preserved in <c>PreparationNote</c>.
+    /// </summary>
+    public static (
+        string ProposedDisplayName,
+        string? ProposedPreparationNote,
+        bool HasChanges
+    ) PlanIngredientCleanupForMerge(
+        string currentDisplayName,
+        string? currentPrepNote,
+        string? originalRawText,
+        string? sourceFoodName,
+        string targetCanonicalName
+    )
+    {
+        var cleanCurrentDisplay = currentDisplayName?.Trim() ?? string.Empty;
+        var cleanCurrentPrep = RecipeUnitAndSectionHelpers.CleanPreparationNote(
+            currentPrepNote,
+            200
+        );
+
+        var displayExtraction = ExtractCanonicalFoodAndModifiers(
+            cleanCurrentDisplay,
+            null,
+            cleanCurrentPrep
+        );
+        var proposedDisplay = string.IsNullOrWhiteSpace(displayExtraction.CleanDisplayName)
+            ? cleanCurrentDisplay
+            : displayExtraction.CleanDisplayName;
+        if (proposedDisplay.Length > 200)
+        {
+            proposedDisplay = proposedDisplay[..200].TrimEnd();
+        }
+
+        var extraSourceMods = new List<string>();
+        if (
+            !string.IsNullOrWhiteSpace(sourceFoodName)
+            && !string.Equals(
+                sourceFoodName.Trim(),
+                targetCanonicalName.Trim(),
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            var sourceExtraction = ExtractCanonicalFoodAndModifiers(sourceFoodName, null, null);
+            var trimConflictContext =
+                $"{displayExtraction.MergedPreparationNote} {originalRawText}";
+            foreach (var mod in sourceExtraction.ExtractedModifiers)
+            {
+                if (
+                    !HasConflictingModifier(
+                        mod,
+                        trimConflictContext,
+                        displayExtraction.MergedPreparationNote
+                    )
+                )
+                {
+                    extraSourceMods.Add(mod);
+                }
+            }
+        }
+
+        var combinedMods = new List<string>(
+            displayExtraction.ExtractedModifiers.Count + extraSourceMods.Count
+        );
+        combinedMods.AddRange(displayExtraction.ExtractedModifiers);
+        foreach (var mod in extraSourceMods)
+        {
+            if (
+                !combinedMods.Any(existing =>
+                    string.Equals(existing, mod, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                combinedMods.Add(mod);
+            }
+        }
+
+        var proposedPrep = MergeModifiersWithPreparationNote(combinedMods, cleanCurrentPrep);
+        var hasChanges =
+            !string.Equals(proposedDisplay, cleanCurrentDisplay, StringComparison.Ordinal)
+            || !string.Equals(proposedPrep, cleanCurrentPrep, StringComparison.Ordinal);
+
+        return (proposedDisplay, proposedPrep, hasChanges);
+    }
+
+    private static bool HasConflictingModifier(
+        string modifier,
+        string? trimContext,
+        string? existingPrepContext
+    )
+    {
+        var lowerMod = modifier.Trim().ToLowerInvariant();
+        if (!string.IsNullOrWhiteSpace(trimContext))
+        {
+            var lowerTrimCtx = trimContext.ToLowerInvariant();
+            if (
+                lowerMod == "boneless"
+                && Regex.IsMatch(lowerTrimCtx, @"\bbone[- ]in\b", RegexOptions.CultureInvariant)
+            )
+            {
+                return true;
+            }
+            if (
+                lowerMod == "bone-in"
+                && Regex.IsMatch(lowerTrimCtx, @"\bboneless\b", RegexOptions.CultureInvariant)
+            )
+            {
+                return true;
+            }
+            if (
+                lowerMod == "skinless"
+                && Regex.IsMatch(lowerTrimCtx, @"\bskin[- ]on\b", RegexOptions.CultureInvariant)
+            )
+            {
+                return true;
+            }
+            if (
+                lowerMod == "skin-on"
+                && Regex.IsMatch(lowerTrimCtx, @"\bskinless\b", RegexOptions.CultureInvariant)
+            )
+            {
+                return true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(existingPrepContext))
+        {
+            var lowerPrepCtx = existingPrepContext.ToLowerInvariant();
+            if (
+                (FatPercentLeanRegex().IsMatch(lowerMod) || FatSlashRatioRegex().IsMatch(lowerMod))
+                && (
+                    FatPercentLeanRegex().IsMatch(lowerPrepCtx)
+                    || FatSlashRatioRegex().IsMatch(lowerPrepCtx)
+                )
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryParsePureModifierClause(
+        string clause,
+        bool isPreservedTomato,
+        bool hasPepperOrChile,
+        bool hasWater,
+        bool hasIceCubes,
+        bool isToastedSesame,
+        bool isGroundMeat,
+        out List<string> modifiers
+    )
+    {
+        modifiers = [];
+        if (string.IsNullOrWhiteSpace(clause))
+        {
+            return false;
+        }
+
+        var subParts = Regex
+            .Split(
+                clause,
+                @"\s*(?:,|;|\band\b)\s*",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+            )
+            .Select(p => p.Trim())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToList();
+
+        if (subParts.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var part in subParts)
+        {
+            var remainder = StripInlineModifiers(
+                part,
+                isPreservedTomato,
+                hasPepperOrChile,
+                hasWater,
+                hasIceCubes,
+                isToastedSesame,
+                isGroundMeat,
+                out var partMods
+            );
+
+            if (!string.IsNullOrWhiteSpace(remainder) || partMods.Count == 0)
+            {
+                modifiers.Clear();
+                return false;
+            }
+
+            modifiers.AddRange(partMods);
+        }
+
+        return modifiers.Count > 0;
+    }
+
+    private static string StripInlineModifiers(
+        string input,
+        bool isPreservedTomato,
+        bool hasPepperOrChile,
+        bool hasWater,
+        bool hasIceCubes,
+        bool isToastedSesame,
+        bool isGroundMeat,
+        out List<string> extractedModifiers
+    )
+    {
+        extractedModifiers = [];
+        var rawTokens = input.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var keptTokens = new List<string>(rawTokens.Count);
+        var lastWasRemovedModifier = false;
+        var i = 0;
+
+        while (i < rawTokens.Count)
+        {
+            var remainingSlice = string.Join(' ', rawTokens.Skip(i));
+
+            // 1. Fat/lean percentage: "85% lean" / "85 percent lean"
+            var fatPctMatch = LeadingFatPercentLeanRegex().Match(remainingSlice);
+            if (
+                fatPctMatch.Success
+                && (
+                    isGroundMeat
+                    || remainingSlice.Contains("lean", StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                var pct = fatPctMatch.Groups["pct"].Value;
+                extractedModifiers.Add($"{pct}% lean");
+                var matchedWordCount = fatPctMatch
+                    .Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Length;
+                i += matchedWordCount;
+                lastWasRemovedModifier = true;
+                continue;
+            }
+
+            // 2. Fat slash ratio on ground meat: "80/20"
+            var tok = rawTokens[i];
+            var tokTrimmed = tok.Trim(',', ';');
+            if (
+                isGroundMeat
+                && FatSlashRatioRegex().IsMatch(tokTrimmed)
+                && !tokTrimmed.Contains('-')
+            )
+            {
+                extractedModifiers.Add(tokTrimmed);
+                i++;
+                lastWasRemovedModifier = true;
+                continue;
+            }
+
+            // 3. "at room temperature" / "room-temperature" / "room temperature" (not on water)
+            if (!hasWater)
+            {
+                var roomMatch = LeadingRoomTempRegex().Match(remainingSlice);
+                if (roomMatch.Success)
+                {
+                    extractedModifiers.Add(roomMatch.Value.Trim().ToLowerInvariant());
+                    var matchedWordCount = roomMatch
+                        .Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .Length;
+                    i += matchedWordCount;
+                    lastWasRemovedModifier = true;
+                    continue;
+                }
+            }
+
+            // 4. Bare "lean" on ground meat
+            if (
+                isGroundMeat
+                && string.Equals(tokTrimmed, "lean", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                extractedModifiers.Add("lean");
+                i++;
+                lastWasRemovedModifier = true;
+                continue;
+            }
+
+            // 5. Adverb + extractable prep participle ("finely chopped", "thinly sliced", "freshly squeezed")
+            var lowerTok = StripDiacritics(tokTrimmed.ToLowerInvariant());
+            if (PrepModifierAdverbs.Contains(lowerTok) && i + 1 < rawTokens.Count)
+            {
+                var nextTrimmed = rawTokens[i + 1].Trim(',', ';');
+                var nextLower = StripDiacritics(nextTrimmed.ToLowerInvariant());
+                if (
+                    CanExtractSinglePrepToken(
+                        nextLower,
+                        isPreservedTomato,
+                        hasPepperOrChile,
+                        hasWater,
+                        hasIceCubes,
+                        isToastedSesame
+                    )
+                )
+                {
+                    var normalizedNext = TrimTypoCorrections.TryGetValue(nextLower, out var corr)
+                        ? corr
+                        : nextLower;
+                    extractedModifiers.Add($"{lowerTok} {normalizedNext}");
+                    i += 2;
+                    lastWasRemovedModifier = true;
+                    continue;
+                }
+            }
+
+            // 6. Conjunction "and" bridging two extracted modifiers ("boneless and skinless")
+            if (
+                lastWasRemovedModifier
+                && string.Equals(lowerTok, "and", StringComparison.Ordinal)
+                && i + 1 < rawTokens.Count
+            )
+            {
+                var lookaheadSlice = string.Join(' ', rawTokens.Skip(i + 1));
+                var nextTrimmed = rawTokens[i + 1].Trim(',', ';');
+                var nextLower = StripDiacritics(nextTrimmed.ToLowerInvariant());
+                var nextIsModifier =
+                    CanExtractSinglePrepToken(
+                        nextLower,
+                        isPreservedTomato,
+                        hasPepperOrChile,
+                        hasWater,
+                        hasIceCubes,
+                        isToastedSesame
+                    )
+                    || (
+                        PrepModifierAdverbs.Contains(nextLower)
+                        && i + 2 < rawTokens.Count
+                        && CanExtractSinglePrepToken(
+                            StripDiacritics(rawTokens[i + 2].Trim(',', ';').ToLowerInvariant()),
+                            isPreservedTomato,
+                            hasPepperOrChile,
+                            hasWater,
+                            hasIceCubes,
+                            isToastedSesame
+                        )
+                    )
+                    || LeadingRoomTempRegex().IsMatch(lookaheadSlice)
+                    || (isGroundMeat && LeadingFatPercentLeanRegex().IsMatch(lookaheadSlice));
+                if (nextIsModifier)
+                {
+                    i++;
+                    continue;
+                }
+            }
+
+            // 7. Single extractable prep/trim modifier token
+            if (
+                CanExtractSinglePrepToken(
+                    lowerTok,
+                    isPreservedTomato,
+                    hasPepperOrChile,
+                    hasWater,
+                    hasIceCubes,
+                    isToastedSesame
+                )
+            )
+            {
+                var normalized = TrimTypoCorrections.TryGetValue(lowerTok, out var corrected)
+                    ? corrected
+                    : lowerTok;
+                extractedModifiers.Add(normalized);
+                i++;
+                lastWasRemovedModifier = true;
+                continue;
+            }
+
+            keptTokens.Add(tok);
+            i++;
+            lastWasRemovedModifier = false;
+        }
+
+        if (keptTokens.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var result = string.Join(' ', keptTokens).Trim().Trim(',', ';').Trim();
+        result = Regex.Replace(result, @"\s+,", ",", RegexOptions.CultureInvariant);
+        result = Regex.Replace(result, @"\s{2,}", " ", RegexOptions.CultureInvariant);
+        return result;
+    }
+
+    private static bool CanExtractSinglePrepToken(
+        string lowerTok,
+        bool isPreservedTomato,
+        bool hasPepperOrChile,
+        bool hasWater,
+        bool hasIceCubes,
+        bool isToastedSesame
+    )
+    {
+        if (string.IsNullOrWhiteSpace(lowerTok) || !ExtractablePrepWords.Contains(lowerTok))
+        {
+            return false;
+        }
+
+        if (lowerTok == "diced" && isPreservedTomato)
+        {
+            return false;
+        }
+        if (lowerTok == "crushed" && (isPreservedTomato || hasPepperOrChile))
+        {
+            return false;
+        }
+        if (lowerTok == "toasted" && isToastedSesame)
+        {
+            return false;
+        }
+        if (lowerTok == "cubed" && hasIceCubes)
+        {
+            return false;
+        }
+        if (hasWater && lowerTok is "chilled" or "warmed" or "cooled")
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string BuildCanonicalNameFromDisplay(string cleanDisplayName)
+    {
+        var normalized = NormalizeCanonicalFoodName(cleanDisplayName);
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return string.Empty;
+        }
+
+        var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var lowerTokens = tokens
+            .Select(t => StripDiacritics(t.ToLowerInvariant()).Trim(',', ';', '.'))
+            .ToList();
+
+        var hasBay = lowerTokens.Contains("bay");
+        var hasGarlicOrShallot = lowerTokens.Contains("garlic") || lowerTokens.Contains("shallot");
+        var hasCelery = lowerTokens.Contains("celery");
+        var hasCurd = lowerTokens.Contains("curd");
+
+        var kept = new List<string>(tokens.Count);
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var raw = tokens[i];
+            var lower = lowerTokens[i];
+
+            if (SilentCanonicalSizeWords.Contains(lower))
+            {
+                if (lower == "small" && hasCurd)
+                {
+                    kept.Add(raw);
+                }
+                continue;
+            }
+
+            if (lower is "fresh" or "freshly")
+            {
+                var nextLower = i + 1 < lowerTokens.Count ? lowerTokens[i + 1] : string.Empty;
+                if (FreshProtectedFollowWords.Contains(nextLower))
+                {
+                    kept.Add(raw);
+                }
+                continue;
+            }
+
+            if (lower is "clove" or "cloves" && hasGarlicOrShallot)
+            {
+                continue;
+            }
+
+            if (lower is "leaf" or "leaves" && !hasBay && i > 0)
+            {
+                continue;
+            }
+
+            if (lower is "sprig" or "sprigs" && i > 0)
+            {
+                continue;
+            }
+
+            if (lower is "stalk" or "stalks" or "rib" or "ribs" && hasCelery)
+            {
+                continue;
+            }
+
+            kept.Add(raw);
+        }
+
+        if (kept.Count == 0)
+        {
+            kept.AddRange(tokens);
+        }
+
+        if (kept.Count > 0)
+        {
+            var last = kept[^1];
+            var singLast = SingularizeFoodWord(last);
+            if (!string.Equals(last.ToLowerInvariant(), singLast, StringComparison.Ordinal))
+            {
+                kept[^1] =
+                    char.IsUpper(last[0]) && singLast.Length > 0 && char.IsLower(singLast[0])
+                        ? char.ToUpperInvariant(singLast[0]) + singLast[1..]
+                        : singLast;
+            }
+        }
+
+        return NormalizeCanonicalFoodName(string.Join(' ', kept).Trim());
+    }
+
+    private static string? MergeModifiersWithPreparationNote(
+        IReadOnlyList<string> modifiers,
+        string? existingPrepNote
+    )
+    {
+        var cleanExisting = RecipeUnitAndSectionHelpers.CleanPreparationNote(existingPrepNote, 200);
+        if (modifiers.Count == 0)
+        {
+            return cleanExisting;
+        }
+
+        var partsToPrepend = new List<string>();
+        var existingLower = cleanExisting?.ToLowerInvariant() ?? string.Empty;
+
+        foreach (var rawMod in modifiers)
+        {
+            var mod = rawMod.Trim();
+            if (string.IsNullOrWhiteSpace(mod))
+            {
+                continue;
+            }
+
+            var modLower = mod.ToLowerInvariant();
+            if (partsToPrepend.Any(p => string.Equals(p, mod, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            if (
+                !string.IsNullOrEmpty(existingLower)
+                && Regex.IsMatch(
+                    existingLower,
+                    $@"(?:^|\b){Regex.Escape(modLower)}(?:\b|$)",
+                    RegexOptions.CultureInvariant
+                )
+            )
+            {
+                continue;
+            }
+
+            partsToPrepend.Add(mod);
+        }
+
+        if (partsToPrepend.Count == 0)
+        {
+            return cleanExisting;
+        }
+
+        var joinedNew = string.Join(", ", partsToPrepend);
+        var combined = string.IsNullOrWhiteSpace(cleanExisting)
+            ? joinedNew
+            : $"{joinedNew}, {cleanExisting}";
+
+        return RecipeUnitAndSectionHelpers.CleanPreparationNote(combined, 200);
     }
 }

@@ -197,6 +197,57 @@ public sealed class MockKitchenAiOllamaServer : IAsyncDisposable
                         }
                     );
                 }
+                else if (formatProperties.TryGetProperty("duplicateGroups", out _))
+                {
+                    var userMsg = body
+                        .RootElement.GetProperty("messages")
+                        .EnumerateArray()
+                        .Last(m => m.GetProperty("role").GetString() == "user")
+                        .GetProperty("content")
+                        .GetString()!;
+                    using var payloadDoc = JsonDocument.Parse(userMsg);
+                    var duplicateGroups = new List<object>();
+                    foreach (
+                        var cluster in payloadDoc
+                            .RootElement.GetProperty("clusters")
+                            .EnumerateArray()
+                    )
+                    {
+                        var clusterId = cluster.GetProperty("clusterId").GetString()!;
+                        var items = cluster.GetProperty("items").EnumerateArray().ToList();
+                        var target = items.FirstOrDefault(i =>
+                            string.Equals(
+                                i.GetProperty("name").GetString(),
+                                "chicken breast",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        );
+                        if (target.ValueKind == JsonValueKind.Undefined)
+                        {
+                            continue;
+                        }
+                        var targetId = target.GetProperty("id").GetString()!;
+                        var sourceIds = items
+                            .Select(i => i.GetProperty("id").GetString()!)
+                            .Where(id => id != targetId)
+                            .ToArray();
+                        if (sourceIds.Length > 0)
+                        {
+                            duplicateGroups.Add(
+                                new
+                                {
+                                    clusterId,
+                                    targetFoodItemId = targetId,
+                                    sourceFoodItemIds = sourceIds,
+                                    suggestedCanonicalName = "chicken breast",
+                                    aliasFoodItemIds = sourceIds,
+                                    reason = "Trim typo duplicate of chicken breast.",
+                                }
+                            );
+                        }
+                    }
+                    payloadJson = JsonSerializer.Serialize(new { duplicateGroups });
+                }
                 else
                 {
                     // Ingredient substitution
@@ -917,5 +968,115 @@ public sealed class FoodItemMergeAndAiHelpersE2ETests : E2ETestBase
         // Close dialog
         await draftDialog.Locator("button[aria-label='Close dialog']").ClickAsync();
         await Expect(draftDialog).Not.ToBeVisibleAsync();
+    }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task AiFindDuplicates_CombinesTrimDuplicates_UpdatesRecipePrepNotes_AndHandlesOfflineAndMobile()
+    {
+        await using var mockServer = await MockKitchenAiOllamaServer.StartAsync();
+
+        await RegisterAndLoginAsync();
+        await ConfigureLlmProviderAsync(mockServer.BaseUrl);
+
+        await CreateFoodItemViaApiAsync("chicken breast");
+        var sourceChickenId = await CreateFoodItemViaApiAsync("skiness chicken breast");
+
+        // Create a recipe linked to the duplicate trim item with leaked modifier in displayName
+        var recipeIdStr = await Page.EvaluateAsync<string>(
+            @"async ({ sourceChickenId }) => {
+                const tokenKey = Object.keys(localStorage).find(k => k.endsWith('-token'));
+                const token = tokenKey ? localStorage.getItem(tokenKey) : null;
+                const res = await fetch('/api/recipes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        title: 'Pan-Seared Lemon Chicken',
+                        baseServings: 4,
+                        ingredients: [
+                            {
+                                quantity: 1.5,
+                                unit: 'Lb',
+                                foodItemId: sourceChickenId,
+                                displayName: 'skiness chicken breasts',
+                                preparationNote: 'pounded thin',
+                                originalRawText: '1 1/2 lb skiness chicken breasts, pounded thin'
+                            }
+                        ],
+                        steps: [{ instruction: 'Sear chicken breasts for 6 minutes.' }]
+                    })
+                });
+                const data = await res.json();
+                return data.id;
+            }",
+            new { sourceChickenId }
+        );
+
+        await Page.Locator("nav.desktop-nav a", new() { HasText = "Food Catalog" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/catalog.*"));
+
+        var aiFindBtn = Page.Locator("[data-testid='ai-find-duplicates-btn']");
+        await Expect(aiFindBtn).ToBeVisibleAsync();
+        await aiFindBtn.ClickAsync();
+
+        var dedupeDialog = Page.Locator("app-duplicate-food-items-dialog");
+        await Expect(dedupeDialog).ToBeVisibleAsync();
+        await Expect(dedupeDialog.Locator("[data-testid='duplicate-group-card']"))
+            .ToHaveCountAsync(1);
+        await Expect(dedupeDialog.Locator("[data-testid='duplicate-canonical-name-input']"))
+            .ToHaveValueAsync("chicken breast");
+        await Expect(dedupeDialog.Locator("[data-testid='duplicate-keep-alias-checkbox'] input"))
+            .Not.ToBeCheckedAsync();
+        await Expect(dedupeDialog.Locator("[data-testid='duplicate-recipe-edits']"))
+            .ToContainTextAsync("Pan-Seared Lemon Chicken");
+        await Expect(dedupeDialog.Locator("[data-testid='recipe-patch-display-input']"))
+            .ToHaveValueAsync("chicken breasts");
+        await Expect(dedupeDialog.Locator("[data-testid='recipe-patch-prep-input']"))
+            .ToHaveValueAsync("skinless, pounded thin");
+
+        // Verify 360px mobile viewport layout inside open duplicate review dialog
+        await Page.SetViewportSizeAsync(360, 740);
+        var dialogScrollWidth = await dedupeDialog.EvaluateAsync<int>("el => el.scrollWidth");
+        var dialogClientWidth = await dedupeDialog.EvaluateAsync<int>("el => el.clientWidth");
+        Assert.IsLessThanOrEqualTo(
+            dialogClientWidth,
+            dialogScrollWidth,
+            "AI duplicate review dialog must fit on a 360px mobile viewport."
+        );
+        Assert.IsLessThanOrEqualTo(
+            360,
+            await Page.EvaluateAsync<int>("() => document.documentElement.scrollWidth"),
+            "Catalog page must not overflow horizontally at 360px."
+        );
+
+        await Page.SetViewportSizeAsync(1280, 720);
+        await dedupeDialog.Locator("[data-testid='apply-duplicate-group-btn']").ClickAsync();
+        await Expect(dedupeDialog.Locator("[data-testid='duplicate-scan-empty']"))
+            .ToContainTextAsync("All suggested duplicates handled!");
+        await dedupeDialog.Locator("[data-testid='close-duplicate-dialog-btn']").ClickAsync();
+        await Expect(dedupeDialog).Not.ToBeVisibleAsync();
+
+        await Expect(Page.Locator(".food-item-card", new() { HasText = "skiness chicken breast" }))
+            .ToHaveCountAsync(0);
+        var survivingCard = Page.Locator(".food-item-card", new() { HasText = "chicken breast" });
+        await Expect(survivingCard).ToBeVisibleAsync();
+        await Expect(survivingCard.Locator(".alias-chip")).ToHaveCountAsync(0);
+
+        // Verify recipe ingredient displayName & preparationNote updated cleanly
+        await Page.GotoAsync($"{ServerUrl}/recipes/{recipeIdStr}");
+        await Expect(Page.Locator(".ingredients-list")).ToContainTextAsync("chicken breasts");
+        await Expect(Page.Locator(".ingredients-list"))
+            .ToContainTextAsync("(skinless, pounded thin)");
+        await Expect(Page.Locator(".ingredients-list")).Not.ToContainTextAsync("skiness");
+
+        // Verify offline resilience hides AI Find Duplicates button on Food Catalog
+        mockServer.SimulateOffline = true;
+        await Page.GotoAsync($"{ServerUrl}/catalog");
+        await Page.ReloadAsync();
+        await Expect(Page.Locator(".page-title")).ToContainTextAsync("Canonical Food Catalog");
+        await Expect(aiFindBtn).Not.ToBeVisibleAsync();
     }
 }

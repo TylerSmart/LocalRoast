@@ -1,0 +1,339 @@
+:host {
+  display: block;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 0.85rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.title-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.dialog-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  flex-shrink: 0;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.dialog-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+
+  &::before {
+    display: none;
+  }
+}
+
+.model-caption {
+  font-size: 0.76rem;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.close-btn {
+  margin-right: -0.5rem;
+  flex-shrink: 0;
+}
+
+.dialog-content {
+  width: 100%;
+  min-width: 0;
+  padding: 1rem 1.25rem !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.scan-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background-color: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.scan-hint {
+  font-size: 0.82rem;
+  color: var(--mat-sys-on-surface-variant);
+  flex: 1 1 200px;
+}
+
+.error-banner,
+.group-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font-size: 0.84rem;
+}
+
+.error-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.loading-state,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px dashed var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface-variant);
+
+  h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--mat-sys-on-surface);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.86rem;
+  }
+
+  .empty-icon {
+    font-size: 2.25rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container-lowest);
+  min-width: 0;
+}
+
+.group-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.group-header-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.field-item {
+  width: 100%;
+  min-width: 0;
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background-color: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}
+
+.group-reason {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.4;
+}
+
+.subsection-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.sources-section,
+.recipe-edits-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background-color: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+  min-width: 0;
+}
+
+.source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.source-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.source-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.usage-meta {
+  font-size: 0.76rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.keep-alias-checkbox {
+  font-size: 0.8rem;
+}
+
+.recipe-edit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  border-radius: 8px;
+  background-color: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  min-width: 0;
+}
+
+.recipe-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+}
+
+.recipe-edit-title {
+  font-weight: 600;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.current-pill {
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  background-color: var(--mat-sys-surface-container-high);
+  padding: 0.14rem 0.5rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.recipe-edit-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.group-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dialog-actions {
+  padding: 0.75rem 1.25rem !important;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.inline-spinner {
+  display: inline-block;
+  margin-right: 0.35rem;
+}
+
+@media (max-width: 600px) {
+  .dialog-header {
+    padding: 0.85rem 0.9rem 0.75rem;
+  }
+
+  .dialog-content {
+    padding: 0.85rem 0.9rem !important;
+  }
+
+  .group-header-fields,
+  .recipe-edit-inputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .group-card {
+    padding: 0.75rem;
+  }
+
+  .dialog-actions {
+    padding: 0.65rem 0.9rem !important;
+  }
+}

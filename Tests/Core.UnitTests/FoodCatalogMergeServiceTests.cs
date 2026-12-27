@@ -324,4 +324,199 @@ public sealed class FoodCatalogMergeServiceTests
         Assert.AreEqual(target.Id, updatedDraft.Ingredients![0].MatchedFoodItemId);
         Assert.AreEqual(target.Name, updatedDraft.Ingredients[0].MatchedFoodItemName);
     }
+
+    [TestMethod]
+    public async Task MergeFoodItems_TargetRename_SelectiveAliases_AndInPlaceRecipePatches_PreservesIngredientIds()
+    {
+        var target = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "chicken breasts",
+            NormalizedName = "chicken breasts",
+        };
+        var sourceTrim = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "skiness chicken breast",
+            NormalizedName = "skiness chicken breast",
+        };
+        var sourceSynonym = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "poultry breast",
+            NormalizedName = "poultry breast",
+        };
+        _dbContext.FoodItems.AddRange(target, sourceTrim, sourceSynonym);
+
+        var recipeId = Guid.NewGuid();
+        var ingId = Guid.NewGuid();
+        var originalModified = DateTimeOffset.UtcNow.AddDays(-2);
+        var recipe = new Recipe
+        {
+            Id = recipeId,
+            Title = "Lemon Chicken",
+            Slug = "lemon-chicken",
+            ModifiedAt = originalModified,
+        };
+        var ing = new RecipeIngredient
+        {
+            Id = ingId,
+            RecipeId = recipeId,
+            FoodItemId = sourceTrim.Id,
+            DisplayName = "skiness chicken breasts",
+            PreparationNote = "pounded thin",
+            Quantity = 2,
+            Unit = MeasurementUnit.Lb,
+        };
+        ing.Replacements.Add(
+            new RecipeIngredientReplacement
+            {
+                Id = Guid.NewGuid(),
+                RecipeIngredientId = ingId,
+                FoodItemId = sourceTrim.Id,
+                DisplayName = "boneless, skinless chicken breasts",
+                PreparationNote = null,
+            }
+        );
+        recipe.Ingredients.Add(ing);
+        recipe.Steps.Add(
+            new RecipeStep
+            {
+                Id = Guid.NewGuid(),
+                RecipeId = recipeId,
+                StepNumber = 1,
+                Instruction =
+                    $"Sear ||{{\"type\":\"ingredient\",\"ingredientId\":\"{ingId}\",\"ingredient\":\"chicken breasts\",\"amount\":2,\"unit\":\"lb\"}}||.",
+            }
+        );
+        _dbContext.Recipes.Add(recipe);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await _service.MergeFoodItemsAsync(
+            new MergeFoodItemsRequest(
+                TargetFoodItemId: target.Id,
+                SourceFoodItemIds: [sourceTrim.Id, sourceSynonym.Id],
+                KeepSourceNamesAsAliases: true,
+                TargetCanonicalName: "chicken breast",
+                ExplicitAliasesToKeep: ["poultry breast"],
+                RecipeIngredientPatches:
+                [
+                    new RecipeIngredientMergePatchInput(
+                        ingId,
+                        "chicken breasts",
+                        "skinless, pounded thin"
+                    ),
+                ]
+            )
+        );
+
+        Assert.AreEqual("chicken breast", result.TargetFoodItem.Name);
+        Assert.AreEqual(2, result.MergedSourceCount);
+        Assert.AreEqual(1, result.RepointedRecipeIngredientCount);
+        Assert.AreEqual(1, result.UpdatedRecipeIngredientCount);
+        Assert.HasCount(1, result.AddedAliases);
+        Assert.AreEqual("poultry breast", result.AddedAliases[0]);
+        Assert.IsFalse(result.TargetFoodItem.Aliases.Contains("skiness chicken breast"));
+
+        var updatedIng = await _dbContext
+            .RecipeIngredients.Include(ri => ri.Replacements)
+            .FirstAsync(ri => ri.Id == ingId);
+        Assert.AreEqual(target.Id, updatedIng.FoodItemId);
+        Assert.AreEqual("chicken breasts", updatedIng.DisplayName);
+        Assert.AreEqual("skinless, pounded thin", updatedIng.PreparationNote);
+        Assert.AreEqual("chicken breasts", updatedIng.Replacements.First().DisplayName);
+        Assert.AreEqual("boneless, skinless", updatedIng.Replacements.First().PreparationNote);
+
+        var updatedStep = await _dbContext.RecipeSteps.FirstAsync(s => s.RecipeId == recipeId);
+        Assert.Contains(ingId.ToString(), updatedStep.Instruction);
+
+        var updatedRecipe = await _dbContext.Recipes.FirstAsync(r => r.Id == recipeId);
+        Assert.IsGreaterThan(originalModified, updatedRecipe.ModifiedAt);
+    }
+
+    [TestMethod]
+    public async Task MergeFoodItems_TargetCanonicalNameCollision_ThrowsConflictException()
+    {
+        var target = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "chicken breasts",
+            NormalizedName = "chicken breasts",
+        };
+        var source = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "skinless chicken breast",
+            NormalizedName = "skinless chicken breast",
+        };
+        var unrelated = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "chicken breast",
+            NormalizedName = "chicken breast",
+        };
+        _dbContext.FoodItems.AddRange(target, source, unrelated);
+        await _dbContext.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            _service.MergeFoodItemsAsync(
+                new MergeFoodItemsRequest(
+                    TargetFoodItemId: target.Id,
+                    SourceFoodItemIds: [source.Id],
+                    TargetCanonicalName: "chicken breast"
+                )
+            )
+        );
+    }
+
+    [TestMethod]
+    public async Task MergeFoodItems_RenameTargetToSourceName_AndKeepDeletedSourceAlias_Succeeds()
+    {
+        var target = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "chicken breasts",
+            NormalizedName = "chicken breasts",
+        };
+        var sourceWithTargetName = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "chicken breast",
+            NormalizedName = "chicken breast",
+            Aliases =
+            [
+                new FoodItemAlias
+                {
+                    Id = Guid.NewGuid(),
+                    Alias = "poultry breast",
+                    NormalizedAlias = "poultry breast",
+                },
+            ],
+        };
+        var sourceTypo = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "skiness chicken breast",
+            NormalizedName = "skiness chicken breast",
+        };
+        _dbContext.FoodItems.AddRange(target, sourceWithTargetName, sourceTypo);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await _service.MergeFoodItemsAsync(
+            new MergeFoodItemsRequest(
+                TargetFoodItemId: target.Id,
+                SourceFoodItemIds: [sourceWithTargetName.Id, sourceTypo.Id],
+                KeepSourceNamesAsAliases: true,
+                TargetCanonicalName: "chicken breast",
+                ExplicitAliasesToKeep: ["poultry breast"]
+            )
+        );
+
+        Assert.AreEqual("chicken breast", result.TargetFoodItem.Name);
+        Assert.AreEqual(2, result.MergedSourceCount);
+        Assert.HasCount(1, result.AddedAliases);
+        Assert.AreEqual("poultry breast", result.AddedAliases[0]);
+        Assert.IsFalse(await _dbContext.FoodItems.AnyAsync(f => f.Id == sourceWithTargetName.Id));
+        Assert.IsFalse(await _dbContext.FoodItems.AnyAsync(f => f.Id == sourceTypo.Id));
+    }
 }

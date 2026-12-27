@@ -69,6 +69,18 @@ public static partial class IngestionCatalogMaterializer
             cleanName = cleanName[..150].Trim();
         }
 
+        var extracted = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(cleanName);
+        if (
+            !string.IsNullOrWhiteSpace(extracted.CanonicalFoodName)
+            && FoodNameSanitizer.IsValidFoodName(extracted.CanonicalFoodName)
+        )
+        {
+            cleanName =
+                extracted.CanonicalFoodName.Length > 150
+                    ? extracted.CanonicalFoodName[..150].Trim()
+                    : extracted.CanonicalFoodName;
+        }
+
         var normName = cleanName.ToLowerInvariant();
 
         var singularNorm = RecipeUnitAndSectionHelpers.Singularize(normName);

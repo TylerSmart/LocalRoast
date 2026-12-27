@@ -14,7 +14,8 @@ Your job is to perform a **comprehensive refinement audit** and emit **ONLY surg
      - `"1/2-inch cubed peeled sweet potato"` -> `"sweet potato"`
      - `"unsalted butter, melted and cooled"` -> `"unsalted butter"`
      - `"packed light brown sugar"` -> `"light brown sugar"`
-     - `"boneless skinless chicken thighs, trimmed"` -> `"boneless skinless chicken thighs"`
+     - `"boneless skinless chicken thighs, trimmed"` -> `canonicalFoodName: "chicken thigh"` (and move `"boneless, skinless, trimmed"` into `prepNote` / clean `displayName` to `"chicken thighs"`)
+     - `"85% lean ground beef"` -> `canonicalFoodName: "ground beef"` (and move `"85% lean"` into `prepNote` / clean `displayName` to `"ground beef"`)
      - `"kosher salt or sea salt"` -> `"kosher salt"` (if `"or ..."` leaked in)
      - `"freshly squeezed lemon juice"` -> `"lemon juice"`
      - `"14.5-ounce can diced tomatoes"` -> `"diced tomatoes"`

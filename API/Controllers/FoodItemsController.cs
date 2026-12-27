@@ -2,6 +2,7 @@ using App.API.Http;
 using App.Core.Common;
 using App.Core.Exceptions;
 using App.Core.FoodCatalog;
+using App.Core.Ingestion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -11,7 +12,10 @@ namespace App.API.Controllers;
 [ApiController]
 [Route("food-items")]
 [Authorize]
-public sealed class FoodItemsController(IFoodCatalogService foodCatalogService) : ControllerBase
+public sealed class FoodItemsController(
+    IFoodCatalogService foodCatalogService,
+    IFoodCatalogDedupeService foodCatalogDedupeService
+) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResultDto<FoodItemDto>), StatusCodes.Status200OK)]
@@ -281,6 +285,56 @@ public sealed class FoodItemsController(IFoodCatalogService foodCatalogService) 
         }
     }
 
+    [HttpPost("suggest-duplicates")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [ProducesResponseType(typeof(SuggestDuplicateFoodItemsResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> SuggestDuplicates(
+        [FromBody] SuggestDuplicateFoodItemsRequest? request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var result = await foodCatalogDedupeService.SuggestDuplicatesAsync(
+                request ?? new SuggestDuplicateFoodItemsRequest(),
+                cancellationToken
+            );
+            return Ok(result);
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (LlmHostUnavailableException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status503ServiceUnavailable,
+                    Title = "LLM Host Unavailable",
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
     [HttpPost("merge")]
     [Authorize(
         Policy = App.API
@@ -293,6 +347,7 @@ public sealed class FoodItemsController(IFoodCatalogService foodCatalogService) 
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> MergeFoodItems(
         [FromBody] MergeFoodItemsRequest request,
         CancellationToken cancellationToken
@@ -321,6 +376,17 @@ public sealed class FoodItemsController(IFoodCatalogService foodCatalogService) 
                 {
                     Status = StatusCodes.Status404NotFound,
                     Title = "Not Found",
+                    Detail = ex.Message,
+                }
+            );
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = ex.Title,
                     Detail = ex.Message,
                 }
             );

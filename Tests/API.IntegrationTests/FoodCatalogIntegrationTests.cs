@@ -1,11 +1,16 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using App.Core.Authentication;
 using App.Core.Common;
 using App.Core.FoodCatalog;
+using App.Core.Ingestion;
 using App.Core.Recipes;
 using App.Core.Shopping;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace App.API.IntegrationTests;
@@ -864,5 +869,300 @@ public sealed class FoodCatalogIntegrationTests
         );
         Assert.IsNotNull(recipeAfter);
         Assert.IsNull(recipeAfter.Ingredients[0].FoodItemId);
+    }
+
+    private sealed class StubIntegrationDedupeLlmClient : ILlmExtractionClient
+    {
+        public Task<LlmConnectionTestResultDto> ProbeAndListModelsAsync(
+            EffectiveLlmConnectionConfig config,
+            int timeoutSeconds = 15,
+            CancellationToken cancellationToken = default
+        ) =>
+            Task.FromResult(
+                new LlmConnectionTestResultDto(
+                    true,
+                    config.Provider,
+                    config.BaseUrl,
+                    5,
+                    ["gemma4:e4b"],
+                    null
+                )
+            );
+
+        public Task<LlmStructuredStageResult<T>> ExecuteStructuredStageAsync<T>(
+            EffectiveLlmConnectionConfig config,
+            string stageName,
+            IReadOnlyList<LlmStageChatMessage> messages,
+            JsonNode? jsonSchema,
+            bool? overrideThinking = null,
+            int maxTokens = 16384,
+            CancellationToken cancellationToken = default
+        )
+        {
+            using var doc = JsonDocument.Parse(messages[^1].Content);
+            var groups = new List<object>();
+            foreach (var c in doc.RootElement.GetProperty("clusters").EnumerateArray())
+            {
+                var cid = c.GetProperty("clusterId").GetString();
+                var items = c.GetProperty("items").EnumerateArray().ToList();
+                var target = items.FirstOrDefault(i =>
+                    string.Equals(
+                        i.GetProperty("name").GetString(),
+                        "chicken breast",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
+                if (target.ValueKind == JsonValueKind.Undefined)
+                {
+                    continue;
+                }
+                var targetId = target.GetProperty("id").GetString()!;
+                var sourceIds = items
+                    .Select(i => i.GetProperty("id").GetString()!)
+                    .Where(id => id != targetId)
+                    .ToArray();
+                if (sourceIds.Length > 0)
+                {
+                    groups.Add(
+                        new
+                        {
+                            clusterId = cid,
+                            targetFoodItemId = targetId,
+                            sourceFoodItemIds = sourceIds,
+                            suggestedCanonicalName = "chicken breast",
+                            aliasFoodItemIds = sourceIds,
+                            reason = "Trim typo duplicate of chicken breast.",
+                        }
+                    );
+                }
+            }
+
+            var json = JsonSerializer.Serialize(new { duplicateGroups = groups });
+            var parsed = JsonSerializer.Deserialize<T>(
+                json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            );
+            return Task.FromResult(
+                new LlmStructuredStageResult<T>(parsed, json, config.TextModel ?? "test", 5)
+            );
+        }
+
+        public Task<float[][]> GenerateEmbeddingsAsync(
+            EffectiveLlmConnectionConfig config,
+            IReadOnlyList<string> inputs,
+            CancellationToken cancellationToken = default
+        ) => throw new NotImplementedException();
+
+        public Task<string?> TranscribeRecipeImagesAsync(
+            EffectiveLlmConnectionConfig config,
+            LlmVisionExtractionContext context,
+            CancellationToken cancellationToken = default
+        ) => throw new NotImplementedException();
+
+        public Task<LlmSubstitutionPayload> SuggestIngredientSubstitutionsAsync(
+            EffectiveLlmConnectionConfig config,
+            LlmSubstitutionContext context,
+            CancellationToken cancellationToken = default
+        ) => throw new NotImplementedException();
+
+        public Task<string> AnswerKitchenQuestionAsync(
+            EffectiveLlmConnectionConfig config,
+            LlmKitchenQuestionContext context,
+            CancellationToken cancellationToken = default
+        ) => throw new NotImplementedException();
+
+        public Task<LlmDraftMealPlanPayload> DraftWeeklyMealPlanAsync(
+            EffectiveLlmConnectionConfig config,
+            LlmDraftMealPlanContext context,
+            CancellationToken cancellationToken = default
+        ) => throw new NotImplementedException();
+    }
+
+    [TestMethod]
+    public async Task SuggestDuplicates_EnforcesAuth_HandlesUnconfiguredLlm_AndReturnsEnrichedSuggestions()
+    {
+        using var unauth = _factory.CreateClient();
+        Assert.AreEqual(
+            HttpStatusCode.Unauthorized,
+            (
+                await unauth.PostAsJsonAsync(
+                    "/api/food-items/suggest-duplicates",
+                    new SuggestDuplicateFoodItemsRequest()
+                )
+            ).StatusCode
+        );
+
+        await RegisterAndAuthenticateAsync(_client, "dedupe_admin@example.com", "dedupeadmin");
+        using var memberClient = _factory.CreateClient();
+        await RegisterAndAuthenticateAsync(
+            memberClient,
+            "dedupe_member@example.com",
+            "dedupemember"
+        );
+        Assert.AreEqual(
+            HttpStatusCode.Forbidden,
+            (
+                await memberClient.PostAsJsonAsync(
+                    "/api/food-items/suggest-duplicates",
+                    new SuggestDuplicateFoodItemsRequest()
+                )
+            ).StatusCode
+        );
+
+        // Unconfigured LLM -> 503 Service Unavailable
+        Assert.AreEqual(
+            HttpStatusCode.ServiceUnavailable,
+            (
+                await _client.PostAsJsonAsync(
+                    "/api/food-items/suggest-duplicates",
+                    new SuggestDuplicateFoodItemsRequest()
+                )
+            ).StatusCode
+        );
+
+        await using var customFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Llm:TextModel", "gemma4:e4b");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<ILlmExtractionClient>();
+                services.AddSingleton<ILlmExtractionClient>(new StubIntegrationDedupeLlmClient());
+            });
+        });
+
+        using var aiClient = customFactory.CreateClient();
+        aiClient.DefaultRequestHeaders.Authorization = _client.DefaultRequestHeaders.Authorization;
+
+        var target = (
+            await (
+                await aiClient.PostAsJsonAsync(
+                    "/api/food-items",
+                    new CreateFoodItemRequest(
+                        "chicken breast",
+                        Category: FoodCategory.MeatAndSeafood
+                    )
+                )
+            ).Content.ReadFromJsonAsync<FoodItemDto>()
+        )!;
+        var source = (
+            await (
+                await aiClient.PostAsJsonAsync(
+                    "/api/food-items",
+                    new CreateFoodItemRequest(
+                        "skiness chicken breast",
+                        Category: FoodCategory.Other
+                    )
+                )
+            ).Content.ReadFromJsonAsync<FoodItemDto>()
+        )!;
+
+        var recipe = (
+            await (
+                await aiClient.PostAsJsonAsync(
+                    "/api/recipes",
+                    new UpsertRecipeRequest(
+                        Title: "Lemon Chicken",
+                        Ingredients:
+                        [
+                            new RecipeIngredientInput(
+                                null,
+                                1.5m,
+                                null,
+                                MeasurementUnit.Lb,
+                                null,
+                                source.Id,
+                                null,
+                                "skiness chicken breasts",
+                                "pounded thin",
+                                false,
+                                "1 1/2 lb skiness chicken breasts, pounded thin"
+                            ),
+                        ],
+                        Steps: [new RecipeStepInput(null, "Sear chicken.")]
+                    )
+                )
+            ).Content.ReadFromJsonAsync<RecipeDetailDto>()
+        )!;
+
+        var res = await aiClient.PostAsJsonAsync(
+            "/api/food-items/suggest-duplicates",
+            new SuggestDuplicateFoodItemsRequest()
+        );
+        Assert.AreEqual(HttpStatusCode.OK, res.StatusCode);
+
+        var body = await res.Content.ReadFromJsonAsync<SuggestDuplicateFoodItemsResponseDto>();
+        Assert.IsNotNull(body);
+        Assert.HasCount(1, body.Groups);
+        Assert.AreEqual(target.Id, body.Groups[0].TargetFoodItemId);
+        Assert.IsFalse(body.Groups[0].DuplicateSources[0].SuggestedKeepAsAlias);
+        Assert.HasCount(1, body.Groups[0].AffectedRecipeIngredients);
+        Assert.AreEqual(
+            "chicken breasts",
+            body.Groups[0].AffectedRecipeIngredients[0].ProposedDisplayName
+        );
+        Assert.AreEqual(
+            "skinless, pounded thin",
+            body.Groups[0].AffectedRecipeIngredients[0].ProposedPreparationNote
+        );
+
+        var ingId = recipe.Ingredients[0].Id;
+        var mergeRes = await aiClient.PostAsJsonAsync(
+            "/api/food-items/merge",
+            new MergeFoodItemsRequest(
+                TargetFoodItemId: target.Id,
+                SourceFoodItemIds: [source.Id],
+                KeepSourceNamesAsAliases: false,
+                TargetCanonicalName: "chicken breast",
+                ExplicitAliasesToKeep: [],
+                RecipeIngredientPatches:
+                [
+                    new RecipeIngredientMergePatchInput(
+                        ingId,
+                        "chicken breasts",
+                        "skinless, pounded thin"
+                    ),
+                ]
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.OK, mergeRes.StatusCode);
+        var mergeResult = await mergeRes.Content.ReadFromJsonAsync<MergeFoodItemsResultDto>();
+        Assert.IsNotNull(mergeResult);
+        Assert.AreEqual(1, mergeResult.UpdatedRecipeIngredientCount);
+        Assert.IsEmpty(mergeResult.TargetFoodItem.Aliases);
+
+        var updatedRecipe = await aiClient.GetFromJsonAsync<RecipeDetailDto>(
+            $"/api/recipes/{recipe.Id}"
+        );
+        Assert.IsNotNull(updatedRecipe);
+        Assert.AreEqual(ingId, updatedRecipe.Ingredients[0].Id);
+        Assert.AreEqual("chicken breasts", updatedRecipe.Ingredients[0].DisplayName);
+        Assert.AreEqual("skinless, pounded thin", updatedRecipe.Ingredients[0].PreparationNote);
+
+        // Collision on TargetCanonicalName -> 409 Conflict
+        var collidingTarget = (
+            await (
+                await aiClient.PostAsJsonAsync(
+                    "/api/food-items",
+                    new CreateFoodItemRequest("chicken breast trim")
+                )
+            ).Content.ReadFromJsonAsync<FoodItemDto>()
+        )!;
+        var collidingSource = (
+            await (
+                await aiClient.PostAsJsonAsync(
+                    "/api/food-items",
+                    new CreateFoodItemRequest("bonless chicken breast")
+                )
+            ).Content.ReadFromJsonAsync<FoodItemDto>()
+        )!;
+        var conflictRes = await aiClient.PostAsJsonAsync(
+            "/api/food-items/merge",
+            new MergeFoodItemsRequest(
+                TargetFoodItemId: collidingTarget.Id,
+                SourceFoodItemIds: [collidingSource.Id],
+                TargetCanonicalName: "chicken breast"
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.Conflict, conflictRes.StatusCode);
     }
 }

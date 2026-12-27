@@ -414,6 +414,8 @@
 
     button {
       width: 100%;
+      min-width: 0;
+      overflow: hidden;
       justify-content: center;
       padding-inline: 0.65rem;
       --mat-button-filled-icon-spacing: 0.35rem;

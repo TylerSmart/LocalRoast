@@ -164,4 +164,27 @@ describe('FoodCatalogService', () => {
     expect(result.deletedCount).toBe(2);
     expect(result.unlinkedRecipeCount).toBe(1);
   });
+
+  it('requests AI duplicate suggestions via POST /api/food-items/suggest-duplicates', async () => {
+    const promise = firstValueFrom(
+      service.suggestDuplicates({ category: 'MeatAndSeafood', search: 'chicken', maxGroups: 10 }),
+    );
+    const req = httpMock.expectOne('/api/food-items/suggest-duplicates');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      category: 'MeatAndSeafood',
+      search: 'chicken',
+      maxGroups: 10,
+    });
+    req.flush({
+      modelUsed: 'gemma4:e4b',
+      totalCatalogItemsScanned: 50,
+      candidateClustersEvaluated: 1,
+      groups: [],
+    });
+
+    const result = await promise;
+    expect(result.modelUsed).toBe('gemma4:e4b');
+    expect(result.totalCatalogItemsScanned).toBe(50);
+  });
 });

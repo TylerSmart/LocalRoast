@@ -1,0 +1,290 @@
+<div class="dialog-header">
+  <div class="title-wrap">
+    <span class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>auto_awesome</mat-icon>
+    </span>
+    <div class="title-copy">
+      <h2 mat-dialog-title class="dialog-title">AI Duplicate Ingredients</h2>
+      @if (modelUsed()) {
+        <span class="model-caption">
+          Scanned {{ totalScanned() }} items ({{ clustersEvaluated() }} candidate clusters) via
+          {{ modelUsed() }}
+        </span>
+      }
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    class="close-btn"
+    (click)="closeDialog()"
+    [disabled]="isApplyingAll()"
+    aria-label="Close duplicate review dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="dialog-content">
+  <div class="scan-controls-bar">
+    @if (hasActiveFilterContext()) {
+      <mat-checkbox
+        [checked]="useActiveFilters()"
+        (change)="onToggleFilterScope($event.checked)"
+        [disabled]="isBusy()"
+        data-testid="duplicate-scope-filter-checkbox"
+      >
+        Limit scan to active catalog filter
+      </mat-checkbox>
+    } @else {
+      <span class="scan-hint">
+        Reviews prep-note leaks, butcher trims, fat ratios, typos, and synonyms.
+      </span>
+    }
+
+    <button
+      type="button"
+      mat-stroked-button
+      class="rescan-btn"
+      data-testid="duplicate-rescan-btn"
+      (click)="scanForDuplicates()"
+      [disabled]="isBusy()"
+      aria-label="Rescan catalog for duplicate ingredients"
+    >
+      <mat-icon>refresh</mat-icon>
+      <span>Rescan</span>
+    </button>
+  </div>
+
+  @if (scanError()) {
+    <div class="error-banner" role="alert" data-testid="duplicate-scan-error">
+      <mat-icon>error_outline</mat-icon>
+      <span class="error-text">{{ scanError() }}</span>
+      <button type="button" mat-button (click)="scanForDuplicates()">Retry</button>
+    </div>
+  }
+
+  @if (isScanning()) {
+    <div class="loading-state" data-testid="duplicate-scan-loading">
+      <mat-spinner diameter="36"></mat-spinner>
+      <p>Analyzing food catalog for duplicate ingredients...</p>
+    </div>
+  } @else if (groups().length === 0 && !scanError()) {
+    <div class="empty-state" data-testid="duplicate-scan-empty">
+      <mat-icon class="empty-icon">check_circle</mat-icon>
+      @if (mergedGroupCount() > 0) {
+        <h3>All suggested duplicates handled!</h3>
+        <p>
+          Combined {{ mergedSourceCount() }} duplicate
+          {{ mergedSourceCount() === 1 ? 'item' : 'items' }} across {{ mergedGroupCount() }}
+          {{ mergedGroupCount() === 1 ? 'group' : 'groups' }}.
+        </p>
+      } @else {
+        <h3>No duplicate ingredients found</h3>
+        <p>Your food catalog looks clean for this scope.</p>
+      }
+    </div>
+  } @else {
+    <div class="groups-list">
+      @for (group of groups(); track group.groupId) {
+        <section class="group-card" data-testid="duplicate-group-card">
+          <div class="group-header">
+            <div class="group-header-fields">
+              <mat-form-field appearance="outline" class="field-item" subscriptSizing="dynamic">
+                <mat-label>Surviving Catalog Item</mat-label>
+                <mat-select
+                  [value]="group.targetFoodItemId"
+                  (valueChange)="onTargetChange(group.groupId, $event)"
+                  [disabled]="group.isApplying || isApplyingAll()"
+                  data-testid="duplicate-target-select"
+                >
+                  @for (member of group.allMembers; track member.id) {
+                    <mat-option [value]="member.id">{{ member.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="field-item" subscriptSizing="dynamic">
+                <mat-label>Canonical Name</mat-label>
+                <input
+                  matInput
+                  [(ngModel)]="group.suggestedCanonicalName"
+                  [disabled]="group.isApplying || isApplyingAll()"
+                  maxlength="150"
+                  data-testid="duplicate-canonical-name-input"
+                />
+              </mat-form-field>
+            </div>
+
+            <span class="category-chip">{{ categoryLabel(group.suggestedCategory) }}</span>
+          </div>
+
+          <p class="group-reason">{{ group.reason }}</p>
+
+          @if (group.errorMessage) {
+            <div class="group-error-banner" role="alert">
+              <mat-icon>error_outline</mat-icon>
+              <span>{{ group.errorMessage }}</span>
+            </div>
+          }
+
+          <!-- Source items to absorb -->
+          <div class="sources-section">
+            <div class="subsection-title">Duplicates to Combine</div>
+            @for (src of group.sources; track src.member.foodItemId) {
+              <div class="source-row" data-testid="duplicate-source-row">
+                <div class="source-main">
+                  <mat-checkbox
+                    [(ngModel)]="src.included"
+                    [disabled]="group.isApplying || isApplyingAll()"
+                    data-testid="duplicate-include-source-checkbox"
+                  >
+                    <span class="source-name">{{ src.member.name }}</span>
+                  </mat-checkbox>
+                  <span class="usage-meta">
+                    {{ src.member.referencedRecipeCount }}
+                    {{ src.member.referencedRecipeCount === 1 ? 'recipe' : 'recipes' }}
+                    @if (src.member.referencedShoppingListItemCount > 0) {
+                      · {{ src.member.referencedShoppingListItemCount }} list
+                    }
+                  </span>
+                </div>
+
+                @if (src.included) {
+                  <mat-checkbox
+                    [(ngModel)]="src.keepAsAlias"
+                    [disabled]="group.isApplying || isApplyingAll()"
+                    class="keep-alias-checkbox"
+                    data-testid="duplicate-keep-alias-checkbox"
+                    matTooltip="Only keep true synonyms (like 'scallion') as aliases; leave prep/trim variants unchecked"
+                  >
+                    Keep as alias
+                  </mat-checkbox>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Recipe ingredient cleanups -->
+          @if (group.recipeEdits.length > 0) {
+            <div class="recipe-edits-section" data-testid="duplicate-recipe-edits">
+              <div class="subsection-title">Recipe Updates ({{ group.recipeEdits.length }})</div>
+              @for (edit of group.recipeEdits; track edit.preview.recipeIngredientId) {
+                <div class="recipe-edit-card">
+                  <div class="recipe-edit-head">
+                    <mat-checkbox
+                      [(ngModel)]="edit.applyEdit"
+                      [disabled]="group.isApplying || isApplyingAll()"
+                      data-testid="duplicate-apply-recipe-edit-checkbox"
+                    >
+                      <span class="recipe-edit-title">{{ edit.preview.recipeTitle }}</span>
+                    </mat-checkbox>
+                    <span class="current-pill">
+                      Was: {{ edit.preview.currentDisplayName }}
+                      @if (edit.preview.currentPreparationNote) {
+                        ({{ edit.preview.currentPreparationNote }})
+                      }
+                    </span>
+                  </div>
+
+                  @if (edit.applyEdit) {
+                    <div class="recipe-edit-inputs">
+                      <mat-form-field
+                        appearance="outline"
+                        class="field-item"
+                        subscriptSizing="dynamic"
+                      >
+                        <mat-label>Recipe Ingredient Name</mat-label>
+                        <input
+                          matInput
+                          [(ngModel)]="edit.proposedDisplayName"
+                          [disabled]="group.isApplying || isApplyingAll()"
+                          maxlength="200"
+                          data-testid="recipe-patch-display-input"
+                        />
+                      </mat-form-field>
+
+                      <mat-form-field
+                        appearance="outline"
+                        class="field-item"
+                        subscriptSizing="dynamic"
+                      >
+                        <mat-label>Preparation Note</mat-label>
+                        <input
+                          matInput
+                          [(ngModel)]="edit.proposedPreparationNote"
+                          [disabled]="group.isApplying || isApplyingAll()"
+                          maxlength="200"
+                          placeholder="e.g. boneless, skinless"
+                          data-testid="recipe-patch-prep-input"
+                        />
+                      </mat-form-field>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <div class="group-actions">
+            <button
+              type="button"
+              mat-button
+              data-testid="dismiss-duplicate-group-btn"
+              (click)="dismissGroup(group.groupId)"
+              [disabled]="group.isApplying || isApplyingAll()"
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              mat-flat-button
+              color="primary"
+              data-testid="apply-duplicate-group-btn"
+              (click)="applyGroup(group)"
+              [disabled]="!canApplyGroup(group) || isApplyingAll()"
+            >
+              @if (group.isApplying) {
+                <mat-spinner diameter="16" class="inline-spinner"></mat-spinner>
+              } @else {
+                <mat-icon>call_merge</mat-icon>
+              }
+              <span>{{ group.isApplying ? 'Combining...' : 'Combine Group' }}</span>
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="dialog-actions">
+  @if (applicableGroupCount() > 0) {
+    <button
+      type="button"
+      mat-flat-button
+      color="primary"
+      data-testid="apply-all-duplicate-groups-btn"
+      (click)="applyAllGroups()"
+      [disabled]="isBusy()"
+    >
+      @if (isApplyingAll()) {
+        <mat-spinner diameter="16" class="inline-spinner"></mat-spinner>
+      } @else {
+        <mat-icon>done_all</mat-icon>
+      }
+      <span>
+        {{ isApplyingAll() ? 'Combining...' : 'Combine All (' + applicableGroupCount() + ')' }}
+      </span>
+    </button>
+  }
+  <button
+    type="button"
+    mat-stroked-button
+    data-testid="close-duplicate-dialog-btn"
+    (click)="closeDialog()"
+    [disabled]="isApplyingAll()"
+  >
+    Close
+  </button>
+</mat-dialog-actions>

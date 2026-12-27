@@ -76,6 +76,7 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IUserDeletionHandler, LocalRoastUserDeletionHandler>();
         services.AddScoped<IFoodCatalogService, FoodCatalogService>();
+        services.AddScoped<IFoodCatalogDedupeService, FoodCatalogDedupeService>();
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<ICookLogService, CookLogService>();
         services.AddScoped<ITaxonomyService, TaxonomyService>();

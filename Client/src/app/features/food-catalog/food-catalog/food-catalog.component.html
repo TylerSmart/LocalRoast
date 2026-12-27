@@ -8,6 +8,18 @@
       </p>
     </div>
     <div class="header-actions">
+      @if (isAdmin() && isAiAvailable()) {
+        <button
+          mat-stroked-button
+          class="ai-find-duplicates-btn"
+          data-testid="ai-find-duplicates-btn"
+          (click)="openAiDuplicatesDialog()"
+          aria-label="Find duplicate food items with AI"
+        >
+          <mat-icon>auto_awesome</mat-icon>
+          <span>AI Find Duplicates</span>
+        </button>
+      }
       @if (isAdmin()) {
         <button
           mat-stroked-button

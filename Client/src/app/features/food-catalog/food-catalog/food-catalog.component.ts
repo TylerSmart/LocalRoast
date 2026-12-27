@@ -31,6 +31,7 @@ import {
   MergeFoodItemsResultDto,
 } from '../../../core/models/food-catalog.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AiKitchenHelperService } from '../../../core/services/ai-helpers/ai-kitchen-helper.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import {
   parseBooleanFlagParam,
@@ -39,6 +40,10 @@ import {
   queryParamsMatch,
 } from '../../../core/utils/query-param-state';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  DuplicateFoodItemsDialogComponent,
+  DuplicateFoodItemsDialogResult,
+} from '../duplicate-food-items-dialog/duplicate-food-items-dialog.component';
 import { FoodItemDialogComponent } from '../food-item-dialog/food-item-dialog.component';
 import {
   FoodItemRecipesDialogComponent,
@@ -92,8 +97,10 @@ export class FoodCatalogComponent implements OnInit {
   );
 
   private readonly catalogService = inject(FoodCatalogService);
+  private readonly aiHelperService = inject(AiKitchenHelperService);
   private readonly authService = inject(AuthService);
   readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
+  protected readonly isAiAvailable = this.aiHelperService.isAvailable;
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
@@ -173,6 +180,10 @@ export class FoodCatalogComponent implements OnInit {
         this.loadItems();
       }
     });
+
+    if (this.isAdmin()) {
+      this.aiHelperService.checkStatus().subscribe();
+    }
   }
 
   private applyQueryParams(params: ParamMap): boolean {
@@ -388,6 +399,27 @@ export class FoodCatalogComponent implements OnInit {
           'Close',
           { duration: 4000 },
         );
+      }
+    });
+  }
+
+  openAiDuplicatesDialog(): void {
+    const dialogRef = this.dialog.open<
+      DuplicateFoodItemsDialogComponent,
+      { categoryFilter: FoodCategory | null; searchFilter: string | null },
+      DuplicateFoodItemsDialogResult
+    >(DuplicateFoodItemsDialogComponent, {
+      width: '760px',
+      maxWidth: '95vw',
+      data: {
+        categoryFilter: this.categoryFilter(),
+        searchFilter: this.searchQuery().trim() || null,
+      },
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result && result.mergedGroupCount > 0) {
+        this.loadItems();
       }
     });
   }

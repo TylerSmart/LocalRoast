@@ -75,10 +75,19 @@ export interface UpdateFoodItemRequest {
   category?: FoodCategory | null;
 }
 
+export interface RecipeIngredientMergePatchInput {
+  recipeIngredientId: string;
+  displayName: string;
+  preparationNote?: string | null;
+}
+
 export interface MergeFoodItemsRequest {
   targetFoodItemId: string;
   sourceFoodItemIds: string[];
   keepSourceNamesAsAliases?: boolean;
+  targetCanonicalName?: string | null;
+  explicitAliasesToKeep?: string[] | null;
+  recipeIngredientPatches?: RecipeIngredientMergePatchInput[] | null;
 }
 
 export interface MergeFoodItemsResultDto {
@@ -88,6 +97,57 @@ export interface MergeFoodItemsResultDto {
   repointedShoppingListItemCount: number;
   consolidatedShoppingListItemCount: number;
   addedAliases: string[];
+  updatedRecipeIngredientCount?: number;
+}
+
+export interface SuggestDuplicateFoodItemsRequest {
+  category?: FoodCategory | null;
+  search?: string | null;
+  maxGroups?: number;
+}
+
+export interface DuplicateFoodItemMemberDto {
+  foodItemId: string;
+  name: string;
+  category: FoodCategory;
+  isPantryStaple: boolean;
+  referencedRecipeCount: number;
+  referencedShoppingListItemCount: number;
+  aliases: string[];
+  suggestedKeepAsAlias: boolean;
+}
+
+export interface DuplicateRecipeIngredientEditPreviewDto {
+  recipeId: string;
+  recipeTitle: string;
+  recipeSlug: string;
+  recipeIngredientId: string;
+  currentFoodItemId: string;
+  currentFoodItemName: string;
+  currentDisplayName: string;
+  currentPreparationNote?: string | null;
+  originalRawText?: string | null;
+  proposedDisplayName: string;
+  proposedPreparationNote?: string | null;
+  hasChanges: boolean;
+}
+
+export interface DuplicateFoodItemGroupSuggestionDto {
+  groupId: string;
+  targetFoodItemId: string;
+  targetCurrentName: string;
+  suggestedCanonicalName: string;
+  suggestedCategory: FoodCategory;
+  reason: string;
+  duplicateSources: DuplicateFoodItemMemberDto[];
+  affectedRecipeIngredients: DuplicateRecipeIngredientEditPreviewDto[];
+}
+
+export interface SuggestDuplicateFoodItemsResponseDto {
+  modelUsed: string;
+  totalCatalogItemsScanned: number;
+  candidateClustersEvaluated: number;
+  groups: DuplicateFoodItemGroupSuggestionDto[];
 }
 
 export interface FoodItemRecipeUsageDto {

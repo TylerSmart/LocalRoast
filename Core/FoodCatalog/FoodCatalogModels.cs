@@ -56,10 +56,19 @@ public record UpdateFoodItemRequest(
     FoodCategory? Category = null
 );
 
+public record RecipeIngredientMergePatchInput(
+    Guid RecipeIngredientId,
+    [Required, MaxLength(200)] string DisplayName,
+    [MaxLength(200)] string? PreparationNote = null
+);
+
 public record MergeFoodItemsRequest(
     Guid TargetFoodItemId,
     [Required, MinLength(1)] IReadOnlyList<Guid> SourceFoodItemIds,
-    bool KeepSourceNamesAsAliases = true
+    bool KeepSourceNamesAsAliases = true,
+    [MaxLength(150)] string? TargetCanonicalName = null,
+    IReadOnlyList<string>? ExplicitAliasesToKeep = null,
+    IReadOnlyList<RecipeIngredientMergePatchInput>? RecipeIngredientPatches = null
 );
 
 public record MergeFoodItemsResultDto(
@@ -68,7 +77,58 @@ public record MergeFoodItemsResultDto(
     int RepointedRecipeIngredientCount,
     int RepointedShoppingListItemCount,
     int ConsolidatedShoppingListItemCount,
-    IReadOnlyList<string> AddedAliases
+    IReadOnlyList<string> AddedAliases,
+    int UpdatedRecipeIngredientCount = 0
+);
+
+public record SuggestDuplicateFoodItemsRequest(
+    FoodCategory? Category = null,
+    [MaxLength(150)] string? Search = null,
+    [Range(1, 30)] int MaxGroups = 15
+);
+
+public record DuplicateFoodItemMemberDto(
+    Guid FoodItemId,
+    string Name,
+    FoodCategory Category,
+    bool IsPantryStaple,
+    int ReferencedRecipeCount,
+    int ReferencedShoppingListItemCount,
+    IReadOnlyList<string> Aliases,
+    bool SuggestedKeepAsAlias
+);
+
+public record DuplicateRecipeIngredientEditPreviewDto(
+    Guid RecipeId,
+    string RecipeTitle,
+    string RecipeSlug,
+    Guid RecipeIngredientId,
+    Guid CurrentFoodItemId,
+    string CurrentFoodItemName,
+    string CurrentDisplayName,
+    string? CurrentPreparationNote,
+    string? OriginalRawText,
+    string ProposedDisplayName,
+    string? ProposedPreparationNote,
+    bool HasChanges
+);
+
+public record DuplicateFoodItemGroupSuggestionDto(
+    string GroupId,
+    Guid TargetFoodItemId,
+    string TargetCurrentName,
+    string SuggestedCanonicalName,
+    FoodCategory SuggestedCategory,
+    string Reason,
+    IReadOnlyList<DuplicateFoodItemMemberDto> DuplicateSources,
+    IReadOnlyList<DuplicateRecipeIngredientEditPreviewDto> AffectedRecipeIngredients
+);
+
+public record SuggestDuplicateFoodItemsResponseDto(
+    string ModelUsed,
+    int TotalCatalogItemsScanned,
+    int CandidateClustersEvaluated,
+    IReadOnlyList<DuplicateFoodItemGroupSuggestionDto> Groups
 );
 
 public record FoodItemRecipeUsageDto(

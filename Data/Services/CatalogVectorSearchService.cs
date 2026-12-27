@@ -537,14 +537,24 @@ public sealed partial class CatalogVectorSearchService(
 
         var cleanRaw =
             RecipeUnitAndSectionHelpers.NormalizeRecipeReferenceTitle(item.Name) ?? item.Name;
+        var extracted = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+            cleanRaw,
+            item.Unit,
+            item.PrepNote
+        );
         AddIfNew(item.Name);
         AddIfNew(cleanRaw);
+        AddIfNew(extracted.CanonicalFoodName);
+        AddIfNew(extracted.CleanDisplayName);
         AddIfNew(FoodNameSanitizer.NormalizeCanonicalFoodName(cleanRaw));
 
+        var singularBase = !string.IsNullOrWhiteSpace(extracted.CleanDisplayName)
+            ? extracted.CleanDisplayName
+            : cleanRaw;
         var singular = string.Join(
             ' ',
             RecipeUnitAndSectionHelpers
-                .NormalizeLookupKey(cleanRaw)
+                .NormalizeLookupKey(singularBase)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Select(RecipeUnitAndSectionHelpers.Singularize)
         );

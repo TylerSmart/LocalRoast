@@ -383,25 +383,40 @@ public sealed partial class IngestionRecipePipeline(
                         && existingMatch.IsNewFoodItem
                     )
                     {
-                        var updatedCanonical = FoodNameSanitizer.NormalizeCanonicalFoodName(
-                            proposedName
+                        var extractedPatch = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+                            proposedName,
+                            proposedUnit,
+                            patch.PrepNote ?? target.PrepNote
                         );
+                        var updatedCanonical = !string.IsNullOrWhiteSpace(
+                            extractedPatch.CanonicalFoodName
+                        )
+                            ? extractedPatch.CanonicalFoodName
+                            : FoodNameSanitizer.NormalizeCanonicalFoodName(proposedName);
                         if (!string.IsNullOrWhiteSpace(updatedCanonical))
                         {
-                            var exactExisting = catalogFoods.FirstOrDefault(f =>
-                                string.Equals(
-                                    f.NormalizedName,
-                                    updatedCanonical,
-                                    StringComparison.OrdinalIgnoreCase
-                                )
-                                || f.NormalizedAliases.Any(a =>
+                            var exactExisting =
+                                catalogFoods.FirstOrDefault(f =>
                                     string.Equals(
-                                        a,
+                                        f.NormalizedName,
                                         updatedCanonical,
                                         StringComparison.OrdinalIgnoreCase
                                     )
+                                    || f.NormalizedAliases.Any(a =>
+                                        string.Equals(
+                                            a,
+                                            updatedCanonical,
+                                            StringComparison.OrdinalIgnoreCase
+                                        )
+                                    )
                                 )
-                            );
+                                ?? FindCompatibleExternalCatalogFood(
+                                    proposedName,
+                                    proposedUnit,
+                                    patch.PrepNote ?? target.PrepNote,
+                                    updatedCanonical,
+                                    catalogFoods
+                                );
                             if (exactExisting is not null)
                             {
                                 reconciledPrimary[patch.Index] = existingMatch with
@@ -958,9 +973,16 @@ public sealed partial class IngestionRecipePipeline(
         var foodsByNormName = new Dictionary<string, CatalogFoodLookupItem>(
             StringComparer.OrdinalIgnoreCase
         );
+        var foodsByNormAlias = new Dictionary<string, CatalogFoodLookupItem>(
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var f in catalogFoods)
         {
             foodsByNormName.TryAdd(f.NormalizedName, f);
+            foreach (var alias in f.NormalizedAliases)
+            {
+                foodsByNormAlias.TryAdd(alias, f);
+            }
         }
         var recipesById = catalogRecipes.ToDictionary(r => r.Id);
 
@@ -1109,8 +1131,10 @@ public sealed partial class IngestionRecipePipeline(
                 ingredients[i].PrepNote,
                 dec,
                 cand,
+                catalogFoods,
                 foodsById,
                 foodsByNormName,
+                foodsByNormAlias,
                 recipesById,
                 withinRecipeNewFoods,
                 allowRecipeReference: true
@@ -1131,8 +1155,10 @@ public sealed partial class IngestionRecipePipeline(
                 rep.PrepNote,
                 dec,
                 cand,
+                catalogFoods,
                 foodsById,
                 foodsByNormName,
+                foodsByNormAlias,
                 recipesById,
                 withinRecipeNewFoods,
                 allowRecipeReference: false
@@ -1693,10 +1719,35 @@ public sealed partial class IngestionRecipePipeline(
                         repCustom = null;
                     }
 
-                    var repDisplay = IngestionMetadataAndTagHelper.Truncate(
+                    var origRepDisplay = IngestionMetadataAndTagHelper.Truncate(
                         RecipeUnitAndSectionHelpers.StripLeadingBulletOrIndex(rep.Name.Trim()),
                         200
                     );
+                    var origRepPrep = RecipeUnitAndSectionHelpers.CleanPreparationNote(
+                        rep.PrepNote,
+                        300
+                    );
+                    var repDisplay = origRepDisplay;
+                    var repPrep = origRepPrep;
+                    var repExtracted = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+                        origRepDisplay,
+                        rep.Unit,
+                        origRepPrep
+                    );
+                    if (
+                        repExtracted.ExtractedModifiers.Count > 0
+                        && !string.IsNullOrWhiteSpace(repExtracted.CleanDisplayName)
+                    )
+                    {
+                        repDisplay = IngestionMetadataAndTagHelper.Truncate(
+                            repExtracted.CleanDisplayName,
+                            200
+                        );
+                        repPrep = RecipeUnitAndSectionHelpers.CleanPreparationNote(
+                            repExtracted.MergedPreparationNote,
+                            300
+                        );
+                    }
                     var repFoodName =
                         repMatch?.ProposedFoodItemName
                         ?? repMatch?.MatchedFoodItemName
@@ -1709,10 +1760,7 @@ public sealed partial class IngestionRecipePipeline(
                             MaxQuantity: repMaxQty,
                             Unit: repUnit,
                             CustomUnitName: repUnit == MeasurementUnit.Custom ? repCustom : null,
-                            PreparationNote: RecipeUnitAndSectionHelpers.CleanPreparationNote(
-                                rep.PrepNote,
-                                300
-                            ),
+                            PreparationNote: repPrep,
                             MatchedFoodItemId: repMatch?.MatchedFoodItemId,
                             MatchedFoodItemName: repMatch?.MatchedFoodItemName,
                             IsNewFoodItem: repMatch?.IsNewFoodItem ?? true,
@@ -1729,15 +1777,15 @@ public sealed partial class IngestionRecipePipeline(
                 }
             }
 
-            var displayName = match.IsRecipeReference
+            var origDisplayName = match.IsRecipeReference
                 ? (match.ReferencedRecipeTitle ?? ing.Name.Trim())
                 : IngestionMetadataAndTagHelper.Truncate(
                     RecipeUnitAndSectionHelpers.StripLeadingBulletOrIndex(ing.Name.Trim()),
                     200
                 );
 
-            var cleanPrepNote = DeduplicatePreparationNoteAgainstDisplayName(
-                displayName,
+            var origCleanPrepNote = DeduplicatePreparationNoteAgainstDisplayName(
+                origDisplayName,
                 RecipeUnitAndSectionHelpers.CleanPreparationNote(ing.PrepNote, 200)
             );
 
@@ -1745,10 +1793,35 @@ public sealed partial class IngestionRecipePipeline(
                 cleanQty,
                 cleanMaxQty,
                 ing.Unit,
-                displayName,
-                cleanPrepNote,
+                origDisplayName,
+                origCleanPrepNote,
                 ing.IsOptional
             );
+
+            var displayName = origDisplayName;
+            var cleanPrepNote = origCleanPrepNote;
+            if (!match.IsRecipeReference)
+            {
+                var extracted = FoodNameSanitizer.ExtractCanonicalFoodAndModifiers(
+                    origDisplayName,
+                    ing.Unit,
+                    origCleanPrepNote
+                );
+                if (
+                    extracted.ExtractedModifiers.Count > 0
+                    && !string.IsNullOrWhiteSpace(extracted.CleanDisplayName)
+                )
+                {
+                    displayName = IngestionMetadataAndTagHelper.Truncate(
+                        extracted.CleanDisplayName,
+                        200
+                    );
+                    cleanPrepNote = DeduplicatePreparationNoteAgainstDisplayName(
+                        displayName,
+                        extracted.MergedPreparationNote
+                    );
+                }
+            }
 
             compiledIngredients.Add(
                 new IngestionDraftIngredientDto(
@@ -1967,8 +2040,10 @@ public sealed partial class IngestionRecipePipeline(
         string? rawPrepNote,
         Stage3MatchDecisionDto? decision,
         Stage3ItemCandidatesDto? candidates,
+        IReadOnlyList<CatalogFoodLookupItem> catalogFoods,
         Dictionary<Guid, CatalogFoodLookupItem> foodsById,
         Dictionary<string, CatalogFoodLookupItem> foodsByNormName,
+        Dictionary<string, CatalogFoodLookupItem> foodsByNormAlias,
         Dictionary<Guid, CatalogRecipeLookupItem> recipesById,
         Dictionary<string, (string Name, FoodCategory Category)> withinRecipeNewFoods,
         bool allowRecipeReference
@@ -2121,7 +2196,13 @@ public sealed partial class IngestionRecipePipeline(
                 : rawName.Trim();
         var canonical = rejectedGenericMatch
             ? FoodNameSanitizer.NormalizeRejectedFallbackFoodName(rawName, rawUnit, rawPrepNote)
-            : FoodNameSanitizer.NormalizeCanonicalFoodName(candidateName);
+            : FoodNameSanitizer
+                .ExtractCanonicalFoodAndModifiers(candidateName, rawUnit, rawPrepNote)
+                .CanonicalFoodName;
+        if (string.IsNullOrWhiteSpace(canonical))
+        {
+            canonical = FoodNameSanitizer.NormalizeCanonicalFoodName(candidateName);
+        }
         if (string.IsNullOrWhiteSpace(canonical))
         {
             canonical = FoodNameSanitizer.NormalizeCanonicalFoodName(rawName);
@@ -2143,7 +2224,22 @@ public sealed partial class IngestionRecipePipeline(
             canonical = "black pepper";
         }
 
-        if (foodsByNormName.TryGetValue(canonical, out var exactNormalizedFood))
+        var exactNormalizedFood =
+            (foodsByNormName.TryGetValue(canonical, out var matchedByName) ? matchedByName : null)
+            ?? (
+                foodsByNormAlias.TryGetValue(canonical, out var matchedByAlias)
+                    ? matchedByAlias
+                    : null
+            )
+            ?? FindCompatibleExternalCatalogFood(
+                rawName,
+                rawUnit,
+                rawPrepNote,
+                canonical,
+                catalogFoods
+            );
+
+        if (exactNormalizedFood is not null)
         {
             return new ReconciledMatch(
                 IsRecipeReference: false,
@@ -3169,9 +3265,16 @@ public sealed partial class IngestionRecipePipeline(
         var foodsByNormName = new Dictionary<string, CatalogFoodLookupItem>(
             StringComparer.OrdinalIgnoreCase
         );
+        var foodsByNormAlias = new Dictionary<string, CatalogFoodLookupItem>(
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var f in catalogFoods)
         {
             foodsByNormName.TryAdd(f.NormalizedName, f);
+            foreach (var alias in f.NormalizedAliases)
+            {
+                foodsByNormAlias.TryAdd(alias, f);
+            }
         }
         var recipesById = catalogRecipes.ToDictionary(r => r.Id);
         var withinRecipeNewFoods = new Dictionary<string, (string Name, FoodCategory Category)>(
@@ -3195,6 +3298,7 @@ public sealed partial class IngestionRecipePipeline(
                 catalogRecipes: catalogRecipes,
                 foodsById: foodsById,
                 foodsByNormName: foodsByNormName,
+                foodsByNormAlias: foodsByNormAlias,
                 recipesById: recipesById,
                 withinRecipeNewFoods: withinRecipeNewFoods,
                 allowRecipeReference: true
@@ -3233,6 +3337,7 @@ public sealed partial class IngestionRecipePipeline(
                     catalogRecipes: catalogRecipes,
                     foodsById: foodsById,
                     foodsByNormName: foodsByNormName,
+                    foodsByNormAlias: foodsByNormAlias,
                     recipesById: recipesById,
                     withinRecipeNewFoods: withinRecipeNewFoods,
                     allowRecipeReference: false
@@ -3256,6 +3361,7 @@ public sealed partial class IngestionRecipePipeline(
         IReadOnlyList<CatalogRecipeLookupItem> catalogRecipes,
         Dictionary<Guid, CatalogFoodLookupItem> foodsById,
         Dictionary<string, CatalogFoodLookupItem> foodsByNormName,
+        Dictionary<string, CatalogFoodLookupItem> foodsByNormAlias,
         Dictionary<Guid, CatalogRecipeLookupItem> recipesById,
         Dictionary<string, (string Name, FoodCategory Category)> withinRecipeNewFoods,
         bool allowRecipeReference
@@ -3390,8 +3496,10 @@ public sealed partial class IngestionRecipePipeline(
             rawPrepNote,
             decision,
             candidates: null,
+            catalogFoods,
             foodsById,
             foodsByNormName,
+            foodsByNormAlias,
             recipesById,
             withinRecipeNewFoods,
             allowRecipeReference

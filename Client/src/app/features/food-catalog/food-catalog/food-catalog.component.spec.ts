@@ -6,6 +6,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { FoodItemDto, FoodItemQueryParameters } from '../../../core/models/food-catalog.models';
 import { signal } from '@angular/core';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { AiKitchenHelperService } from '../../../core/services/ai-helpers/ai-kitchen-helper.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { FoodCatalogComponent } from './food-catalog.component';
 
@@ -78,12 +79,21 @@ describe('FoodCatalogComponent', () => {
     open: vi.fn(),
   };
 
+  const mockAiHelperService = {
+    isAvailable: signal(true),
+    checkStatus: vi
+      .fn()
+      .mockReturnValue(of({ isAvailable: true, provider: 'Ollama', latencyMs: 5 })),
+  };
+
   beforeEach(async () => {
+    mockAiHelperService.isAvailable.set(true);
     await TestBed.configureTestingModule({
       imports: [FoodCatalogComponent],
       providers: [
         provideRouter([]),
         { provide: FoodCatalogService, useValue: mockCatalogService },
+        { provide: AiKitchenHelperService, useValue: mockAiHelperService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
         {
@@ -247,6 +257,7 @@ describe('FoodCatalogComponent', () => {
           },
         },
         { provide: FoodCatalogService, useValue: mockCatalogService },
+        { provide: AiKitchenHelperService, useValue: mockAiHelperService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
         {
@@ -364,6 +375,7 @@ describe('FoodCatalogComponent', () => {
           },
         },
         { provide: FoodCatalogService, useValue: mockCatalogService },
+        { provide: AiKitchenHelperService, useValue: mockAiHelperService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
         {
@@ -572,5 +584,25 @@ describe('FoodCatalogComponent', () => {
 
     component.deleteSelectedItems();
     expect(component['pageIndex']()).toBe(0);
+  });
+
+  it('shows AI Find Duplicates button only when AI is available and reloads catalog after merges', () => {
+    const aiBtn = fixture.nativeElement.querySelector('[data-testid="ai-find-duplicates-btn"]');
+    expect(aiBtn).not.toBeNull();
+
+    mockDialog.open.mockReturnValue({
+      afterClosed: () => of({ mergedGroupCount: 1, mergedSourceCount: 2 }),
+    });
+    const prevCalls = mockCatalogService.getFoodItemsPaged.mock.calls.length;
+    (aiBtn as HTMLButtonElement).click();
+
+    expect(mockDialog.open).toHaveBeenCalled();
+    expect(mockCatalogService.getFoodItemsPaged.mock.calls.length).toBeGreaterThan(prevCalls);
+
+    mockAiHelperService.isAvailable.set(false);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="ai-find-duplicates-btn"]'),
+    ).toBeNull();
   });
 });
