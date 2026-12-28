@@ -442,10 +442,10 @@ describe('RecipeListComponent', () => {
     }
   });
 
-  it('renders tinted header, latestCookNote, compact list view toggle, and Quick-Start empty state', () => {
+  it('renders latestCookNote, compact list view toggle, and Quick-Start empty state without tinted card headers', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="recipe-card-tinted-header"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="recipe-card-tinted-header"]')).toBeNull();
 
     component['recipes'].set([
       { ...sampleRecipes[0], latestCookNote: 'Add extra basil next time!' },

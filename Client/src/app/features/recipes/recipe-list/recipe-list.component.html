@@ -723,15 +723,6 @@
                   class="compact-thumb"
                   loading="lazy"
                 />
-              } @else {
-                <div
-                  class="compact-thumb compact-thumb-placeholder"
-                  [attr.data-tint]="getRecipeTintIndex(recipe)"
-                  data-testid="recipe-card-tinted-header"
-                  aria-hidden="true"
-                >
-                  <mat-icon>{{ getRecipePlaceholderIcon(recipe) }}</mat-icon>
-                </div>
               }
               <div class="compact-row-body">
                 <div class="compact-title-line">
@@ -808,18 +799,6 @@
                     class="recipe-card-thumb"
                     loading="lazy"
                   />
-                </div>
-              } @else {
-                <div
-                  class="recipe-card-tinted-header"
-                  [attr.data-tint]="getRecipeTintIndex(recipe)"
-                  data-testid="recipe-card-tinted-header"
-                  aria-hidden="true"
-                >
-                  <mat-icon>{{ getRecipePlaceholderIcon(recipe) }}</mat-icon>
-                  @if (recipe.tags[0]; as primaryTag) {
-                    <span>{{ primaryTag.name }}</span>
-                  }
                 </div>
               }
 

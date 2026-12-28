@@ -129,7 +129,9 @@ public sealed class Wave5ImprovementsE2ETests : E2ETestBase
         );
 
         await Page.GotoAsync($"{ServerUrl}/recipes");
-        await Expect(Page.GetByTestId("recipe-card-tinted-header").First).ToBeVisibleAsync();
+        await Expect(Page.Locator(".recipe-card", new() { HasTextString = recipeTitle }))
+            .ToBeVisibleAsync();
+        await Expect(Page.GetByTestId("recipe-card-tinted-header")).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId("recipe-card-cook-note").First).ToContainTextAsync(cookNote);
 
         // 4. Compact List view toggle persists across reload

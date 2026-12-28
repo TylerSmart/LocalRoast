@@ -1102,35 +1102,6 @@ export class RecipeListComponent implements OnInit {
     return 'grid';
   }
 
-  protected getRecipeTintIndex(recipe: RecipeSummaryDto): number {
-    const key = recipe.tags[0]?.category || recipe.title;
-    let hash = 0;
-    for (let i = 0; i < key.length; i++) {
-      hash = (hash * 31 + key.charCodeAt(i)) | 0;
-    }
-    return Math.abs(hash) % 5;
-  }
-
-  protected getRecipePlaceholderIcon(recipe: RecipeSummaryDto): string {
-    const cat = recipe.tags[0]?.category;
-    switch (cat) {
-      case 'Cuisine':
-        return 'public';
-      case 'Dietary':
-        return 'eco';
-      case 'Protein':
-        return 'lunch_dining';
-      case 'Equipment':
-        return 'skillet';
-      case 'Occasion':
-        return 'celebration';
-      case 'MealPrep':
-        return 'inventory_2';
-      default:
-        return 'restaurant_menu';
-    }
-  }
-
   onMaxTimeChange(minutes: number | null): void {
     this.maxTimeMinutes.set(minutes);
     this.loadRecipes();
