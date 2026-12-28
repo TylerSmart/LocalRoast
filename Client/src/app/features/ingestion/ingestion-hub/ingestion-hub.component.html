@@ -619,19 +619,23 @@
             calls.
           </p>
           <div class="provenance-row">
-            <label class="external-format-label">
-              <span>Format</span>
-              <select
-                class="native-filter-select"
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="external-format-field compact-mat-field"
+            >
+              <mat-label>Format</mat-label>
+              <mat-select
                 data-testid="external-import-format-select"
                 [value]="externalImportFormat()"
-                (change)="onExternalFormatChange($any($event.target).value)"
+                (selectionChange)="onExternalFormatChange($event.value)"
+                aria-label="External import format"
               >
                 @for (fmt of externalImportFormats; track fmt.value) {
-                  <option [value]="fmt.value">{{ fmt.label }}</option>
+                  <mat-option [value]="fmt.value">{{ fmt.label }}</mat-option>
                 }
-              </select>
-            </label>
+              </mat-select>
+            </mat-form-field>
 
             <input
               #externalFileInput
@@ -918,32 +922,44 @@
     </mat-form-field>
 
     <div class="sort-controls">
-      <select
-        class="native-filter-select"
-        data-testid="ingest-channel-filter"
-        aria-label="Filter ingestion jobs by channel"
-        [value]="channelFilter()"
-        (change)="onChannelFilterChange($any($event.target).value)"
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="filter-form-field channel-filter-field"
       >
-        <option value="All">All Channels</option>
-        <option value="WebUrl">Web URL</option>
-        <option value="RawText">Raw Text</option>
-        <option value="Images">Photos</option>
-        <option value="Pdf">PDF</option>
-      </select>
+        <mat-label>Channel</mat-label>
+        <mat-select
+          data-testid="ingest-channel-filter"
+          aria-label="Filter ingestion jobs by channel"
+          [value]="channelFilter()"
+          (selectionChange)="onChannelFilterChange($event.value)"
+        >
+          <mat-option value="All">All Channels</mat-option>
+          <mat-option value="WebUrl">Web URL</mat-option>
+          <mat-option value="RawText">Raw Text</mat-option>
+          <mat-option value="Images">Photos</mat-option>
+          <mat-option value="Pdf">PDF</mat-option>
+        </mat-select>
+      </mat-form-field>
 
-      <select
-        class="native-filter-select"
-        data-testid="ingest-diag-filter"
-        aria-label="Filter ingestion jobs by diagnostics"
-        [value]="diagnosticFilter()"
-        (change)="onDiagnosticFilterChange($any($event.target).value)"
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="filter-form-field diag-filter-field"
       >
-        <option value="all">All Diagnostics</option>
-        <option value="with-issues">With Issues</option>
-        <option value="clean">Clean</option>
-        <option value="unresolved-refs">Unresolved Refs</option>
-      </select>
+        <mat-label>Diagnostics</mat-label>
+        <mat-select
+          data-testid="ingest-diag-filter"
+          aria-label="Filter ingestion jobs by diagnostics"
+          [value]="diagnosticFilter()"
+          (selectionChange)="onDiagnosticFilterChange($event.value)"
+        >
+          <mat-option value="all">All Diagnostics</mat-option>
+          <mat-option value="with-issues">With Issues</mat-option>
+          <mat-option value="clean">Clean</mat-option>
+          <mat-option value="unresolved-refs">Unresolved Refs</mat-option>
+        </mat-select>
+      </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort-form-field">
         <mat-label>Sort by</mat-label>

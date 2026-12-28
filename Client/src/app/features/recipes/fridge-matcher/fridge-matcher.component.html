@@ -155,60 +155,89 @@
         </div>
 
         <div class="matcher-filter-selects">
-          <select
-            class="matcher-select"
-            data-testid="matcher-max-time-select"
-            [value]="maxTotalTimeMinutes() ?? ''"
-            (change)="onMaxTimeChange($any($event.target).value)"
-            aria-label="Max total time"
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="matcher-filter-field compact-mat-field"
           >
-            <option value="">Any Time</option>
-            <option value="30">≤ 30 min</option>
-            <option value="45">≤ 45 min</option>
-            <option value="60">≤ 60 min</option>
-          </select>
+            <mat-label>Max Time</mat-label>
+            <mat-select
+              class="matcher-select"
+              data-testid="matcher-max-time-select"
+              [value]="maxTotalTimeMinutes() !== null ? '' + maxTotalTimeMinutes() : ''"
+              (selectionChange)="onMaxTimeChange($event.value)"
+              aria-label="Max total time"
+            >
+              <mat-option value="">Any Time</mat-option>
+              <mat-option value="30">≤ 30 min</mat-option>
+              <mat-option value="45">≤ 45 min</mat-option>
+              <mat-option value="60">≤ 60 min</mat-option>
+            </mat-select>
+          </mat-form-field>
 
           @if (collections().length > 0) {
-            <select
-              class="matcher-select"
-              data-testid="matcher-collection-select"
-              [value]="selectedCollectionId() ?? ''"
-              (change)="onCollectionFilterChange($any($event.target).value)"
-              aria-label="Filter by collection"
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="matcher-filter-field compact-mat-field"
             >
-              <option value="">All Collections</option>
-              @for (col of collections(); track col.id) {
-                <option [value]="col.id">{{ col.name }}</option>
-              }
-            </select>
+              <mat-label>Collection</mat-label>
+              <mat-select
+                class="matcher-select"
+                data-testid="matcher-collection-select"
+                [value]="selectedCollectionId() ?? ''"
+                (selectionChange)="onCollectionFilterChange($event.value)"
+                aria-label="Filter by collection"
+              >
+                <mat-option value="">All Collections</mat-option>
+                @for (col of collections(); track col.id) {
+                  <mat-option [value]="col.id">{{ col.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
           }
 
           @if (tags().length > 0) {
-            <select
-              class="matcher-select"
-              data-testid="matcher-tag-select"
-              [value]="selectedTagId() ?? ''"
-              (change)="onTagFilterChange($any($event.target).value)"
-              aria-label="Filter by tag"
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="matcher-filter-field compact-mat-field"
             >
-              <option value="">All Tags</option>
-              @for (tag of tags(); track tag.id) {
-                <option [value]="tag.id">{{ tag.name }}</option>
-              }
-            </select>
+              <mat-label>Tag</mat-label>
+              <mat-select
+                class="matcher-select"
+                data-testid="matcher-tag-select"
+                [value]="selectedTagId() ?? ''"
+                (selectionChange)="onTagFilterChange($event.value)"
+                aria-label="Filter by tag"
+              >
+                <mat-option value="">All Tags</mat-option>
+                @for (tag of tags(); track tag.id) {
+                  <mat-option [value]="tag.id">{{ tag.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
           }
         </div>
 
         <div class="exclude-picker-wrap">
-          <input
-            type="text"
-            class="exclude-input"
-            data-testid="matcher-exclude-input"
-            [formControl]="excludeSearchControl"
-            [matAutocomplete]="excludeAuto"
-            placeholder="Exclude ingredient..."
-            aria-label="Exclude an ingredient"
-          />
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="matcher-exclude-field compact-mat-field"
+          >
+            <mat-label>Exclude ingredient</mat-label>
+            <input
+              matInput
+              type="text"
+              class="exclude-input"
+              data-testid="matcher-exclude-input"
+              [formControl]="excludeSearchControl"
+              [matAutocomplete]="excludeAuto"
+              placeholder="e.g. Peanut..."
+              aria-label="Exclude an ingredient"
+            />
+          </mat-form-field>
           <mat-autocomplete
             #excludeAuto="matAutocomplete"
             (optionSelected)="onExcludeOptionSelected($event)"
@@ -219,21 +248,20 @@
           </mat-autocomplete>
 
           @if (excludedFoodItems().length > 0) {
-            <div class="excluded-chips-row">
+            <mat-chip-set class="excluded-chips-row" aria-label="Excluded ingredients">
               @for (ex of excludedFoodItems(); track ex.id) {
-                <span class="excluded-chip" data-testid="matcher-excluded-chip">
+                <mat-chip-row
+                  class="excluded-chip"
+                  data-testid="matcher-excluded-chip"
+                  (removed)="removeExcludedFoodItem(ex)"
+                >
                   <span>No {{ ex.name }}</span>
-                  <button
-                    type="button"
-                    class="excluded-remove-btn"
-                    (click)="removeExcludedFoodItem(ex)"
-                    [attr.aria-label]="'Remove exclusion ' + ex.name"
-                  >
-                    <mat-icon>close</mat-icon>
+                  <button matChipRemove [attr.aria-label]="'Remove exclusion ' + ex.name">
+                    <mat-icon>cancel</mat-icon>
                   </button>
-                </span>
+                </mat-chip-row>
               }
-            </div>
+            </mat-chip-set>
           }
         </div>
       </div>

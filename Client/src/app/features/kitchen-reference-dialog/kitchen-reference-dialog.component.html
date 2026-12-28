@@ -26,29 +26,36 @@
   <!-- Scrollable Content Area -->
   <mat-dialog-content class="ref-dialog-content">
     <!-- Unified Search Bar -->
-    <div class="ref-search-bar">
-      <mat-icon class="search-leading-icon" aria-hidden="true">search</mat-icon>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="ref-search-field compact-mat-field"
+    >
+      <mat-label>Search kitchen reference</mat-label>
+      <mat-icon matPrefix class="search-leading-icon" aria-hidden="true">search</mat-icon>
       <input
+        matInput
         type="text"
         class="ref-search-input"
         [ngModel]="searchQuery()"
         (ngModelChange)="onSearchInput($event)"
-        placeholder="Search julienne, blanch, poultry, buttermilk, rice..."
+        placeholder="julienne, blanch, poultry, buttermilk, rice..."
         aria-label="Search kitchen reference"
         data-testid="kitchen-reference-search-input"
       />
       @if (hasSearchQuery()) {
         <button
           mat-icon-button
+          matSuffix
           type="button"
-          class="clear-search-btn"
+          class="clear-search-btn compact-icon-btn"
           aria-label="Clear reference search"
           (click)="clearSearch()"
         >
           <mat-icon>close</mat-icon>
         </button>
       }
-    </div>
+    </mat-form-field>
 
     @if (hasSearchQuery()) {
       <!-- Cross-Category Search Results -->

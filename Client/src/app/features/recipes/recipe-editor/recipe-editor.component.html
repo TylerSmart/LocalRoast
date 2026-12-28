@@ -608,27 +608,35 @@
 
             @if (tags().length > 0) {
               <div class="tags-filter-controls">
-                <div class="tag-search-box">
-                  <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="tag-search-field compact-mat-field"
+                >
+                  <mat-label>Filter tags</mat-label>
+                  <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
                   <input
+                    matInput
                     type="search"
                     class="tag-search-input"
                     [value]="tagSearchQuery()"
                     (input)="onTagSearchInput($event)"
-                    placeholder="Filter tags (e.g. Vegetarian, Italian, Air Fryer)..."
+                    placeholder="e.g. Vegetarian, Italian, Air Fryer..."
                     aria-label="Filter tags"
                   />
                   @if (tagSearchQuery()) {
                     <button
+                      mat-icon-button
+                      matSuffix
                       type="button"
-                      class="clear-tag-search-btn"
+                      class="clear-tag-search-btn compact-icon-btn"
                       (click)="clearTagSearch()"
                       aria-label="Clear tag filter"
                     >
                       <mat-icon>close</mat-icon>
                     </button>
                   }
-                </div>
+                </mat-form-field>
 
                 @if (nonEmptyTagCategories().length > 1) {
                   <div
@@ -755,14 +763,22 @@
                 End a line with ":" (e.g. For the Sauce:) to create sections.
               </span>
             </div>
-            <textarea
-              class="quick-paste-textarea"
-              rows="5"
-              [value]="pasteIngredientsText()"
-              (input)="onPasteTextInput($event)"
-              placeholder="For the Crust:&#10;2 1/2 cups all-purpose flour, sifted&#10;1 tsp kosher salt&#10;1 cup unsalted butter, chilled and cubed"
-              aria-label="Paste ingredient lines"
-            ></textarea>
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="quick-paste-field full-width"
+            >
+              <mat-label>Ingredient lines</mat-label>
+              <textarea
+                matInput
+                class="quick-paste-textarea"
+                rows="5"
+                [value]="pasteIngredientsText()"
+                (input)="onPasteTextInput($event)"
+                placeholder="For the Crust:&#10;2 1/2 cups all-purpose flour, sifted&#10;1 tsp kosher salt&#10;1 cup unsalted butter, chilled and cubed"
+                aria-label="Paste ingredient lines"
+              ></textarea>
+            </mat-form-field>
             <div class="quick-paste-actions">
               <button mat-button type="button" (click)="togglePasteIngredients()">Cancel</button>
               <button
@@ -819,22 +835,30 @@
                   </button>
                   <span class="item-order-pill">#{{ ingIdx + 1 }}</span>
 
-                  <div class="inline-section-field">
-                    <mat-icon class="inline-section-icon" aria-hidden="true">segment</mat-icon>
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="inline-section-form-field compact-mat-field"
+                  >
+                    <mat-label>Section</mat-label>
+                    <mat-icon matPrefix class="inline-section-icon" aria-hidden="true"
+                      >segment</mat-icon
+                    >
                     <input
+                      matInput
                       type="text"
                       class="inline-section-input"
                       formControlName="sectionName"
                       [matAutocomplete]="ingSectionAuto"
-                      placeholder="Section (optional)"
+                      placeholder="Optional"
                       aria-label="Ingredient section"
                     />
-                    <mat-autocomplete #ingSectionAuto="matAutocomplete">
-                      @for (sec of existingIngredientSections(); track sec) {
-                        <mat-option [value]="sec">{{ sec }}</mat-option>
-                      }
-                    </mat-autocomplete>
-                  </div>
+                  </mat-form-field>
+                  <mat-autocomplete #ingSectionAuto="matAutocomplete">
+                    @for (sec of existingIngredientSections(); track sec) {
+                      <mat-option [value]="sec">{{ sec }}</mat-option>
+                    }
+                  </mat-autocomplete>
                 </div>
 
                 <div class="item-top-right">
@@ -1390,22 +1414,30 @@
                   </button>
                   <span class="step-number-badge">Step {{ stepIndex + 1 }}</span>
 
-                  <div class="inline-section-field">
-                    <mat-icon class="inline-section-icon" aria-hidden="true">segment</mat-icon>
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="inline-section-form-field compact-mat-field"
+                  >
+                    <mat-label>Section</mat-label>
+                    <mat-icon matPrefix class="inline-section-icon" aria-hidden="true"
+                      >segment</mat-icon
+                    >
                     <input
+                      matInput
                       type="text"
                       class="inline-section-input"
                       formControlName="sectionName"
                       [matAutocomplete]="stepSectionAuto"
-                      placeholder="Section (optional)"
+                      placeholder="Optional"
                       aria-label="Step section"
                     />
-                    <mat-autocomplete #stepSectionAuto="matAutocomplete">
-                      @for (sec of existingStepSections(); track sec) {
-                        <mat-option [value]="sec">{{ sec }}</mat-option>
-                      }
-                    </mat-autocomplete>
-                  </div>
+                  </mat-form-field>
+                  <mat-autocomplete #stepSectionAuto="matAutocomplete">
+                    @for (sec of existingStepSections(); track sec) {
+                      <mat-option [value]="sec">{{ sec }}</mat-option>
+                    }
+                  </mat-autocomplete>
                 </div>
 
                 <div class="item-reorder-actions">

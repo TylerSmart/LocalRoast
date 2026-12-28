@@ -1106,41 +1106,4 @@ export class RecipeListComponent implements OnInit {
     this.maxTimeMinutes.set(minutes);
     this.loadRecipes();
   }
-
-  protected exportCookbook(format: 'markdown' | 'printable'): void {
-    const collectionId = this.selectedCollectionId();
-    const request$ =
-      format === 'markdown'
-        ? this.recipeService.exportCookbookMarkdown(collectionId)
-        : this.recipeService.exportCookbookPrintable(collectionId);
-
-    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (blob) => {
-        const ext = format === 'markdown' ? 'md' : 'html';
-        const filename = `localroast-cookbook.${ext}`;
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = filename;
-        anchor.style.display = 'none';
-        document.body.appendChild(anchor);
-        try {
-          anchor.click();
-        } finally {
-          document.body.removeChild(anchor);
-          URL.revokeObjectURL(url);
-        }
-        this.snackBar.open(
-          format === 'markdown'
-            ? 'Cookbook Markdown exported.'
-            : 'Printable cookbook HTML exported.',
-          'Close',
-          { duration: 3000 },
-        );
-      },
-      error: () => {
-        this.snackBar.open('Failed to export cookbook.', 'Close', { duration: 4000 });
-      },
-    });
-  }
 }

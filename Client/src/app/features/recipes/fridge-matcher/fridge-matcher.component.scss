@@ -546,18 +546,16 @@
   max-width: 100%;
 }
 
-.matcher-select,
-.exclude-input {
-  min-width: 0;
-  max-width: 220px;
-  box-sizing: border-box;
-  text-overflow: ellipsis;
-  padding: 0.35rem 0.6rem;
-  border-radius: 8px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.84rem;
+.matcher-filter-field {
+  flex: 1 1 140px;
+  min-width: 130px;
+  max-width: 210px;
+}
+
+.matcher-exclude-field {
+  flex: 1 1 180px;
+  min-width: 160px;
+  max-width: 240px;
 }
 
 .exclude-picker-wrap {
@@ -577,8 +575,9 @@
     flex-basis: 100%;
   }
 
-  .matcher-select,
-  .exclude-input {
+  .matcher-filter-field,
+  .matcher-exclude-field {
+    flex: 1 1 100%;
     width: 100%;
     max-width: 100%;
   }
@@ -591,32 +590,9 @@
 }
 
 .excluded-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 9999px;
-  background-color: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.excluded-remove-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-
-  mat-icon {
-    font-size: 14px;
-    width: 14px;
-    height: 14px;
-  }
+  --mat-chip-elevated-container-color: var(--mat-sys-error-container);
+  --mat-chip-label-text-color: var(--mat-sys-on-error-container);
+  --mat-chip-with-trailing-icon-trailing-icon-color: var(--mat-sys-on-error-container);
 }
 
 .add-missing-shop-btn {

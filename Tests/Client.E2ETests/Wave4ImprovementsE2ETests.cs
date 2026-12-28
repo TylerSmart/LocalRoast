@@ -168,27 +168,46 @@ public sealed class Wave4ImprovementsE2ETests : E2ETestBase
             await Expect(importResult).ToContainTextAsync("Mealie");
             await Expect(importResult).ToContainTextAsync("1");
 
-            // 2. Cookbook Markdown & Printable HTML exports + 360px overflow check
+            // 2. Cookbook export button removed; Cook Journal & Surprise Me share equal half-width on mobile + 360px overflow check
             await Page.GotoAsync($"{ServerUrl}/recipes");
             await Expect(Page.Locator(".recipes-page")).ToContainTextAsync(importedTitle);
+            await Expect(Page.GetByTestId("cookbook-export-menu-btn")).ToHaveCountAsync(0);
 
-            await Page.GetByTestId("cookbook-export-menu-btn").ClickAsync();
-            var mdDownload = await Page.RunAndWaitForDownloadAsync(() =>
-                Page.GetByTestId("export-markdown-btn").ClickAsync()
-            );
-            var mdPath = Path.Combine(tempDir, mdDownload.SuggestedFilename);
-            await mdDownload.SaveAsAsync(mdPath);
-            StringAssert.Contains(await File.ReadAllTextAsync(mdPath), importedTitle);
+            await Page.SetViewportSizeAsync(360, 800);
+            await Page.WaitForTimeoutAsync(150);
+            var journalBtn = Page.GetByTestId("cookbook-journal-link");
+            var surpriseBtn = Page.GetByTestId("cookbook-surprise-me-btn");
+            var newRecipeBtn = Page.Locator(".header-actions a.new-recipe-btn");
+            await Expect(journalBtn).ToBeVisibleAsync();
+            await Expect(surpriseBtn).ToBeVisibleAsync();
+            await Expect(newRecipeBtn).ToBeVisibleAsync();
 
-            await Page.GetByTestId("cookbook-export-menu-btn").ClickAsync();
-            var htmlDownload = await Page.RunAndWaitForDownloadAsync(() =>
-                Page.GetByTestId("export-printable-btn").ClickAsync()
+            var journalBox = await journalBtn.BoundingBoxAsync();
+            var surpriseBox = await surpriseBtn.BoundingBoxAsync();
+            var newBox = await newRecipeBtn.BoundingBoxAsync();
+            Assert.IsNotNull(journalBox);
+            Assert.IsNotNull(surpriseBox);
+            Assert.IsNotNull(newBox);
+            Assert.IsLessThanOrEqualTo(
+                2f,
+                MathF.Abs(journalBox.Y - surpriseBox.Y),
+                "Cook Journal and Surprise Me buttons should share the first header row on mobile."
             );
-            var htmlPath = Path.Combine(tempDir, htmlDownload.SuggestedFilename);
-            await htmlDownload.SaveAsAsync(htmlPath);
-            var htmlText = await File.ReadAllTextAsync(htmlPath);
-            StringAssert.Contains(htmlText, importedTitle);
-            StringAssert.Contains(htmlText, "@media print");
+            Assert.IsLessThanOrEqualTo(
+                4f,
+                MathF.Abs(journalBox.Width - surpriseBox.Width),
+                "Cook Journal and Surprise Me buttons should have equal widths on mobile."
+            );
+            Assert.IsGreaterThanOrEqualTo(
+                140f,
+                journalBox.Width,
+                "Cook Journal button should span half the mobile page width."
+            );
+            Assert.IsGreaterThanOrEqualTo(
+                journalBox.Width + surpriseBox.Width,
+                newBox.Width,
+                "New Recipe button should span the full row below Cook Journal and Surprise Me."
+            );
 
             await AssertNoHorizontalOverflowAsync("/recipes");
 
@@ -370,8 +389,53 @@ public sealed class Wave4ImprovementsE2ETests : E2ETestBase
             await Page.GotoAsync($"{ServerUrl}/ingest?filter=ReadyForReview");
             await Expect(Page.Locator(".job-card")).ToHaveCountAsync(2);
 
-            await Page.GetByTestId("ingest-channel-filter").SelectOptionAsync("WebUrl");
-            await Page.GetByTestId("ingest-diag-filter").SelectOptionAsync("clean");
+            await Page.SetViewportSizeAsync(360, 800);
+            await Page.WaitForTimeoutAsync(150);
+            var retryAllBtn = Page.Locator(".queue-toolbar button.retry-all-tab-btn");
+            var retryAllLabel = retryAllBtn.Locator(".mdc-button__label");
+            await Expect(Page.GetByTestId("revalidate-inbox-btn")).ToBeVisibleAsync();
+            await Expect(retryAllBtn).ToBeVisibleAsync();
+            var retryBtnBox = await retryAllBtn.BoundingBoxAsync();
+            var retryLabelBox = await retryAllLabel.BoundingBoxAsync();
+            Assert.IsNotNull(retryBtnBox);
+            Assert.IsNotNull(retryLabelBox);
+            Assert.IsLessThanOrEqualTo(
+                56f,
+                retryBtnBox.Height,
+                $"Retry All button wrapped unexpectedly tall on 360px mobile ({retryBtnBox.Height}px)."
+            );
+            Assert.IsGreaterThanOrEqualTo(
+                retryBtnBox.Y - 1f,
+                retryLabelBox.Y,
+                "Retry All label must stay inside top of button outline."
+            );
+            Assert.IsLessThanOrEqualTo(
+                retryBtnBox.Y + retryBtnBox.Height + 1f,
+                retryLabelBox.Y + retryLabelBox.Height,
+                "Retry All label must stay inside bottom of button outline."
+            );
+            Assert.IsGreaterThanOrEqualTo(
+                retryBtnBox.X - 1f,
+                retryLabelBox.X,
+                "Retry All label must stay inside left of button outline."
+            );
+            Assert.IsLessThanOrEqualTo(
+                retryBtnBox.X + retryBtnBox.Width + 1f,
+                retryLabelBox.X + retryLabelBox.Width,
+                "Retry All label must stay inside right of button outline."
+            );
+            await AssertNoHorizontalOverflowAsync("/ingest?filter=ReadyForReview");
+
+            await Page.GetByTestId("ingest-channel-filter").ClickAsync();
+            await Expect(Page.Locator(".mat-mdc-select-panel")).ToBeVisibleAsync();
+            await Page.GetByRole(AriaRole.Option, new() { Name = "Web URL", Exact = true })
+                .ClickAsync();
+            await Expect(Page.Locator(".mat-mdc-select-panel")).ToHaveCountAsync(0);
+            await Page.GetByTestId("ingest-diag-filter").ClickAsync();
+            await Expect(Page.Locator(".mat-mdc-select-panel")).ToBeVisibleAsync();
+            await Page.GetByRole(AriaRole.Option, new() { Name = "Clean", Exact = true })
+                .ClickAsync();
+            await Expect(Page.Locator(".mat-mdc-select-panel")).ToHaveCountAsync(0);
             await Expect(Page).ToHaveURLAsync(new Regex("channel=WebUrl"));
             await Expect(Page).ToHaveURLAsync(new Regex("diag=clean"));
             StringAssert.Contains(lastJobsUrl, "channel=WebUrl");

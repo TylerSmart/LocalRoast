@@ -227,11 +227,11 @@ public sealed class SignalRCoShoppingAndMcpE2ETests : E2ETestBase
 
         await using var mcpClient = await McpClient.CreateAsync(transport);
 
-        // Assert all 21 tools are advertised (6 Milestone 2 + 8 Milestone 3 + 3 Ingestion inspection + 4 Food Catalog tools)
+        // Assert all 28 tools are advertised
         var tools = await mcpClient.ListToolsAsync();
         Assert.IsNotNull(tools);
         var toolNames = tools.Select(t => t.Name).ToHashSet();
-        Assert.HasCount(21, toolNames);
+        Assert.HasCount(28, toolNames);
         Assert.Contains("search_recipes", toolNames);
         Assert.Contains("get_recipe", toolNames);
         Assert.Contains("match_recipes_by_ingredients", toolNames);

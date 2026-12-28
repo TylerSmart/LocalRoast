@@ -91,20 +91,20 @@
       @if (isOllamaModel()) {
         <div class="context-window-section" data-testid="profile-context-section">
           <div class="context-window-heading">
-            <label for="profileContextSlider">Context window</label>
+            <label for="profileContextSlider" id="profileContextLabel">Context window</label>
             <span>{{ form.controls.contextWindowTokens.value }} tokens</span>
           </div>
-          <input
-            id="profileContextSlider"
-            class="context-window-slider"
-            type="range"
-            min="2048"
-            max="65536"
-            step="2048"
-            [value]="form.controls.contextWindowTokens.value"
-            (input)="onContextWindowSliderInput($event)"
-            aria-describedby="profileContextHint"
-          />
+          <mat-slider min="2048" max="65536" step="2048" discrete class="context-window-slider">
+            <input
+              matSliderThumb
+              id="profileContextSlider"
+              [value]="form.controls.contextWindowTokens.value"
+              (valueChange)="onContextWindowSliderValueChange($event)"
+              (input)="onContextWindowSliderInput($event)"
+              aria-labelledby="profileContextLabel"
+              aria-describedby="profileContextHint"
+            />
+          </mat-slider>
           <mat-form-field appearance="outline" class="form-field context-window-number">
             <mat-label>Context window (tokens)</mat-label>
             <input

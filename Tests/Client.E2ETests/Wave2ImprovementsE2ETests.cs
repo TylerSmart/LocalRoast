@@ -343,7 +343,8 @@ public sealed class Wave2ImprovementsE2ETests : E2ETestBase
 
         var butterPairCard = cleanupDialog
             .GetByTestId("cleanup-duplicate-card")
-            .Filter(new() { HasText = saltedButter });
+            .Filter(new() { HasText = saltedButter })
+            .Filter(new() { HasText = unsaltedButter });
         await Expect(butterPairCard).ToBeVisibleAsync();
         await butterPairCard.GetByTestId("cleanup-align-staple-btn").ClickAsync();
         await Expect(butterPairCard.GetByTestId("cleanup-align-staple-btn")).ToHaveCountAsync(0);

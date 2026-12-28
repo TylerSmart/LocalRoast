@@ -36,37 +36,6 @@
         <mat-icon>casino</mat-icon>
         <span>Surprise Me</span>
       </button>
-      <button
-        mat-stroked-button
-        type="button"
-        class="cookbook-export-menu-btn"
-        data-testid="cookbook-export-menu-btn"
-        [matMenuTriggerFor]="cookbookExportMenu"
-        aria-label="Export cookbook"
-      >
-        <mat-icon>download</mat-icon>
-        <span>Export</span>
-      </button>
-      <mat-menu #cookbookExportMenu="matMenu" xPosition="before">
-        <button
-          mat-menu-item
-          type="button"
-          data-testid="export-markdown-btn"
-          (click)="exportCookbook('markdown')"
-        >
-          <mat-icon>description</mat-icon>
-          <span>Download Markdown (.md)</span>
-        </button>
-        <button
-          mat-menu-item
-          type="button"
-          data-testid="export-printable-btn"
-          (click)="exportCookbook('printable')"
-        >
-          <mat-icon>print</mat-icon>
-          <span>Download Printable Cookbook (.html)</span>
-        </button>
-      </mat-menu>
       <a
         mat-flat-button
         color="primary"

@@ -153,25 +153,15 @@
 .ondeck-servings-inline {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
   padding-left: 0.35rem;
   border-left: 1px solid var(--mat-sys-outline-variant);
 }
 
-.ondeck-srv-label {
-  font-size: 0.76rem;
-  color: var(--mat-sys-on-surface-variant);
+.ondeck-servings-field {
+  width: 78px;
 }
 
 .ondeck-servings-input {
-  width: 54px;
-  height: 30px;
-  padding: 0 0.35rem;
-  border-radius: 6px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -891,15 +881,10 @@
   color: var(--mat-sys-on-tertiary-container);
 }
 
-.leftover-source-select {
-  height: 30px;
+.leftover-source-field {
+  flex: 1 1 200px;
+  min-width: 0;
   max-width: 100%;
-  padding: 0 0.45rem;
-  border-radius: 6px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.78rem;
 }
 
 .retry-candidate-btn {
@@ -918,39 +903,24 @@
 .control-item {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-}
-
-.control-label {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--mat-sys-on-surface-variant);
-  white-space: nowrap;
 }
 
 .candidate-date-field {
   width: 165px;
 }
 
-.candidate-slot-select,
-.candidate-servings-input {
-  height: 40px;
-  padding: 0 0.5rem;
-  border-radius: 8px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.84rem;
-  box-sizing: border-box;
-  min-width: 0;
-  max-width: 100%;
+.candidate-slot-field {
+  width: 135px;
+}
+
+.candidate-servings-field {
+  width: 96px;
 }
 
 .candidate-servings-input {
-  width: 64px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1050,23 +1020,21 @@
   }
 
   .control-item {
-    justify-content: space-between;
+    justify-content: stretch;
     width: 100%;
   }
 
-  .candidate-date-field {
+  .candidate-date-field,
+  .candidate-slot-field,
+  .candidate-servings-field,
+  .leftover-source-field {
     width: 100%;
+    flex: 1 1 100%;
   }
 
   .dialog-actions {
     padding: 0.65rem 0.85rem !important;
     flex-wrap: wrap;
-  }
-
-  .ondeck-servings-input,
-  .candidate-slot-select,
-  .candidate-servings-input {
-    font-size: 1rem;
   }
 
   .apply-draft-btn {

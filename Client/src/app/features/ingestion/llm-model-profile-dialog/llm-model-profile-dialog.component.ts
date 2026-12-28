@@ -16,6 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSliderModule } from '@angular/material/slider';
 import type {
   LlmConnectionDto,
   LlmModelConfigurationDto,
@@ -51,6 +52,7 @@ interface ConnectionConfigurationGroup {
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSlideToggleModule,
+    MatSliderModule,
   ],
   templateUrl: './llm-model-profile-dialog.component.html',
   styleUrl: './llm-model-profile-dialog.component.scss',
@@ -204,6 +206,12 @@ export class LlmModelProfileDialogComponent {
         p.displayName.trim().toLowerCase() === normalizedName,
     );
   });
+
+  onContextWindowSliderValueChange(value: number): void {
+    if (Number.isFinite(value)) {
+      this.form.controls.contextWindowTokens.setValue(value);
+    }
+  }
 
   onContextWindowSliderInput(event: Event): void {
     this.form.controls.contextWindowTokens.setValue(

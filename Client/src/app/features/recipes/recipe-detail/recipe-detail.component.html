@@ -481,20 +481,27 @@
               <mat-icon>remove</mat-icon>
             </button>
             @if (isEditingServings()) {
-              <input
-                type="number"
-                min="0.25"
-                max="999"
-                step="any"
-                class="servings-number-input"
-                data-testid="servings-number-input"
-                [ngModel]="servingsInputDraft()"
-                (ngModelChange)="servingsInputDraft.set($event)"
-                (keydown.enter)="commitEditServings()"
-                (keydown.escape)="cancelEditServings()"
-                (blur)="commitEditServings()"
-                aria-label="Exact servings"
-              />
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="servings-number-field compact-mat-field"
+              >
+                <input
+                  matInput
+                  type="number"
+                  min="0.25"
+                  max="999"
+                  step="any"
+                  class="servings-number-input"
+                  data-testid="servings-number-input"
+                  [ngModel]="servingsInputDraft()"
+                  (ngModelChange)="servingsInputDraft.set($event)"
+                  (keydown.enter)="commitEditServings()"
+                  (keydown.escape)="cancelEditServings()"
+                  (blur)="commitEditServings()"
+                  aria-label="Exact servings"
+                />
+              </mat-form-field>
             } @else {
               <button
                 type="button"
@@ -596,18 +603,25 @@
 
       @if (showReverseScalePanel() && reverseScalableIngredients().length > 0) {
         <div class="reverse-scale-panel" data-testid="reverse-scale-panel">
-          <span class="toolbar-label">I have:</span>
-          <input
-            type="number"
-            min="0.01"
-            step="any"
-            class="reverse-qty-input"
-            data-testid="reverse-scale-qty-input"
-            [ngModel]="reverseScaleAvailableQty()"
-            (ngModelChange)="reverseScaleAvailableQty.set($event)"
-            (keydown.enter)="applyReverseScale()"
-            aria-label="Available ingredient quantity"
-          />
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="reverse-qty-field compact-mat-field"
+          >
+            <mat-label>Have</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0.01"
+              step="any"
+              class="reverse-qty-input"
+              data-testid="reverse-scale-qty-input"
+              [ngModel]="reverseScaleAvailableQty()"
+              (ngModelChange)="reverseScaleAvailableQty.set($event)"
+              (keydown.enter)="applyReverseScale()"
+              aria-label="Available ingredient quantity"
+            />
+          </mat-form-field>
           <span class="reverse-unit-label">
             {{
               selectedReverseScaleIngredient()?.customUnitName ||
@@ -615,17 +629,24 @@
                 'units'
             }}
           </span>
-          <select
-            class="toolbar-select"
-            data-testid="reverse-scale-ingredient-select"
-            [ngModel]="selectedReverseScaleIngredient()?.id || ''"
-            (ngModelChange)="onReverseIngredientChanged($event)"
-            aria-label="Ingredient to scale by"
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="toolbar-select-field compact-mat-field"
           >
-            @for (ing of reverseScalableIngredients(); track ing.id) {
-              <option [value]="ing.id">{{ ing.displayName }} ({{ ing.quantity }})</option>
-            }
-          </select>
+            <mat-label>Ingredient</mat-label>
+            <mat-select
+              class="toolbar-select"
+              data-testid="reverse-scale-ingredient-select"
+              [ngModel]="selectedReverseScaleIngredient()?.id || ''"
+              (ngModelChange)="onReverseIngredientChanged($event)"
+              aria-label="Ingredient to scale by"
+            >
+              @for (ing of reverseScalableIngredients(); track ing.id) {
+                <mat-option [value]="ing.id">{{ ing.displayName }} ({{ ing.quantity }})</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
           <button
             type="button"
             mat-stroked-button
@@ -647,18 +668,25 @@
             </span>
           </div>
           <div class="pan-banner-controls">
-            <label class="pan-select-label" for="pan-target-select">Bake in:</label>
-            <select
-              id="pan-target-select"
-              class="toolbar-select"
-              data-testid="pan-target-select"
-              [ngModel]="targetBakingPanId() ?? detectedPan.id"
-              (ngModelChange)="targetBakingPanId.set($event)"
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="toolbar-select-field pan-target-field compact-mat-field"
             >
-              @for (pan of bakingPans; track pan.id) {
-                <option [value]="pan.id">{{ pan.label }}</option>
-              }
-            </select>
+              <mat-label>Bake in</mat-label>
+              <mat-select
+                id="pan-target-select"
+                class="toolbar-select"
+                data-testid="pan-target-select"
+                [ngModel]="targetBakingPanId() ?? detectedPan.id"
+                (ngModelChange)="targetBakingPanId.set($event)"
+                aria-label="Target baking pan"
+              >
+                @for (pan of bakingPans; track pan.id) {
+                  <mat-option [value]="pan.id">{{ pan.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
             @if (panScalingPreview(); as preview) {
               <span class="pan-multiplier-hint" data-testid="pan-multiplier-hint">
                 {{ preview.recommendedMultiplier }}x — {{ preview.advice }}

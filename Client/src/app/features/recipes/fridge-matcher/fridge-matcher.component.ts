@@ -13,6 +13,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subject, catchError, forkJoin, of, switchMap, timer } from 'rxjs';
@@ -49,6 +50,7 @@ import {
     MatCardModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
   ],
   selector: 'app-fridge-matcher',
   templateUrl: './fridge-matcher.component.html',

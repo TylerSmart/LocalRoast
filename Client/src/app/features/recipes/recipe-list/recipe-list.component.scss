@@ -1061,19 +1061,37 @@
   }
 }
 
-@media (max-width: 600px) {
-  .page-header .header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    width: 100%;
-    gap: 0.5rem;
+@media (max-width: 768px) {
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.85rem;
 
-    .new-recipe-btn {
-      flex: 1 1 100%;
+    .header-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       width: 100%;
+      gap: 0.5rem;
+
+      .cook-journal-link-btn,
+      .surprise-me-btn {
+        width: 100%;
+        min-width: 0;
+        justify-content: center;
+        padding-inline: 0.65rem;
+        white-space: nowrap;
+      }
+
+      .new-recipe-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        justify-content: center;
+      }
     }
   }
+}
 
+@media (max-width: 600px) {
   .collection-pill-group {
     max-width: 100%;
   }

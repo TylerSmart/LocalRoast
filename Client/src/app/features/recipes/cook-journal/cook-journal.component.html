@@ -18,38 +18,65 @@
   </header>
 
   <section class="journal-filters-bar" aria-label="Filter cook journal">
-    <div class="search-wrap">
-      <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="journal-search-field compact-mat-field"
+    >
+      <mat-label>Search journal</mat-label>
+      <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
       <input
+        matInput
         type="search"
         class="journal-search-input"
         data-testid="journal-search-input"
         [value]="searchQuery()"
         (input)="onSearchInput($any($event.target).value)"
-        placeholder="Search recipe title or cook notes..."
+        placeholder="Recipe title or cook notes..."
         aria-label="Search cook journal"
       />
-    </div>
+      @if (searchQuery()) {
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          class="compact-icon-btn"
+          (click)="onSearchInput('')"
+          aria-label="Clear journal search"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
 
     <div class="filter-controls">
-      <label class="rating-filter-label" for="journal-rating-select">Rating:</label>
-      <select
-        id="journal-rating-select"
-        class="journal-select"
-        data-testid="journal-rating-select"
-        [value]="minRating() ?? ''"
-        (change)="onMinRatingChange($any($event.target).value)"
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="journal-rating-field compact-mat-field"
       >
-        <option value="">All ratings</option>
-        <option value="4">4+ stars</option>
-        <option value="5">5 stars</option>
-      </select>
+        <mat-label>Rating</mat-label>
+        <mat-select
+          id="journal-rating-select"
+          class="journal-select"
+          data-testid="journal-rating-select"
+          [value]="minRating() !== null ? '' + minRating() : ''"
+          (selectionChange)="onMinRatingChange($event.value)"
+          aria-label="Filter by minimum rating"
+        >
+          <mat-option value="">All ratings</mat-option>
+          <mat-option value="4">4+ stars</mat-option>
+          <mat-option value="5">5 stars</mat-option>
+        </mat-select>
+      </mat-form-field>
 
       <button
+        mat-stroked-button
         type="button"
         class="filter-pill"
         [class.is-active]="withNotesOnly()"
         data-testid="journal-notes-only-toggle"
+        [attr.aria-pressed]="withNotesOnly()"
         (click)="toggleNotesOnly()"
       >
         <mat-icon>notes</mat-icon>
@@ -57,10 +84,12 @@
       </button>
 
       <button
+        mat-stroked-button
         type="button"
         class="filter-pill"
         [class.is-active]="withPhotosOnly()"
         data-testid="journal-photos-only-toggle"
+        [attr.aria-pressed]="withPhotosOnly()"
         (click)="togglePhotosOnly()"
       >
         <mat-icon>photo_camera</mat-icon>

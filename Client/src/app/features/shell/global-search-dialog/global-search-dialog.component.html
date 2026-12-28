@@ -1,30 +1,37 @@
 <div class="search-dialog-container">
   <div class="search-input-wrapper">
-    <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
-    <input
-      #searchInput
-      type="text"
-      class="dialog-search-input"
-      [formControl]="searchControl"
-      placeholder="Search recipes, tags, foods, drafts, lists, or commands..."
-      aria-label="Search recipes, tags, foods, drafts, shopping lists, or commands"
-      cdkFocusInitial
-    />
-    @if (isSearching()) {
-      <mat-spinner diameter="20" class="search-spinner"></mat-spinner>
-    } @else if (searchQuery().trim().length > 0) {
-      <button
-        mat-icon-button
-        type="button"
-        class="clear-query-btn compact-icon-btn"
-        aria-label="Clear search"
-        (click)="clearSearch()"
-        (keydown.enter)="$event.stopPropagation()"
-      >
-        <mat-icon>backspace</mat-icon>
-      </button>
-      <span class="search-action-divider" aria-hidden="true"></span>
-    }
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="dialog-search-field compact-mat-field"
+    >
+      <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
+      <input
+        #searchInput
+        matInput
+        type="text"
+        class="dialog-search-input"
+        [formControl]="searchControl"
+        placeholder="Search recipes, tags, foods, drafts, lists, or commands..."
+        aria-label="Search recipes, tags, foods, drafts, shopping lists, or commands"
+        cdkFocusInitial
+      />
+      @if (isSearching()) {
+        <mat-spinner matSuffix diameter="20" class="search-spinner"></mat-spinner>
+      } @else if (searchQuery().trim().length > 0) {
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          class="clear-query-btn compact-icon-btn"
+          aria-label="Clear search"
+          (click)="clearSearch()"
+          (keydown.enter)="$event.stopPropagation()"
+        >
+          <mat-icon>backspace</mat-icon>
+        </button>
+      }
+    </mat-form-field>
     <button
       mat-icon-button
       type="button"

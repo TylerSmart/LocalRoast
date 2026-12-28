@@ -747,8 +747,7 @@ public sealed class FoodItemMergeAndAiHelpersE2ETests : E2ETestBase
         await Page.Locator("mat-button-toggle[value='next7'] button").ClickAsync();
         await Expect(Page.Locator(".meal-entry-card")).ToHaveCountAsync(0);
 
-        // Verify Draft Plan AI action is a standalone top-level button (overflow menu only appears in Week view)
-        await Expect(Page.Locator("button.calendar-actions-menu-btn")).Not.ToBeVisibleAsync();
+        // Verify Draft Plan AI action is a standalone top-level button
         var draftWeekBtn = Page.Locator("button.draft-week-ai-btn");
         await Expect(draftWeekBtn).ToBeVisibleAsync();
 
@@ -816,9 +815,10 @@ public sealed class FoodItemMergeAndAiHelpersE2ETests : E2ETestBase
         await Expect(candidateCards.Nth(1).Locator(".assigned-leftover-row")).ToHaveCountAsync(1);
 
         // Reassign Day 3 Dinner leftovers from second candidate to first candidate via dropdown
-        var leftoverSourceSelect = candidateCards.Nth(1).Locator("select.leftover-source-select");
+        var leftoverSourceSelect = candidateCards.Nth(1).Locator(".leftover-source-select");
         await Expect(leftoverSourceSelect).ToBeVisibleAsync();
-        await leftoverSourceSelect.SelectOptionAsync(new SelectOptionValue { Index = 0 });
+        await leftoverSourceSelect.ClickAsync();
+        await Page.Locator("mat-option").First.ClickAsync();
         await Expect(candidateCards.First.Locator(".servings-badge"))
             .ToContainTextAsync("Cook 9 servings");
         await Expect(candidateCards.Nth(1).Locator(".servings-badge"))

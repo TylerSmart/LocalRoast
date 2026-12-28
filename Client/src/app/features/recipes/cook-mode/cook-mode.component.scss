@@ -249,16 +249,13 @@
   }
 }
 
+.cook-servings-number-field {
+  width: 78px;
+}
+
 .cook-servings-number-input {
-  width: 56px;
-  padding: 0.15rem 0.3rem;
-  border: 1px solid var(--mat-sys-primary);
-  border-radius: 6px;
-  font-size: 0.82rem;
   font-weight: 700;
   text-align: center;
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
 }
 
 .cook-reverse-scale-bar {
@@ -272,22 +269,15 @@
   font-size: 0.84rem;
 }
 
-.cook-reverse-qty-input {
-  width: 72px;
-  padding: 0.3rem 0.45rem;
-  border-radius: 8px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+.cook-reverse-qty-field {
+  width: 88px;
+  flex-shrink: 0;
 }
 
-.cook-reverse-select {
-  max-width: 100%;
-  padding: 0.3rem 0.5rem;
-  border-radius: 8px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+.cook-reverse-select-field {
+  flex: 1 1 200px;
+  min-width: 160px;
+  max-width: 320px;
 }
 
 .cook-scaled-yield-hint {
@@ -1249,31 +1239,18 @@
   flex-wrap: wrap;
 }
 
-.custom-timer-input,
-.custom-timer-mins {
-  height: 40px;
-  padding: 0 0.65rem;
-  border-radius: 10px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.9rem;
-  box-sizing: border-box;
-}
-
-.custom-timer-input {
+.custom-timer-label-field {
   flex: 1 1 180px;
   min-width: 0;
 }
 
-.custom-timer-mins {
-  width: 68px;
-  font-variant-numeric: tabular-nums;
+.custom-timer-mins-field {
+  width: 92px;
+  flex: 0 0 92px;
 }
 
-.mins-label {
-  font-size: 0.84rem;
-  color: var(--mat-sys-on-surface-variant);
+.custom-timer-mins {
+  font-variant-numeric: tabular-nums;
 }
 
 .timer-cards-row {
@@ -1623,13 +1600,18 @@
     min-height: 46px;
   }
 
+  .cook-reverse-select-field {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
   .custom-timer-form {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
     align-items: center;
   }
 
-  .custom-timer-input {
+  .custom-timer-label-field {
     grid-column: 1 / -1;
     width: 100%;
   }

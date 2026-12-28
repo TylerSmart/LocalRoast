@@ -65,7 +65,7 @@ public sealed class PwaE2ETests : E2ETestBase
         var shortcuts = root.GetProperty("shortcuts").EnumerateArray().ToList();
         Assert.HasCount(4, shortcuts);
         Assert.AreEqual(
-            "/ingest",
+            "/share-target",
             root.GetProperty("share_target").GetProperty("action").GetString()
         );
 

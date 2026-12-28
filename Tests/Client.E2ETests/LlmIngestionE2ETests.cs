@@ -855,11 +855,11 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         // Verify 4 tabs exist
         await Expect(bottomNav.Locator("a.mobile-tab", new() { HasText = "Cookbook" }))
             .ToBeVisibleAsync();
+        await Expect(bottomNav.Locator("a.mobile-tab", new() { HasText = "Meal Plan" }))
+            .ToBeVisibleAsync();
+        await Expect(bottomNav.Locator("a.mobile-tab", new() { HasText = "Shop" }))
+            .ToBeVisibleAsync();
         await Expect(bottomNav.Locator("a.mobile-tab", new() { HasText = "Ingest" }))
-            .ToBeVisibleAsync();
-        await Expect(bottomNav.Locator("a.mobile-tab", new() { HasText = "Matcher" }))
-            .ToBeVisibleAsync();
-        await Expect(bottomNav.Locator("a.mobile-tab", new() { HasText = "Catalog" }))
             .ToBeVisibleAsync();
 
         // 2. Configure LLM settings pointing to mock server

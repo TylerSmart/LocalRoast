@@ -712,11 +712,12 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
         await Page.Locator(".preset-chip").First.ClickAsync();
         await Page.Locator(".draft-submit-btn").ClickAsync();
         await Expect(Page.Locator(".candidate-card")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".candidate-slot-select")).ToHaveValueAsync("Dinner");
+        await Expect(Page.Locator(".candidate-slot-select")).ToContainTextAsync("Dinner");
         await AssertDialogAsync("draft-plan-results");
         await Page.Locator(".candidate-servings-input").FillAsync("6");
-        await Page.Locator(".candidate-slot-select").SelectOptionAsync("Lunch");
-        await Expect(Page.Locator(".candidate-slot-select")).ToHaveValueAsync("Lunch");
+        await Page.Locator(".candidate-slot-select").ClickAsync();
+        await Page.GetByRole(AriaRole.Option, new() { Name = "Lunch", Exact = true }).ClickAsync();
+        await Expect(Page.Locator(".candidate-slot-select")).ToContainTextAsync("Lunch");
         await Page.Locator(".candidate-card").ScrollIntoViewIfNeededAsync();
         await AssertDialogAsync("draft-plan-editing");
     }
@@ -1024,7 +1025,7 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
                 const card = document.querySelector('.taxonomy-card');
                 const strip = document.querySelector('.tag-category-tabs');
                 const firstPill = document.querySelector('.tag-category-tabs .category-tab-pill');
-                const searchBox = document.querySelector('.tag-search-box');
+                const searchBox = document.querySelector('.tag-search-field');
                 if (!card || !strip || !firstPill || !searchBox) return 'Missing editor elements';
                 const cardStyle = getComputedStyle(card);
                 const cardRect = card.getBoundingClientRect();

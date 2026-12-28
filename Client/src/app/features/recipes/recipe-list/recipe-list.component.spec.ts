@@ -145,6 +145,13 @@ describe('RecipeListComponent', () => {
     expect(fixture.nativeElement.querySelector('.recipe-card .card-actions-quick')).toBeNull();
     expect(fixture.nativeElement.querySelector('.header-actions .import-btn')).toBeNull();
     expect(fixture.nativeElement.querySelector('.header-actions .matcher-btn')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="cookbook-export-menu-btn"]'),
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.header-actions .cook-journal-link-btn'),
+    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.header-actions .surprise-me-btn')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.header-actions .new-recipe-btn')).not.toBeNull();
 
     const collectionMenuBtn = fixture.nativeElement.querySelector(

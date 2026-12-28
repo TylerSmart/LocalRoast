@@ -73,18 +73,25 @@
           </div>
           @if (onDeckCount() > 0) {
             <div class="ondeck-servings-inline">
-              <label for="ondeck-servings-input" class="ondeck-srv-label">Srv:</label>
-              <input
-                id="ondeck-servings-input"
-                type="number"
-                class="ondeck-servings-input"
-                min="0.25"
-                max="999"
-                step="0.25"
-                [ngModel]="onDeckServings()"
-                (ngModelChange)="updateOnDeckServings($event)"
-                [disabled]="isBusy()"
-              />
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="ondeck-servings-field compact-mat-field"
+              >
+                <mat-label>Srv</mat-label>
+                <input
+                  matInput
+                  id="ondeck-servings-input"
+                  type="number"
+                  class="ondeck-servings-input"
+                  min="0.25"
+                  max="999"
+                  step="0.25"
+                  [ngModel]="onDeckServings()"
+                  (ngModelChange)="updateOnDeckServings($event)"
+                  [disabled]="isBusy()"
+                />
+              </mat-form-field>
             </div>
           }
         </div>
@@ -470,27 +477,34 @@
                             {{ getSlotShortLabel(lo.slot) }} &bull; {{ lo.servings }} srv
                           </span>
                           @if (eligibleSources.length > 1) {
-                            <select
-                              class="leftover-source-select"
-                              [ngModel]="lo.sourceCandidateId"
-                              (ngModelChange)="reassignLeftoverSource(lo.id, $event)"
-                              [disabled]="isBusy()"
-                              [attr.aria-label]="
-                                'Source meal for ' +
-                                formatDateBadge(lo.scheduledDate) +
-                                ' ' +
-                                lo.slot +
-                                ' leftovers'
-                              "
+                            <mat-form-field
+                              appearance="outline"
+                              subscriptSizing="dynamic"
+                              class="leftover-source-field compact-mat-field"
                             >
-                              @for (src of eligibleSources; track src.id) {
-                                <option [value]="src.id">
-                                  From: {{ src.recipe.title }} ({{
-                                    formatDateBadge(src.scheduledDate)
-                                  }})
-                                </option>
-                              }
-                            </select>
+                              <mat-label>From</mat-label>
+                              <mat-select
+                                class="leftover-source-select"
+                                [ngModel]="lo.sourceCandidateId"
+                                (ngModelChange)="reassignLeftoverSource(lo.id, $event)"
+                                [disabled]="isBusy()"
+                                [attr.aria-label]="
+                                  'Source meal for ' +
+                                  formatDateBadge(lo.scheduledDate) +
+                                  ' ' +
+                                  lo.slot +
+                                  ' leftovers'
+                                "
+                              >
+                                @for (src of eligibleSources; track src.id) {
+                                  <mat-option [value]="src.id">
+                                    {{ src.recipe.title }} ({{
+                                      formatDateBadge(src.scheduledDate)
+                                    }})
+                                  </mat-option>
+                                }
+                              </mat-select>
+                            </mat-form-field>
                           }
                         </div>
                       }
@@ -520,7 +534,7 @@
                     <div class="control-item">
                       <mat-form-field
                         appearance="outline"
-                        class="candidate-date-field"
+                        class="candidate-date-field compact-mat-field"
                         subscriptSizing="dynamic"
                       >
                         <mat-label>Date</mat-label>
@@ -547,38 +561,50 @@
                     </div>
 
                     <div class="control-item">
-                      <label class="control-label" [for]="'slot-' + item.id">Slot</label>
-                      <select
-                        [id]="'slot-' + item.id"
-                        class="candidate-slot-select"
-                        [ngModel]="item.slot"
-                        (ngModelChange)="updateSlot(item.id, $event)"
-                        [disabled]="isBusy()"
+                      <mat-form-field
+                        appearance="outline"
+                        class="candidate-slot-field compact-mat-field"
+                        subscriptSizing="dynamic"
                       >
-                        @for (slot of slots; track slot.value) {
-                          <option [value]="slot.value">{{ slot.label }}</option>
-                        }
-                      </select>
+                        <mat-label>Slot</mat-label>
+                        <mat-select
+                          [id]="'slot-' + item.id"
+                          class="candidate-slot-select"
+                          [ngModel]="item.slot"
+                          (ngModelChange)="updateSlot(item.id, $event)"
+                          [disabled]="isBusy()"
+                          aria-label="Meal slot"
+                        >
+                          @for (slot of slots; track slot.value) {
+                            <mat-option [value]="slot.value">{{ slot.label }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
                     </div>
                   } @else {
                     <span class="on-deck-tag">On-Deck</span>
                   }
 
                   <div class="control-item">
-                    <label class="control-label" [for]="'servings-' + item.id"
-                      >Servings for this meal</label
+                    <mat-form-field
+                      appearance="outline"
+                      class="candidate-servings-field compact-mat-field"
+                      subscriptSizing="dynamic"
                     >
-                    <input
-                      type="number"
-                      [id]="'servings-' + item.id"
-                      class="candidate-servings-input"
-                      min="0.25"
-                      max="999"
-                      step="0.25"
-                      [value]="item.cookServings"
-                      [disabled]="isBusy()"
-                      (change)="updateServings(item.id, +$any($event.target).value)"
-                    />
+                      <mat-label>Servings</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        [id]="'servings-' + item.id"
+                        class="candidate-servings-input"
+                        min="0.25"
+                        max="999"
+                        step="0.25"
+                        [value]="item.cookServings"
+                        [disabled]="isBusy()"
+                        (change)="updateServings(item.id, +$any($event.target).value)"
+                      />
+                    </mat-form-field>
                   </div>
                 </div>
               </div>

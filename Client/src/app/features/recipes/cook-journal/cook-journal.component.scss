@@ -54,16 +54,9 @@
   background-color: var(--mat-sys-surface-container-low);
 }
 
-.search-wrap {
+.journal-search-field {
   flex: 1 1 220px;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
 }
 
 .search-icon {
@@ -73,16 +66,6 @@
   height: 20px;
 }
 
-.journal-search-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--mat-sys-on-surface);
-  font-size: 0.92rem;
-}
-
 .filter-controls {
   display: flex;
   flex-wrap: wrap;
@@ -90,44 +73,20 @@
   gap: 0.45rem;
 }
 
-.rating-filter-label {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.journal-select {
-  padding: 0.35rem 0.55rem;
-  border-radius: 8px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.84rem;
+.journal-rating-field {
+  width: 145px;
+  min-width: 0;
 }
 
 .filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.32rem 0.7rem;
+  height: 40px;
   border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.82rem;
-  font-weight: 500;
-  cursor: pointer;
-
-  mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-  }
+  padding-inline: 0.85rem;
 
   &.is-active {
     background-color: var(--mat-sys-primary-container);
-    border-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary-container);
+    --mat-button-outlined-outline-color: var(--mat-sys-primary);
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-primary-container);
     font-weight: 600;
   }
 }
@@ -278,6 +237,18 @@
 @media (max-width: 520px) {
   .cook-journal-page {
     padding: 0.75rem 0.75rem 2rem;
+  }
+
+  .journal-search-field,
+  .filter-controls,
+  .journal-rating-field {
+    width: 100%;
+    flex-basis: 100%;
+  }
+
+  .filter-pill {
+    flex: 1 1 calc(50% - 0.25rem);
+    height: auto;
   }
 
   .entry-inner {

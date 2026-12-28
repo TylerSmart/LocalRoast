@@ -248,7 +248,10 @@ public sealed class Wave3ImprovementsE2ETests : E2ETestBase
         // 3. Baking pan scaler banner
         var panBanner = Page.GetByTestId("baking-pan-scaler-banner");
         await Expect(panBanner).ToBeVisibleAsync();
-        await Page.GetByTestId("pan-target-select").SelectOptionAsync("rect-9x13");
+        await Page.GetByTestId("pan-target-select").ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-select-panel")).ToBeVisibleAsync();
+        await Page.Locator("mat-option", new() { HasText = "9×13" }).First.ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-select-panel")).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId("pan-multiplier-hint")).ToBeVisibleAsync();
         await Page.GetByTestId("apply-pan-scale-btn").ClickAsync();
 
@@ -407,12 +410,18 @@ public sealed class Wave3ImprovementsE2ETests : E2ETestBase
             .ToBeVisibleAsync();
 
         // 2. Max Time filter (<= 30m)
-        await Page.GetByTestId("matcher-max-time-select").SelectOptionAsync("30");
+        await Page.GetByTestId("matcher-max-time-select").ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-select-panel")).ToBeVisibleAsync();
+        await Page.Locator("mat-option", new() { HasText = "≤ 30 min" }).First.ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-select-panel")).ToHaveCountAsync(0);
         await Expect(Page.Locator(".matcher-result-card", new() { HasText = quickTitle }))
             .ToBeVisibleAsync();
         await Expect(Page.Locator(".matcher-result-card", new() { HasText = slowTitle }))
             .ToHaveCountAsync(0);
-        await Page.GetByTestId("matcher-max-time-select").SelectOptionAsync("");
+        await Page.GetByTestId("matcher-max-time-select").ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-select-panel")).ToBeVisibleAsync();
+        await Page.Locator("mat-option", new() { HasText = "Any Time" }).First.ClickAsync();
+        await Expect(Page.Locator(".mat-mdc-select-panel")).ToHaveCountAsync(0);
         await Expect(Page.Locator(".matcher-result-card", new() { HasText = slowTitle }))
             .ToBeVisibleAsync();
 
