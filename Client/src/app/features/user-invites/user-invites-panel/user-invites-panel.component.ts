@@ -7,8 +7,9 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -86,6 +87,7 @@ export class UserInvitesPanelComponent implements OnInit {
   protected readonly newlyCreatedInvite = signal<CreatedUserInviteDto | null>(null);
 
   protected readonly busyInviteId = signal<string | null>(null);
+  private readonly inviteFormDir = viewChild<FormGroupDirective>('inviteFormDir');
 
   protected readonly inviteLinkUrl = computed<string | null>(() => {
     const created = this.newlyCreatedInvite();
@@ -156,7 +158,13 @@ export class UserInvitesPanelComponent implements OnInit {
             created.invite,
             ...list.filter((item) => item.id !== created.invite.id),
           ]);
-          this.inviteForm.reset({ label: '', email: '', role: 'User', expirationDays: 7 });
+          const resetValues = { label: '', email: '', role: 'User', expirationDays: 7 };
+          const formDir = this.inviteFormDir();
+          if (formDir) {
+            formDir.resetForm(resetValues);
+          } else {
+            this.inviteForm.reset(resetValues);
+          }
           this.snackBar.open('Invitation link generated.', 'Close', {
             duration: 4000,
           });

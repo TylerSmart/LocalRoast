@@ -47,7 +47,7 @@
 - Exact files in `core/models/<feature>.models.ts` and `core/services/<feature>/<feature>.service.ts`.
 
 ### 4.2 Feature Components & Routes (`src/app/features/<feature>/<component>/`)
-- Component hierarchy with dedicated per-component directories (strictly separate `.ts`, `.html`, `.scss` files), signals (`signal()`, `computed()`), dialogs, Material Symbols icons, and responsive mobile (`360px`) vs. desktop behavior.
+- Component hierarchy with dedicated per-component directories (strictly separate `.ts`, `.html`, `.scss` files), signals (`signal()`, `computed()`), dialogs, native Material Symbols icons (never CSS-rotated `<mat-icon>`), `1:1` circular icon buttons (`compact-icon-btn` / `icon-circle-btn`) with `matTooltipPosition="right"` on stacked rail buttons, concise unclipped `<mat-label>` text, `FormGroupDirective.resetForm(...)` + programmatic control disabling, and responsive mobile (`360px`) vs. desktop (`1440px`) Light/Dark behavior.
 
 ---
 
@@ -56,7 +56,7 @@
 List required E2E test methods extending `E2ETestBase`:
 - `[TestMethod] <Feature>_UserJourney_CreateAndVerifyInUI()`: User registers/logs in, performs core action, verifies UI updates.
 - `[TestMethod] <Feature>_InteractiveFeatures_FiltersDialogsAndCalculations()`: Interacts with filters, dialogs, or calculations.
-- `[TestMethod] <Feature>_MobileViewport_360px_RendersCorrectly()`: Resizes to `360x640` and verifies mobile navigation/layout.
+- `[TestMethod] <Feature>_MobileViewport_360px_RendersCorrectly()`: Resizes to `360x640` and verifies mobile navigation/layout, `1:1` circular icon buttons/hover state layers, unclipped labels, and Light/Dark visual rendering.
 
 ---
 

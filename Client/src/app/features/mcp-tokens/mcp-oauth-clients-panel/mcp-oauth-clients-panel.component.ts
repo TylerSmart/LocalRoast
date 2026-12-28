@@ -6,8 +6,9 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -49,6 +50,7 @@ export class McpOAuthClientsPanelComponent implements OnInit {
   protected readonly newlyCreatedClient = signal<CreatedMcpOAuthClientDto | null>(null);
 
   protected readonly busyClientId = signal<string | null>(null);
+  private readonly clientFormDir = viewChild<FormGroupDirective>('clientFormDir');
 
   protected readonly baseOrigin = computed<string>(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
@@ -116,7 +118,12 @@ export class McpOAuthClientsPanelComponent implements OnInit {
             result.client,
             ...list.filter((c) => c.id !== result.client.id),
           ]);
-          this.clientForm.reset({ name: '', redirectUrisText: '' });
+          const formDir = this.clientFormDir();
+          if (formDir) {
+            formDir.resetForm({ name: '', redirectUrisText: '' });
+          } else {
+            this.clientForm.reset({ name: '', redirectUrisText: '' });
+          }
           this.snackBar.open('MCP OAuth client created successfully.', 'Close', {
             duration: 4000,
           });

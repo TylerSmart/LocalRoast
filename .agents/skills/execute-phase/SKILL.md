@@ -37,12 +37,13 @@ Work through each unchecked `- [ ]` task in the checklist section of the plan in
 
 3. **Task 3 (Angular Client & Unit Tests):**
    - Implement TypeScript models, `@Service()` classes, dedicated per-component feature components (`features/<feature>/<component>/` with separate `.ts`, `.html`, and `.scss` files—never inline `template`/`styles`), and routes in `Client/`.
+   - Ensure UI/UX Material 3 compliance: `1:1` circular icon buttons & hover state layers (`compact-icon-btn` / `icon-circle-btn`), unclipped `<mat-label>` strings, native Material Symbols icons without CSS rotation on `<mat-icon>`, `matTooltipPosition="right"` on stacked rail buttons, and `FormGroupDirective.resetForm(...)` / programmatic reactive-control disabling.
    - Write/update `.spec.ts` unit tests.
    - From `Client/`, run `npm run lint`, `npm run build:production`, and `npm test -- --watch=false`. Fix any compile, lint, or test errors until 100% passing.
    - Check off `- [x] Task 3` in the plan file.
 
 4. **Task 4 (Playwright E2E, Full Verification & Commit):**
-   - **Mandatory Playwright E2E Tests:** Implement the dedicated Playwright E2E test suite defined in Section 5 of the plan (`Tests/Client.E2ETests/<Feature>E2ETests.cs`) inheriting from `E2ETestBase`. Ensure tests cover user journeys, interactive UI elements (dialogs, toggles, calculations), and `360px` mobile viewport responsiveness.
+   - **Mandatory Playwright E2E & Live Visual Checks:** Implement the dedicated Playwright E2E test suite defined in Section 5 of the plan (`Tests/Client.E2ETests/<Feature>E2ETests.cs`) inheriting from `E2ETestBase`. Ensure tests and browser screenshot/geometry checks cover user journeys, interactive UI elements (dialogs, toggles, calculations), `1:1` circular icon buttons & hover ripples, unclipped labels, Light/Dark themes, and `360px` mobile viewport responsiveness with zero console/page/5xx runtime errors.
    - Run `dotnet test --project Tests/Client.E2ETests/App.Client.E2ETests.csproj` and fix any failures until 100% green.
    - Format all code (`dotnet csharpier format .` at repo root; `npm run format` and `npm run lint:fix` in `Client/`) and verify `dotnet build App.slnx`.
    - Run the complete solution verification suite (`dotnet test App.slnx`).

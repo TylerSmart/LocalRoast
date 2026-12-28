@@ -95,7 +95,12 @@
         </div>
       }
 
-      <form [formGroup]="tokenForm" (ngSubmit)="createToken()" class="create-form">
+      <form
+        [formGroup]="tokenForm"
+        #tokenFormDir="ngForm"
+        (ngSubmit)="createToken()"
+        class="create-form"
+      >
         <mat-form-field appearance="outline" class="field-name" subscriptSizing="dynamic">
           <mat-label>Token Name</mat-label>
           <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">label</mat-icon>

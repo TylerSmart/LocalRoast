@@ -23,16 +23,23 @@
   }
 
   .action-btn {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
-    line-height: 24px;
+    --compact-btn-size: 32px;
+    --mat-icon-button-state-layer-size: 32px;
+    --mdc-icon-button-state-layer-size: 32px;
+    --mat-icon-button-touch-target-display: none;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
     padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: var(--mat-sys-on-surface-variant);
+
+    ::ng-deep .mat-mdc-button-touch-target {
+      display: none;
+    }
 
     mat-icon {
       font-size: 18px;

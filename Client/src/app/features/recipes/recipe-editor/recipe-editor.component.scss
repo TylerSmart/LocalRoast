@@ -644,6 +644,11 @@
     justify-content: center;
     width: 26px;
     height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
     border: none;
     border-radius: 50%;
     background: transparent;
@@ -654,6 +659,7 @@
       font-size: 16px;
       width: 16px;
       height: 16px;
+      line-height: 16px;
     }
 
     &:hover {
@@ -793,6 +799,9 @@
     justify-content: center;
     width: 24px;
     height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    aspect-ratio: 1 / 1;
     padding: 0;
     margin-right: 2px;
     border: none;
@@ -1001,9 +1010,12 @@
     justify-content: center;
     width: 28px;
     height: 28px;
+    min-width: 28px;
+    min-height: 28px;
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: 50%;
+    aspect-ratio: 1 / 1;
     background: transparent;
     color: var(--mat-sys-on-surface-variant);
     cursor: grab;
@@ -1272,6 +1284,10 @@
     justify-content: center;
     width: 20px;
     height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    aspect-ratio: 1 / 1;
     border: none;
     border-radius: 50%;
     background: transparent;
@@ -1283,6 +1299,7 @@
       font-size: 14px;
       width: 14px;
       height: 14px;
+      line-height: 14px;
     }
 
     &:hover {

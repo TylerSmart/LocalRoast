@@ -121,7 +121,12 @@
 
         <!-- Password Tab -->
         <mat-tab [label]="hasPassword() ? 'Password' : 'Set Password'">
-          <form class="tab-form" [formGroup]="passwordForm" (ngSubmit)="savePassword()">
+          <form
+            class="tab-form"
+            [formGroup]="passwordForm"
+            #passwordFormDir="ngForm"
+            (ngSubmit)="savePassword()"
+          >
             @if (!hasPassword()) {
               <div class="alert-banner alert-info">
                 <mat-icon aria-hidden="true">info_outline</mat-icon>

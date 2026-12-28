@@ -281,6 +281,9 @@
     justify-content: center;
     width: 32px;
     height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    aspect-ratio: 1 / 1;
     padding: 0;
     border: none;
     border-radius: 50%;

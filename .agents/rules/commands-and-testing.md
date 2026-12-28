@@ -20,6 +20,7 @@ On **every** code implementation, you MUST:
        2. **Add / Update Tests:** Add new `[TestMethod]` cases covering the new controls, toggles, dialog confirmations, and error states.
        3. **Build & Execute E2E Suite:** Build the production bundle (`npm run build:production --prefix Client`) and run the Playwright test suite (`dotnet test --project Tests/Client.E2ETests/App.Client.E2ETests.csproj`), fixing any failures until green before declaring the request complete.
        4. Validate mobile responsive behavior at `360px` viewport width when layout or navigation is modified.
+       5. **Live Visual & Geometric UI Verification:** Launch the app locally in a browser and inspect rendered screenshots plus computed DOM geometry across `1440px` desktop and `360px` mobile viewports (Light & Dark themes) to verify `1:1` circular icon buttons and hover state layers (no ovals), centered `<mat-icon>` glyphs, unclipped `<mat-label>`s, zero horizontal overflow, and zero console/page/5xx errors.
 2. **Execute & Fix Until Green:**
    - Build the full solution and run all relevant linters and test suites—not only targeted single-file tests—after every implementation iteration.
    - Diagnose, fix, and re-run iteratively until **all** builds, linters, and tests pass cleanly.
@@ -31,7 +32,7 @@ On **every** code implementation, you MUST:
 ## 2. Building & Running Backend Tests (.NET 10 Microsoft.Testing.Platform)
 
 This solution uses **.NET 10** and **MSTest.Sdk v4 (`Microsoft.Testing.Platform`)**.
-- **IMPORTANT:** `dotnet test` in `.NET 10` with `Microsoft.Testing.Platform` requires `--project` when targeting a specific `.csproj` (passing a positional path without `--project` fails with exit code 5).
+- **IMPORTANT:** `dotnet test` in `.NET 10` with `Microsoft.Testing.Platform` requires `--project` when targeting a specific `.csproj` (passing a positional path without `--project` fails with exit code 5). When filtering specific MSTest v4 test classes/methods on CLI, pass `-- --filter "FullyQualifiedName~<ClassName>"` (never `--treenode-filter`, which fails with exit code 5).
 - **IDE Lock Tip:** If `App.API` is currently running in Visual Studio or `dotnet watch`, building `App.API` directly may fail due to file locks on `App.API.exe`. You can still build `Core`, `Data`, `Infrastructure`, and run unit tests at any time.
 
 ```powershell

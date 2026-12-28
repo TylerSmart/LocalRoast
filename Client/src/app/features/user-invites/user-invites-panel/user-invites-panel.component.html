@@ -56,7 +56,12 @@
       </div>
     }
 
-    <form [formGroup]="inviteForm" (ngSubmit)="createInvite()" class="create-form">
+    <form
+      [formGroup]="inviteForm"
+      #inviteFormDir="ngForm"
+      (ngSubmit)="createInvite()"
+      class="create-form"
+    >
       <mat-form-field appearance="outline" class="field-label" subscriptSizing="dynamic">
         <mat-label>Invitation Label</mat-label>
         <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">badge</mat-icon>

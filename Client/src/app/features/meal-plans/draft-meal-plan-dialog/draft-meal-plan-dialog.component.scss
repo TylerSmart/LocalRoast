@@ -129,6 +129,17 @@
     min-height: 32px !important;
     width: 32px !important;
     height: 32px !important;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    padding: 0 !important;
+    --mat-icon-button-state-layer-size: 32px;
+    --mdc-icon-button-state-layer-size: 32px;
+    --mat-icon-button-touch-target-display: none;
+
+    .mat-mdc-button-touch-target {
+      width: 100%;
+      height: 100%;
+    }
   }
 }
 

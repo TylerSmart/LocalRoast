@@ -352,11 +352,48 @@
 @media (max-width: 600px) {
   .legal-header {
     padding-block: 0.65rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .header-actions {
+    margin-left: auto;
+    gap: 0.35rem;
+  }
+
+  .header-cta {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding-inline: 0.9rem !important;
+    padding-block: 0 !important;
+    font-size: 0.82rem;
+    white-space: nowrap !important;
+    flex-shrink: 0;
+  }
+
+  .legal-nav {
+    width: 100%;
+    border-radius: 1rem;
+    padding: 0.35rem;
+    gap: 0.3rem;
+  }
+
+  .legal-tab {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8125rem;
   }
 
   .legal-card {
     padding: 1.25rem 1.15rem;
     border-radius: 1rem;
+  }
+
+  .legal-footer {
+    gap: 0.45rem 0.9rem;
+  }
+
+  .legal-sep {
+    display: none;
   }
 
   .hero-header {
