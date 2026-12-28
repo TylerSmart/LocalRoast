@@ -1,15 +1,18 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using App.Core.Common;
 using App.Core.Exceptions;
 using App.Core.FoodCatalog;
 using App.Core.Ingestion;
+using App.Core.Recipes;
 using App.Core.Shopping;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class FoodCatalogService(
+public sealed partial class FoodCatalogService(
     AppDbContext dbContext,
     IShoppingListService? shoppingListService = null,
     IShoppingRealtimeNotifier? shoppingRealtimeNotifier = null,
@@ -123,7 +126,10 @@ public sealed class FoodCatalogService(
                 f.CreatedAt,
                 f.ModifiedAt,
                 f.ShoppingListItems.Count(),
-                f.Category ?? FoodCategory.Other
+                f.Category ?? FoodCategory.Other,
+                f.ParentFoodItemId,
+                f.ParentFoodItem != null ? f.ParentFoodItem.Name : null,
+                f.ChildFoodItems.Count()
             ))
             .ToListAsync(cancellationToken);
 
@@ -149,7 +155,10 @@ public sealed class FoodCatalogService(
                 f.CreatedAt,
                 f.ModifiedAt,
                 f.ShoppingListItems.Count(),
-                f.Category ?? FoodCategory.Other
+                f.Category ?? FoodCategory.Other,
+                f.ParentFoodItemId,
+                f.ParentFoodItem != null ? f.ParentFoodItem.Name : null,
+                f.ChildFoodItems.Count()
             ))
             .ToListAsync(cancellationToken);
     }
@@ -171,7 +180,10 @@ public sealed class FoodCatalogService(
                 f.CreatedAt,
                 f.ModifiedAt,
                 f.ShoppingListItems.Count(),
-                f.Category ?? FoodCategory.Other
+                f.Category ?? FoodCategory.Other,
+                f.ParentFoodItemId,
+                f.ParentFoodItem != null ? f.ParentFoodItem.Name : null,
+                f.ChildFoodItems.Count()
             ))
             .FirstOrDefaultAsync(cancellationToken);
     }
@@ -242,12 +254,22 @@ public sealed class FoodCatalogService(
             }
         }
 
+        if (request.ParentFoodItemId.HasValue)
+        {
+            await ValidateParentFoodItemAsync(
+                null,
+                request.ParentFoodItemId.Value,
+                cancellationToken
+            );
+        }
+
         var foodItem = new FoodItem
         {
             Name = request.Name.Trim(),
             NormalizedName = normName,
             IsPantryStaple = request.IsPantryStaple,
             Category = request.Category ?? FoodCategoryClassifier.Classify(request.Name),
+            ParentFoodItemId = request.ParentFoodItemId,
         };
 
         foreach (var alias in cleanAliases)
@@ -345,6 +367,15 @@ public sealed class FoodCatalogService(
             }
         }
 
+        if (request.ParentFoodItemId.HasValue)
+        {
+            await ValidateParentFoodItemAsync(
+                id,
+                request.ParentFoodItemId.Value,
+                cancellationToken
+            );
+        }
+
         foodItem.Name = request.Name.Trim();
         foodItem.NormalizedName = normName;
         foodItem.IsPantryStaple = request.IsPantryStaple;
@@ -352,6 +383,7 @@ public sealed class FoodCatalogService(
         {
             foodItem.Category = request.Category.Value;
         }
+        foodItem.ParentFoodItemId = request.ParentFoodItemId;
 
         var existingAliases = foodItem.Aliases.ToList();
         foreach (var existing in existingAliases)
@@ -436,6 +468,14 @@ public sealed class FoodCatalogService(
         foreach (var item in linkedShoppingItems)
         {
             item.FoodItemId = null;
+        }
+
+        var childItems = await dbContext
+            .FoodItems.Where(f => f.ParentFoodItemId == id)
+            .ToListAsync(cancellationToken);
+        foreach (var child in childItems)
+        {
+            child.ParentFoodItemId = null;
         }
 
         dbContext.FoodItems.Remove(foodItem);
@@ -535,6 +575,20 @@ public sealed class FoodCatalogService(
         if (aliasesToRemove.Count > 0)
         {
             dbContext.FoodItemAliases.RemoveRange(aliasesToRemove);
+        }
+
+        var childrenOfDeleted = await dbContext
+            .FoodItems.Where(f =>
+                f.ParentFoodItemId.HasValue && existingIds.Contains(f.ParentFoodItemId.Value)
+            )
+            .ToListAsync(cancellationToken);
+        foreach (var child in childrenOfDeleted)
+        {
+            child.ParentFoodItemId = null;
+        }
+        foreach (var deleting in foodItems)
+        {
+            deleting.ParentFoodItemId = null;
         }
 
         dbContext.FoodItems.RemoveRange(foodItems);
@@ -997,6 +1051,28 @@ public sealed class FoodCatalogService(
             }
         }
 
+        // Repoint any child food items referencing a merged source before deleting sources
+        var childrenOfSources = await dbContext
+            .FoodItems.Where(f =>
+                f.ParentFoodItemId.HasValue && distinctSourceIds.Contains(f.ParentFoodItemId.Value)
+            )
+            .ToListAsync(cancellationToken);
+        foreach (var child in childrenOfSources)
+        {
+            child.ParentFoodItemId = child.Id == target.Id ? null : target.Id;
+        }
+        if (
+            target.ParentFoodItemId.HasValue
+            && distinctSourceIds.Contains(target.ParentFoodItemId.Value)
+        )
+        {
+            target.ParentFoodItemId = null;
+        }
+        foreach (var src in sources)
+        {
+            src.ParentFoodItemId = null;
+        }
+
         dbContext.FoodItems.RemoveRange(sources);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -1061,4 +1137,612 @@ public sealed class FoodCatalogService(
             addedAliases
         );
     }
+
+    public async Task<FoodCatalogHygieneSummaryDto> GetHygieneSummaryAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var items = await dbContext
+            .FoodItems.AsNoTracking()
+            .Select(f => new
+            {
+                f.Id,
+                f.Name,
+                f.NormalizedName,
+                f.IsPantryStaple,
+                f.Category,
+                f.ParentFoodItemId,
+                ParentFoodItemName = f.ParentFoodItem != null ? f.ParentFoodItem.Name : null,
+                ChildCount = f.ChildFoodItems.Count(),
+                Aliases = f.Aliases.Select(a => a.Alias).ToList(),
+                ReferencedRecipeCount = f
+                    .RecipeIngredients.Select(ri => ri.RecipeId)
+                    .Distinct()
+                    .Count(),
+                ReferencedReplacementCount = f.RecipeIngredients.Count,
+                HasReplacementRefs = false,
+                ReferencedShoppingListItemCount = f.ShoppingListItems.Count(),
+                f.CreatedAt,
+                f.ModifiedAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        var replacementUsedIds = (
+            await dbContext
+                .RecipeIngredientReplacements.AsNoTracking()
+                .Where(r => r.FoodItemId.HasValue)
+                .Select(r => r.FoodItemId!.Value)
+                .Distinct()
+                .ToListAsync(cancellationToken)
+        ).ToHashSet();
+
+        var unusedOrphanCount = items.Count(i =>
+            i.ReferencedRecipeCount == 0
+            && i.ReferencedShoppingListItemCount == 0
+            && i.ChildCount == 0
+            && !replacementUsedIds.Contains(i.Id)
+        );
+        var singleUseCount = items.Count(i => i.ReferencedRecipeCount == 1);
+        var aliasCount = items.Sum(i => i.Aliases.Count);
+
+        var duplicates = await GetDuplicateCandidatesAsync(200, cancellationToken);
+        var stapleSplitCount = duplicates.Count(d => d.IsStapleSplit);
+
+        return new FoodCatalogHygieneSummaryDto(
+            TotalCount: items.Count,
+            UnusedOrphanCount: unusedOrphanCount,
+            SingleUseCount: singleUseCount,
+            SuspectedDuplicateCount: duplicates.Count,
+            StapleSplitCount: stapleSplitCount,
+            AliasCount: aliasCount
+        );
+    }
+
+    public async Task<IReadOnlyList<FoodCatalogDuplicateCandidateDto>> GetDuplicateCandidatesAsync(
+        int limit = 50,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var safeLimit = Math.Clamp(limit, 1, 200);
+        var rawItems = await dbContext
+            .FoodItems.AsNoTracking()
+            .Select(f => new
+            {
+                f.Id,
+                f.Name,
+                f.NormalizedName,
+                f.IsPantryStaple,
+                Category = f.Category ?? FoodCategory.Other,
+                f.ParentFoodItemId,
+                ParentFoodItemName = f.ParentFoodItem != null ? f.ParentFoodItem.Name : null,
+                ChildCount = f.ChildFoodItems.Count(),
+                Aliases = f.Aliases.Select(a => a.Alias).ToList(),
+                ReferencedRecipeCount = f
+                    .RecipeIngredients.Select(ri => ri.RecipeId)
+                    .Distinct()
+                    .Count(),
+                ReferencedShoppingListItemCount = f.ShoppingListItems.Count(),
+                f.CreatedAt,
+                f.ModifiedAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        if (rawItems.Count < 2)
+        {
+            return [];
+        }
+
+        // Load latest dominant catalog embedding vectors when present
+        var dominantModelTag = await dbContext
+            .CatalogEmbeddings.AsNoTracking()
+            .GroupBy(e => e.ModelTag)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.Key)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var vectorsByNormText = new Dictionary<string, float[]>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(dominantModelTag))
+        {
+            var embRows = await dbContext
+                .CatalogEmbeddings.AsNoTracking()
+                .Where(e => e.ModelTag == dominantModelTag)
+                .Select(e => new
+                {
+                    e.NormalizedText,
+                    e.Dimensions,
+                    e.VectorBytes,
+                })
+                .ToListAsync(cancellationToken);
+
+            foreach (var row in embRows)
+            {
+                if (row.Dimensions > 0 && row.VectorBytes.Length == row.Dimensions * sizeof(float))
+                {
+                    vectorsByNormText[row.NormalizedText] = MemoryMarshal
+                        .Cast<byte, float>(row.VectorBytes.AsSpan())
+                        .ToArray();
+                }
+            }
+        }
+
+        var items = rawItems
+            .Select(r =>
+            {
+                var dto = new FoodItemDto(
+                    r.Id,
+                    r.Name,
+                    r.IsPantryStaple,
+                    r.Aliases,
+                    r.ReferencedRecipeCount,
+                    r.CreatedAt,
+                    r.ModifiedAt,
+                    r.ReferencedShoppingListItemCount,
+                    r.Category,
+                    r.ParentFoodItemId,
+                    r.ParentFoodItemName,
+                    r.ChildCount
+                );
+                var embKey = NormalizeEmbeddingLookupKey(r.Name);
+                vectorsByNormText.TryGetValue(embKey, out var vec);
+                var core = ExtractModifierStrippedCore(r.NormalizedName);
+                var tokens = TokenizeFoodName(r.NormalizedName);
+                return new
+                {
+                    Dto = dto,
+                    r.NormalizedName,
+                    Core = core,
+                    Tokens = tokens,
+                    Vector = vec,
+                };
+            })
+            .ToList();
+
+        // Build blocking buckets on tokens + modifier-stripped cores so O(N^2) never runs for 1,600+ items
+        var buckets = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        void AddToBucket(string key, int idx)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return;
+            }
+            if (!buckets.TryGetValue(key, out var list))
+            {
+                list = [];
+                buckets[key] = list;
+            }
+            list.Add(idx);
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (!string.IsNullOrEmpty(item.Core))
+            {
+                AddToBucket($"core:{item.Core}", i);
+            }
+            foreach (var tok in item.Tokens)
+            {
+                if (tok.Length >= 3)
+                {
+                    AddToBucket($"tok:{tok}", i);
+                }
+            }
+        }
+
+        var seenPairs = new HashSet<(int Low, int High)>();
+        var candidates = new List<FoodCatalogDuplicateCandidateDto>();
+
+        void EvaluatePair(int idxA, int idxB, bool requireHighVector)
+        {
+            var lo = Math.Min(idxA, idxB);
+            var hi = Math.Max(idxA, idxB);
+            if (!seenPairs.Add((lo, hi)))
+            {
+                return;
+            }
+
+            var a = items[lo];
+            var b = items[hi];
+
+            // Skip items already modeled in an explicit Shop-As family relationship
+            if (a.Dto.ParentFoodItemId == b.Dto.Id || b.Dto.ParentFoodItemId == a.Dto.Id)
+            {
+                return;
+            }
+
+            var sameCore =
+                !string.IsNullOrEmpty(a.Core)
+                && string.Equals(a.Core, b.Core, StringComparison.Ordinal);
+
+            double? vecCos = null;
+            if (a.Vector is not null && b.Vector is not null && a.Vector.Length == b.Vector.Length)
+            {
+                vecCos = Math.Clamp(DotProduct(a.Vector, b.Vector), 0.0, 1.0);
+            }
+
+            if (requireHighVector)
+            {
+                if (!vecCos.HasValue || vecCos.Value < 0.88)
+                {
+                    return;
+                }
+            }
+
+            var lex = CatalogVectorSearchService.ComputeLexicalSimilarity(
+                a.NormalizedName,
+                b.NormalizedName
+            );
+
+            double score;
+            string reason;
+            if (sameCore)
+            {
+                score = Math.Max(0.93, Math.Max(lex, vecCos ?? 0.0));
+                reason = "Shared base ingredient (modifier variant)";
+            }
+            else if (vecCos.HasValue)
+            {
+                score = Math.Round((0.60 * vecCos.Value) + (0.40 * lex), 4);
+                reason = lex >= 0.72 ? "Semantic & lexical similarity" : "Semantic synonym match";
+            }
+            else
+            {
+                score = Math.Round(lex, 4);
+                reason = "Similar name or pluralization";
+            }
+
+            if (!sameCore && score < 0.72 && (!vecCos.HasValue || vecCos.Value < 0.88))
+            {
+                return;
+            }
+
+            var aWeight = a.Dto.ReferencedRecipeCount + a.Dto.ReferencedShoppingListItemCount;
+            var bWeight = b.Dto.ReferencedRecipeCount + b.Dto.ReferencedShoppingListItemCount;
+            var aIsTarget =
+                aWeight != bWeight ? aWeight > bWeight
+                : a.Dto.IsPantryStaple != b.Dto.IsPantryStaple ? a.Dto.IsPantryStaple
+                : a.Dto.Name.Length != b.Dto.Name.Length ? a.Dto.Name.Length < b.Dto.Name.Length
+                : string.CompareOrdinal(a.NormalizedName, b.NormalizedName) <= 0;
+
+            var target = aIsTarget ? a.Dto : b.Dto;
+            var source = aIsTarget ? b.Dto : a.Dto;
+
+            var isStapleSplit = target.IsPantryStaple != source.IsPantryStaple;
+            var isCategorySplit = target.Category != source.Category;
+
+            if (
+                isStapleSplit
+                && !reason.Contains("staple split", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                reason = $"{reason} · Staple mismatch";
+            }
+
+            candidates.Add(
+                new FoodCatalogDuplicateCandidateDto(
+                    SuggestedTarget: target,
+                    CandidateSource: source,
+                    SimilarityScore: Math.Round(score, 4),
+                    Reason: reason,
+                    IsStapleSplit: isStapleSplit,
+                    IsCategorySplit: isCategorySplit
+                )
+            );
+        }
+
+        // Pass 1: Lexical & modifier-core blocks
+        foreach (var bucket in buckets.Values)
+        {
+            if (bucket.Count < 2 || bucket.Count > 120)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < bucket.Count; i++)
+            {
+                for (var j = i + 1; j < bucket.Count; j++)
+                {
+                    EvaluatePair(bucket[i], bucket[j], requireHighVector: false);
+                }
+            }
+        }
+
+        // Pass 2: Cross-word vector synonym sweep across top 200 most-referenced embedded items
+        var topEmbeddedIndices = items
+            .Select((item, idx) => (Item: item, Index: idx))
+            .Where(x => x.Item.Vector is not null)
+            .OrderByDescending(x => x.Item.Dto.ReferencedRecipeCount)
+            .Take(200)
+            .Select(x => x.Index)
+            .ToList();
+
+        var allEmbeddedIndices = items
+            .Select((item, idx) => (Item: item, Index: idx))
+            .Where(x => x.Item.Vector is not null)
+            .Select(x => x.Index)
+            .ToList();
+
+        foreach (var i in topEmbeddedIndices)
+        {
+            foreach (var j in allEmbeddedIndices)
+            {
+                if (i == j)
+                {
+                    continue;
+                }
+                EvaluatePair(i, j, requireHighVector: true);
+            }
+        }
+
+        return candidates
+            .OrderByDescending(c => c.IsStapleSplit)
+            .ThenByDescending(c => c.SimilarityScore)
+            .ThenByDescending(c =>
+                c.SuggestedTarget.ReferencedRecipeCount + c.CandidateSource.ReferencedRecipeCount
+            )
+            .ThenBy(c => c.SuggestedTarget.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(safeLimit)
+            .ToList();
+    }
+
+    public async Task<BulkUpdateFoodItemsResultDto> BulkUpdateFoodItemsAsync(
+        BulkUpdateFoodItemsRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var distinctIds = (request.FoodItemIds ?? [])
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (distinctIds.Count == 0 || distinctIds.Count > 200)
+        {
+            throw new DomainValidationException(
+                "Provide between 1 and 200 food item IDs for bulk update."
+            );
+        }
+
+        if (request.ClearParentFoodItem && request.ParentFoodItemId.HasValue)
+        {
+            throw new DomainValidationException(
+                "Cannot set and clear ParentFoodItemId in the same request."
+            );
+        }
+
+        if (
+            !request.Category.HasValue
+            && !request.IsPantryStaple.HasValue
+            && !request.ParentFoodItemId.HasValue
+            && !request.ClearParentFoodItem
+        )
+        {
+            throw new DomainValidationException("Specify at least one field to update.");
+        }
+
+        if (request.ParentFoodItemId.HasValue)
+        {
+            var parentId = request.ParentFoodItemId.Value;
+            if (distinctIds.Contains(parentId))
+            {
+                throw new DomainValidationException(
+                    "A food item cannot be assigned as its own parent."
+                );
+            }
+
+            foreach (var itemId in distinctIds)
+            {
+                await ValidateParentFoodItemAsync(itemId, parentId, cancellationToken);
+            }
+        }
+
+        var items = await dbContext
+            .FoodItems.Where(f => distinctIds.Contains(f.Id))
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in items)
+        {
+            if (request.Category.HasValue)
+            {
+                item.Category = request.Category.Value;
+            }
+            if (request.IsPantryStaple.HasValue)
+            {
+                item.IsPantryStaple = request.IsPantryStaple.Value;
+            }
+            if (request.ClearParentFoodItem)
+            {
+                item.ParentFoodItemId = null;
+            }
+            else if (request.ParentFoodItemId.HasValue)
+            {
+                item.ParentFoodItemId = request.ParentFoodItemId.Value;
+            }
+        }
+
+        if (items.Count > 0)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            queueSignal?.NotifyBackgroundWorkAvailable();
+        }
+
+        return new BulkUpdateFoodItemsResultDto(items.Count);
+    }
+
+    public async Task<BulkDeleteFoodItemsResultDto> PurgeUnusedFoodItemsAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var replacementUsedIds = (
+            await dbContext
+                .RecipeIngredientReplacements.AsNoTracking()
+                .Where(r => r.FoodItemId.HasValue)
+                .Select(r => r.FoodItemId!.Value)
+                .Distinct()
+                .ToListAsync(cancellationToken)
+        ).ToHashSet();
+
+        var unusedCandidates = await dbContext
+            .FoodItems.Include(f => f.Aliases)
+            .Where(f =>
+                !f.RecipeIngredients.Any() && !f.ShoppingListItems.Any() && !f.ChildFoodItems.Any()
+            )
+            .ToListAsync(cancellationToken);
+
+        var toDelete = unusedCandidates.Where(f => !replacementUsedIds.Contains(f.Id)).ToList();
+
+        if (toDelete.Count == 0)
+        {
+            return new BulkDeleteFoodItemsResultDto(0, 0, 0, 0);
+        }
+
+        var deleteIds = toDelete.Select(f => f.Id).ToHashSet();
+        var orphansClearingParent = toDelete.Where(f => f.ParentFoodItemId.HasValue).ToList();
+        foreach (var item in orphansClearingParent)
+        {
+            item.ParentFoodItemId = null;
+        }
+
+        await using var tx = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var aliases = toDelete.SelectMany(f => f.Aliases).ToList();
+        if (aliases.Count > 0)
+        {
+            dbContext.FoodItemAliases.RemoveRange(aliases);
+        }
+
+        dbContext.FoodItems.RemoveRange(toDelete);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (tx is not null)
+        {
+            await tx.CommitAsync(cancellationToken);
+        }
+
+        return new BulkDeleteFoodItemsResultDto(toDelete.Count, 0, 0, 0);
+    }
+
+    private async Task ValidateParentFoodItemAsync(
+        Guid? selfId,
+        Guid parentFoodItemId,
+        CancellationToken cancellationToken
+    )
+    {
+        if (selfId.HasValue && selfId.Value == parentFoodItemId)
+        {
+            throw new DomainValidationException(
+                "A food item cannot be set as its own Shop-As parent."
+            );
+        }
+
+        var hierarchy = await dbContext
+            .FoodItems.AsNoTracking()
+            .ToDictionaryAsync(f => f.Id, f => f.ParentFoodItemId, cancellationToken);
+
+        if (!hierarchy.ContainsKey(parentFoodItemId))
+        {
+            throw new DomainValidationException("The selected parent food item does not exist.");
+        }
+
+        if (!selfId.HasValue)
+        {
+            return;
+        }
+
+        var visited = new HashSet<Guid> { selfId.Value };
+        Guid? cursor = parentFoodItemId;
+        while (cursor.HasValue)
+        {
+            if (!visited.Add(cursor.Value))
+            {
+                throw new DomainValidationException(
+                    "Invalid parent food item: assignment would create a circular family hierarchy."
+                );
+            }
+
+            hierarchy.TryGetValue(cursor.Value, out cursor);
+        }
+    }
+
+    private static readonly HashSet<string> FoodVariantModifiers = new(StringComparer.Ordinal)
+    {
+        "unsalted",
+        "salted",
+        "extra",
+        "virgin",
+        "fresh",
+        "freshly",
+        "dried",
+        "dry",
+        "ground",
+        "chopped",
+        "minced",
+        "diced",
+        "sliced",
+        "shredded",
+        "grated",
+        "organic",
+        "large",
+        "medium",
+        "small",
+        "low",
+        "reduced",
+        "sodium",
+        "kosher",
+        "fine",
+        "finely",
+        "coarse",
+        "coarsely",
+        "whole",
+        "raw",
+        "cooked",
+        "canned",
+        "frozen",
+        "crushed",
+        "powdered",
+        "packed",
+        "unbleached",
+        "all-purpose",
+    };
+
+    private static string[] TokenizeFoodName(string normalizedName) =>
+        NonAlphaNumFoodRegex()
+            .Replace(normalizedName.ToLowerInvariant(), " ")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(RecipeUnitAndSectionHelpers.Singularize)
+            .ToArray();
+
+    private static string ExtractModifierStrippedCore(string normalizedName)
+    {
+        var tokens = TokenizeFoodName(normalizedName)
+            .Where(t => !FoodVariantModifiers.Contains(t))
+            .ToArray();
+        return tokens.Length > 0 ? string.Join(' ', tokens) : string.Empty;
+    }
+
+    private static string NormalizeEmbeddingLookupKey(string value)
+    {
+        var collapsed = WhitespaceCollapseFoodRegex().Replace(value.Trim(), " ").ToLowerInvariant();
+        return collapsed.Length > 400 ? collapsed[..400] : collapsed;
+    }
+
+    private static double DotProduct(float[] a, float[] b)
+    {
+        var len = Math.Min(a.Length, b.Length);
+        double sum = 0.0;
+        for (var i = 0; i < len; i++)
+        {
+            sum += a[i] * (double)b[i];
+        }
+        return sum;
+    }
+
+    [GeneratedRegex(@"[^a-z0-9]+", RegexOptions.CultureInvariant)]
+    private static partial Regex NonAlphaNumFoodRegex();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhitespaceCollapseFoodRegex();
 }

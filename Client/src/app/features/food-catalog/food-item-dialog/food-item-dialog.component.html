@@ -75,6 +75,20 @@
       <mat-hint>Used to group shopping lists by store section</mat-hint>
     </mat-form-field>
 
+    <!-- Shop-As Parent Food Family -->
+    <app-searchable-select
+      class="full-width"
+      formControlName="parentFoodItemId"
+      [options]="parentOptions()"
+      [selectedOption]="selectedParentOption()"
+      [maxOptions]="120"
+      [clearable]="true"
+      label="Shop-As Parent Ingredient (Optional)"
+      placeholder="e.g. Egg for Egg Yolk, or Garlic for Roasted Garlic"
+      hint="Consolidates this ingredient under its parent on shopping lists and pantry matching"
+      data-testid="food-item-parent-select"
+    />
+
     <!-- Pantry Staple Toggle -->
     <div class="checkbox-row">
       <mat-checkbox formControlName="isPantryStaple">Always stocked pantry staple</mat-checkbox>

@@ -238,4 +238,55 @@ describe('GenerateShoppingListDialogComponent', () => {
     expect(startLabel()).toBe('Start Date');
     expect(endLabel()).toBe('End Date');
   });
+
+  it('excludes unchecked active candidate consolidation keys from generation request', () => {
+    const garlicCandidate = {
+      ...mockPreview.activeCandidateItems[0],
+      consolidationKey: 'garlic-clove',
+    };
+    const basilCandidate = {
+      ...mockPreview.activeCandidateItems[0],
+      displayName: 'Basil',
+      consolidationKey: 'basil-bunch',
+    };
+    component.preview.set({
+      ...mockPreview,
+      activeCandidateItems: [garlicCandidate, basilCandidate],
+    });
+    fixture.detectChanges();
+
+    component.toggleCandidateSelected(garlicCandidate);
+    expect(component.isCandidateSelected(garlicCandidate)).toBe(false);
+    expect(component.isCandidateSelected(basilCandidate)).toBe(true);
+
+    mockShoppingService.generateFromMealPlan.mockReturnValue(
+      of({
+        shoppingList: {
+          id: 'list-1',
+          name: 'Shopping List',
+          isPinned: true,
+          activeItems: [],
+          checkedItems: [],
+          excludedPantryItems: [],
+          createdAt: '2026-11-02T00:00:00Z',
+          modifiedAt: '2026-11-02T00:00:00Z',
+        },
+        importedMealsCount: 1,
+        skippedDuplicateMealsCount: 0,
+        ignoredLeftoversCount: 0,
+        ignoredNotesCount: 0,
+        activeItemsAffectedCount: 1,
+        excludedPantryItemsCount: 0,
+      }),
+    );
+
+    component.onSubmit();
+
+    expect(mockShoppingService.generateFromMealPlan).toHaveBeenCalledWith(
+      'list-1',
+      expect.objectContaining({
+        excludeConsolidationKeys: ['garlic-clove'],
+      }),
+    );
+  });
 });

@@ -123,4 +123,19 @@ public interface IIngestionService
     );
 
     Task<bool> DiscardJobAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DuplicateUrlMatchDto>> CheckDuplicateUrlsAsync(
+        CheckDuplicateUrlsRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<RevalidateReviewInboxResultDto> RevalidateReviewInboxAsync(
+        RevalidateReviewInboxRequest? request = null,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<BulkIngestionJobActionResultDto> ExecuteBulkJobActionAsync(
+        BulkIngestionJobActionRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

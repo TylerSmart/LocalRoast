@@ -95,12 +95,17 @@ public sealed class ClientSmokeTests : E2ETestBase
         await Page.Locator("mat-button-toggle", new() { HasText = "Metric" }).ClickAsync();
         await Expect(Page.Locator(".ingredient-row")).ToContainTextAsync("946 ml");
 
-        // 7. Verify 360px Mobile Viewport and Bottom Navigation Bar
+        // 7. Verify 360px Mobile Viewport and 4-tab Bottom Navigation Bar
         await Page.SetViewportSizeAsync(360, 640);
         await Expect(Page.Locator("nav.mobile-bottom-nav")).ToBeVisibleAsync();
+        await Expect(Page.Locator("nav.mobile-bottom-nav .mobile-tab")).ToHaveCountAsync(4);
         await Expect(Page.Locator("nav.mobile-bottom-nav a", new() { HasText = "Cookbook" }))
             .ToBeVisibleAsync();
-        await Expect(Page.Locator("nav.mobile-bottom-nav a", new() { HasText = "Catalog" }))
+        await Expect(Page.Locator("nav.mobile-bottom-nav a", new() { HasText = "Meal Plan" }))
+            .ToBeVisibleAsync();
+        await Expect(Page.Locator("nav.mobile-bottom-nav a", new() { HasText = "Shop" }))
+            .ToBeVisibleAsync();
+        await Expect(Page.Locator("nav.mobile-bottom-nav a", new() { HasText = "Ingest" }))
             .ToBeVisibleAsync();
     }
 

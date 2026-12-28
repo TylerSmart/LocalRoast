@@ -1347,3 +1347,109 @@ export function formatIngredientReplacement(
   const prep = cleanedPrep ? ` (${cleanedPrep})` : '';
   return [scaled, rep.displayName].filter(Boolean).join(' ') + prep;
 }
+
+const YIELD_SINGULAR_TO_PLURAL: Record<string, string> = {
+  serving: 'servings',
+  portion: 'portions',
+  cookie: 'cookies',
+  muffin: 'muffins',
+  cupcake: 'cupcakes',
+  brownie: 'brownies',
+  loaf: 'loaves',
+  batch: 'batches',
+  pie: 'pies',
+  tart: 'tarts',
+  cup: 'cups',
+};
+
+const YIELD_PLURAL_TO_SINGULAR: Record<string, string> = Object.fromEntries(
+  Object.entries(YIELD_SINGULAR_TO_PLURAL).map(([s, p]) => [p, s]),
+);
+
+/**
+ * Scales numeric yield strings (e.g. "Makes 12 cookies", "Serves 4", "2 (9-inch) loaves",
+ * "12-16 brownies") while keeping container dimensions like "9-inch" or "8x8" unscaled.
+ */
+export function scaleYieldDisplay(
+  yieldDisplay: string | null | undefined,
+  scaleFactor: number,
+  targetSystem: UnitSystem = 'Original',
+): string | null {
+  if (!yieldDisplay || !yieldDisplay.trim()) {
+    return null;
+  }
+
+  const trimmed = yieldDisplay.trim();
+  if (!Number.isFinite(scaleFactor) || scaleFactor <= 0) {
+    return trimmed;
+  }
+  if (Math.abs(scaleFactor - 1) < 0.005) {
+    return trimmed;
+  }
+
+  let expanded = '';
+  for (const ch of trimmed) {
+    expanded += YIELD_UNICODE_FRACTIONS[ch] ?? ch;
+  }
+
+  const preserved: string[] = [];
+  const stash = (match: string): string => {
+    const idx = preserved.push(match) - 1;
+    return `\uE000${idx}\uE001`;
+  };
+
+  // Preserve baking/pan dimensions & structural references (e.g. "9-inch", "8x8", "season 2")
+  const masked = expanded
+    .replace(/\b(?:season|episode|ep|page|chapter)\s+\d+\b/gi, stash)
+    .replace(
+      /\b\d+(?:\.\d+|\s*\/\s*\d+)?\s*[x×]\s*\d+(?:\.\d+|\s*\/\s*\d+)?(?:\s*-?\s*(?:inch|inches|in|cm|mm))?\b/gi,
+      stash,
+    )
+    .replace(
+      /\b\d+(?:\s+\d+\/\d+|\.\d+|\s*\/\s*\d+)?\s*-\s*(?:inch|inches|in|cm|mm|ounce|oz|pound|lb)\b/gi,
+      stash,
+    )
+    .replace(/\b\d+(?:\.\d+)?\s+(?:inch|inches|cm|mm)(?!\w)/gi, stash);
+
+  const isMetric = targetSystem === 'Metric';
+  const scaled = masked.replace(
+    /(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)([ \t]*[a-zA-Z]+)?/g,
+    (full, numExpr: string, wordSuffix?: string) => {
+      const parsed = parseYieldNumber(numExpr);
+      if (parsed === null || parsed <= 0) {
+        return full;
+      }
+      const nextVal = parsed * scaleFactor;
+      const formatted = formatNumber(nextVal, isMetric);
+
+      if (!wordSuffix) {
+        return formatted;
+      }
+
+      const leadingWsMatch = /^[ \t]*/.exec(wordSuffix);
+      const ws = leadingWsMatch ? leadingWsMatch[0] : '';
+      const word = wordSuffix.slice(ws.length);
+      const lower = word.toLowerCase();
+
+      // Never pluralize connecting words like "to"
+      if (lower === 'to' || lower === 'or') {
+        return `${formatted}${wordSuffix}`;
+      }
+
+      let adjustedWord = word;
+      if (nextVal > 1.05 && YIELD_SINGULAR_TO_PLURAL[lower]) {
+        const rep = YIELD_SINGULAR_TO_PLURAL[lower];
+        adjustedWord =
+          word[0] === word[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
+      } else if (nextVal <= 1.05 && YIELD_PLURAL_TO_SINGULAR[lower]) {
+        const rep = YIELD_PLURAL_TO_SINGULAR[lower];
+        adjustedWord =
+          word[0] === word[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
+      }
+
+      return `${formatted}${ws}${adjustedWord}`;
+    },
+  );
+
+  return scaled.replace(/\uE000(\d+)\uE001/g, (_, idx) => preserved[Number(idx)] ?? '');
+}

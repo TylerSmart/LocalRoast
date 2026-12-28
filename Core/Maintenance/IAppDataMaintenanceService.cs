@@ -18,4 +18,13 @@ public interface IAppDataMaintenanceService
         Guid? importingUserId = null,
         CancellationToken cancellationToken = default
     );
+
+    Task<BackupArchivePreviewDto> PreviewBackupAsync(
+        Stream archiveStream,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<BackfillRecipeTimesResultDto> BackfillRecipeTimesAsync(
+        CancellationToken cancellationToken = default
+    );
 }

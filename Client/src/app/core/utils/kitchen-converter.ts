@@ -431,6 +431,67 @@ export function calculatePanScaling(fromPanId: string, toPanId: string): PanScal
   };
 }
 
+export interface RecipePanDetectionInput {
+  title?: string | null;
+  yieldDisplay?: string | null;
+  notes?: string | null;
+  stepInstructions?: (string | null | undefined)[];
+}
+
+const PAN_MATCH_RULES: readonly { panId: string; pattern: RegExp }[] = [
+  { panId: 'rect-9x13', pattern: /\b9\s*(?:x|×|by)\s*13\b|\bquarter[\s-]sheet\b/i },
+  { panId: 'rect-11x7', pattern: /\b11\s*(?:x|×|by)\s*7\b/i },
+  {
+    panId: 'loaf-8.5x4.5',
+    pattern: /\b(?:8\.5|8\s*1\/2|8½)\s*(?:x|×|by)\s*(?:4\.5|4\s*1\/2|4½)\b/i,
+  },
+  { panId: 'loaf-9x5', pattern: /\b9\s*(?:x|×|by)\s*5\b/i },
+  {
+    panId: 'square-8',
+    pattern: /\b8\s*(?:x|×|by)\s*8\b|\b8[\s-]*(?:inch|in|"|″)\s*square\b/i,
+  },
+  {
+    panId: 'square-9',
+    pattern: /\b9\s*(?:x|×|by)\s*9\b|\b9[\s-]*(?:inch|in|"|″)\s*square\b/i,
+  },
+  { panId: 'bundt-10', pattern: /\bbundt\b|\b12[\s-]*cup\s+tube\b/i },
+  {
+    panId: 'muffin-12',
+    pattern: /\b12[\s-]*cup\s+muffin\b|\bmuffin\s+(?:tin|pan)\b|\bcupcake\s+pan\b/i,
+  },
+  { panId: 'round-10', pattern: /\b10[\s-]*(?:inch|in|"|″)?\s*(?:round|cake\s+pan|springform)\b/i },
+  {
+    panId: 'round-9',
+    pattern:
+      /\b9[\s-]*(?:inch|in|"|″)\s*(?:round|cake\s+pan|pie\s+(?:pan|dish|plate)|springform)\b/i,
+  },
+  {
+    panId: 'round-8',
+    pattern: /\b8[\s-]*(?:inch|in|"|″)\s*(?:round|cake\s+pan|pie\s+(?:pan|dish|plate))\b/i,
+  },
+  { panId: 'round-6', pattern: /\b6[\s-]*(?:inch|in|"|″)\s*(?:round|cake\s+pan)\b/i },
+  { panId: 'loaf-9x5', pattern: /\bloaf\s+pan\b/i },
+  { panId: 'round-10', pattern: /\bspringform\s+pan\b/i },
+];
+
+export function detectBakingPanInRecipe(input: RecipePanDetectionInput): BakingPanOption | null {
+  const haystack = [input.title, input.yieldDisplay, input.notes, ...(input.stepInstructions ?? [])]
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    .join(' \n ');
+
+  if (!haystack) {
+    return null;
+  }
+
+  for (const rule of PAN_MATCH_RULES) {
+    if (rule.pattern.test(haystack)) {
+      return BAKING_PAN_MAP.get(rule.panId) ?? null;
+    }
+  }
+
+  return null;
+}
+
 function matchesAllTokens(haystack: string, tokens: string[]): boolean {
   const lower = haystack.toLowerCase();
   return tokens.every((t) => lower.includes(t));

@@ -1,4 +1,8 @@
-import { Service, computed, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
+import { APP_STORAGE_PREFIX } from '../../../app.branding';
+import { AuthService } from '../auth/auth.service';
+import type { KitchenTimerCloudSync } from './kitchen-timer-cloud-sync';
 
 export type KitchenTimerState = 'running' | 'paused' | 'completed';
 
@@ -163,18 +167,63 @@ function showNotification(timer: ActiveKitchenTimer): void {
   }
 }
 
+const TIMERS_STORAGE_KEY = `${APP_STORAGE_PREFIX}:kitchen-timers`;
+
+function generateUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 @Service()
 export class KitchenTimerService {
+  private readonly http = inject(HttpClient, { optional: true });
+  private readonly authService = inject(AuthService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef, { optional: true });
+
   private tickerId: ReturnType<typeof setInterval> | null = null;
   private alarmLoopId: ReturnType<typeof setInterval> | null = null;
   private gestureRecoveryBound = false;
-  private readonly _timers = signal<ActiveKitchenTimer[]>([]);
+  private cloudSync: KitchenTimerCloudSync | null = null;
+  private cloudSyncPromise: Promise<KitchenTimerCloudSync> | null = null;
+  private readonly _timers = signal<ActiveKitchenTimer[]>(this.loadInitialTimersFromStorage());
   readonly timers = this._timers.asReadonly();
   readonly notificationPermission = signal<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   );
 
   readonly hasCompletedAlert = computed(() => this.timers().some((t) => t.state === 'completed'));
+
+  private readonly onStorageChanged = (event: StorageEvent): void => {
+    if (event.key === TIMERS_STORAGE_KEY) {
+      const restored = this.loadInitialTimersFromStorage();
+      this._timers.set(restored);
+      this.syncActiveLoopsAfterHydration();
+    }
+  };
+
+  constructor() {
+    this.syncActiveLoopsAfterHydration();
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('storage', this.onStorageChanged);
+    }
+
+    this.destroyRef?.onDestroy(() => {
+      this.stopTicker();
+      this.stopAlarmLoop();
+      this.removeGestureRecoveryListeners();
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('storage', this.onStorageChanged);
+      }
+      void this.disconnectRealtime();
+    });
+  }
 
   syncNotificationPermission(): void {
     this.notificationPermission.set(
@@ -209,7 +258,7 @@ export class KitchenTimerService {
     stepNumber: number | null = null,
   ): string {
     unlockAudioContext();
-    const id = `timer-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const id = generateUuid();
     const safeDuration = Math.max(1, durationSeconds);
     const endsAtMs = Date.now() + safeDuration * 1000;
 
@@ -228,6 +277,8 @@ export class KitchenTimerService {
     };
 
     this._timers.update((current) => [...current, timer]);
+    this.saveToStorage();
+    void this.syncUpsertToServer(timer);
     this.ensureTicker();
     this.syncGestureRecovery();
     return id;
@@ -235,48 +286,61 @@ export class KitchenTimerService {
 
   pauseTimer(id: string): void {
     const now = Date.now();
+    let updated: ActiveKitchenTimer | null = null;
     this._timers.update((timers) =>
       timers.map((t) => {
         if (t.id !== id || t.state !== 'running' || !t.endsAtMs) return t;
         const remaining = Math.max(0, Math.ceil((t.endsAtMs - now) / 1000));
-        return {
+        updated = {
           ...t,
           remainingSeconds: remaining,
           endsAtMs: null,
           state: 'paused',
         };
+        return updated;
       }),
     );
+    if (updated) {
+      this.saveToStorage();
+      void this.syncUpsertToServer(updated);
+    }
     this.syncGestureRecovery();
   }
 
   resumeTimer(id: string): void {
     unlockAudioContext();
+    let updated: ActiveKitchenTimer | null = null;
     this._timers.update((timers) =>
       timers.map((t) => {
         if (t.id !== id || t.state !== 'paused') return t;
         const endsAtMs = Date.now() + t.remainingSeconds * 1000;
-        return {
+        updated = {
           ...t,
           endsAtMs,
           completedAtMs: null,
           overtimeSeconds: 0,
           state: 'running',
         };
+        return updated;
       }),
     );
+    if (updated) {
+      this.saveToStorage();
+      void this.syncUpsertToServer(updated);
+    }
     this.ensureTicker();
     this.syncGestureRecovery();
   }
 
   addSeconds(id: string, deltaSeconds = 60): void {
     unlockAudioContext();
+    let updated: ActiveKitchenTimer | null = null;
     this._timers.update((timers) =>
       timers.map((t) => {
         if (t.id !== id) return t;
         const newRemaining = Math.max(0, t.remainingSeconds + deltaSeconds);
         const endsAtMs = Date.now() + newRemaining * 1000;
-        return {
+        updated = {
           ...t,
           remainingSeconds: newRemaining,
           endsAtMs,
@@ -284,18 +348,24 @@ export class KitchenTimerService {
           overtimeSeconds: 0,
           state: 'running',
         };
+        return updated;
       }),
     );
+    if (updated) {
+      this.saveToStorage();
+      void this.syncUpsertToServer(updated);
+    }
     this.syncAlarmLoop();
     this.ensureTicker();
     this.syncGestureRecovery();
   }
 
   resetTimer(id: string): void {
+    let updated: ActiveKitchenTimer | null = null;
     this._timers.update((timers) =>
       timers.map((t) => {
         if (t.id !== id) return t;
-        return {
+        updated = {
           ...t,
           remainingSeconds: t.totalDurationSeconds,
           endsAtMs: null,
@@ -303,8 +373,13 @@ export class KitchenTimerService {
           overtimeSeconds: 0,
           state: 'paused',
         };
+        return updated;
       }),
     );
+    if (updated) {
+      this.saveToStorage();
+      void this.syncUpsertToServer(updated);
+    }
     this.syncAlarmLoop();
     this.syncGestureRecovery();
   }
@@ -312,11 +387,12 @@ export class KitchenTimerService {
   restartTimer(id: string): void {
     unlockAudioContext();
     const now = Date.now();
+    let updated: ActiveKitchenTimer | null = null;
     this._timers.update((timers) =>
       timers.map((t) => {
         if (t.id !== id) return t;
         const endsAtMs = now + t.totalDurationSeconds * 1000;
-        return {
+        updated = {
           ...t,
           remainingSeconds: t.totalDurationSeconds,
           endsAtMs,
@@ -324,8 +400,13 @@ export class KitchenTimerService {
           overtimeSeconds: 0,
           state: 'running',
         };
+        return updated;
       }),
     );
+    if (updated) {
+      this.saveToStorage();
+      void this.syncUpsertToServer(updated);
+    }
     this.syncAlarmLoop();
     this.ensureTicker();
     this.syncGestureRecovery();
@@ -337,15 +418,167 @@ export class KitchenTimerService {
 
   dismissTimer(id: string): void {
     this._timers.update((timers) => timers.filter((t) => t.id !== id));
+    this.saveToStorage();
+    void this.syncDeleteOnServer(id);
     this.syncAlarmLoop();
     this.syncGestureRecovery();
   }
 
   clearAll(): void {
     this._timers.set([]);
+    this.saveToStorage();
     this.stopTicker();
     this.stopAlarmLoop();
     this.removeGestureRecoveryListeners();
+  }
+
+  async syncFromServer(): Promise<void> {
+    if (!this.http || !this.authService?.token()) {
+      return;
+    }
+    const sync = await this.getCloudSync();
+    await sync.syncFromServer(
+      this.http,
+      () => this._timers(),
+      (timers) => this.applyExternalTimers(timers),
+      () => Boolean(this.authService?.token()),
+    );
+  }
+
+  async connectRealtime(): Promise<void> {
+    if (!this.http || !this.authService?.token()) {
+      return;
+    }
+    const sync = await this.getCloudSync();
+    await sync.connectRealtime(
+      this.http,
+      () => this.authService?.token() ?? null,
+      () => this._timers(),
+      (timers) => this.applyExternalTimers(timers),
+    );
+  }
+
+  async disconnectRealtime(): Promise<void> {
+    if (this.cloudSync) {
+      await this.cloudSync.disconnectRealtime();
+    }
+  }
+
+  private applyExternalTimers(timers: ActiveKitchenTimer[]): void {
+    this._timers.set(timers);
+    this.saveToStorage();
+    this.syncActiveLoopsAfterHydration();
+  }
+
+  private async getCloudSync(): Promise<KitchenTimerCloudSync> {
+    if (this.cloudSync) {
+      return this.cloudSync;
+    }
+    if (!this.cloudSyncPromise) {
+      this.cloudSyncPromise = import('./kitchen-timer-cloud-sync').then((m) => {
+        this.cloudSync = new m.KitchenTimerCloudSync();
+        return this.cloudSync;
+      });
+    }
+    return this.cloudSyncPromise;
+  }
+
+  private syncUpsertToServer(timer: ActiveKitchenTimer): void {
+    if (!this.http || !this.authService?.token()) {
+      return;
+    }
+    void this.getCloudSync().then((sync) =>
+      sync.upsertTimer(this.http!, timer, () => Boolean(this.authService?.token())),
+    );
+  }
+
+  private syncDeleteOnServer(id: string): void {
+    if (!this.http || !this.authService?.token()) {
+      return;
+    }
+    void this.getCloudSync().then((sync) =>
+      sync.deleteTimer(this.http!, id, () => Boolean(this.authService?.token())),
+    );
+  }
+
+  private loadInitialTimersFromStorage(): ActiveKitchenTimer[] {
+    if (typeof localStorage === 'undefined') {
+      return [];
+    }
+
+    try {
+      const raw = localStorage.getItem(TIMERS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const now = Date.now();
+      return (parsed as ActiveKitchenTimer[]).map((timer) =>
+        this.reconcileHydratedTimer(timer, now),
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  private reconcileHydratedTimer(timer: ActiveKitchenTimer, now: number): ActiveKitchenTimer {
+    if (timer.state === 'running' && timer.endsAtMs !== null) {
+      const remainingMs = timer.endsAtMs - now;
+      if (remainingMs <= 0) {
+        const doneAt = timer.endsAtMs;
+        return {
+          ...timer,
+          remainingSeconds: 0,
+          endsAtMs: null,
+          completedAtMs: doneAt,
+          overtimeSeconds: Math.max(0, Math.floor((now - doneAt) / 1000)),
+          state: 'completed',
+        };
+      }
+      return {
+        ...timer,
+        remainingSeconds: Math.ceil(remainingMs / 1000),
+      };
+    }
+
+    if (timer.state === 'completed') {
+      const doneAt = timer.completedAtMs ?? now;
+      return {
+        ...timer,
+        completedAtMs: doneAt,
+        overtimeSeconds: Math.max(0, Math.floor((now - doneAt) / 1000)),
+      };
+    }
+
+    return timer;
+  }
+
+  private saveToStorage(): void {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+
+    try {
+      const current = this._timers();
+      if (current.length === 0) {
+        localStorage.removeItem(TIMERS_STORAGE_KEY);
+      } else {
+        localStorage.setItem(TIMERS_STORAGE_KEY, JSON.stringify(current));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private syncActiveLoopsAfterHydration(): void {
+    const timers = this._timers();
+    const needsTicker = timers.some((t) => t.state === 'running' || t.state === 'completed');
+    if (needsTicker) {
+      this.ensureTicker();
+    } else {
+      this.stopTicker();
+    }
+    this.syncAlarmLoop();
+    this.syncGestureRecovery();
   }
 
   private ensureTicker(): void {
@@ -482,6 +715,7 @@ export class KitchenTimerService {
     });
 
     if (newlyCompleted) {
+      this.saveToStorage();
       this.syncAlarmLoop();
     }
 

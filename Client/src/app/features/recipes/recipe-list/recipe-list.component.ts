@@ -12,6 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -25,11 +26,16 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
+import { APP_STORAGE_PREFIX } from '../../../app.branding';
 import {
+  BulkRecipeOrganizationResultDto,
   RecipeDifficulty,
   RecipeQueryParameters,
+  RecipeSortBy,
+  RecipeSortDirection,
   RecipeStatus,
   RecipeSummaryDto,
+  SourceBookOptionDto,
 } from '../../../core/models/recipe.models';
 import {
   AllTagCategories,
@@ -40,6 +46,7 @@ import {
 } from '../../../core/models/taxonomy.models';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import { formatMinutes } from '../../../core/utils/culinary-math';
 import {
@@ -68,6 +75,7 @@ import { TagDialogComponent, TagDialogData } from '../tag-dialog/tag-dialog.comp
     RouterLink,
     MatCardModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
@@ -123,6 +131,7 @@ export class RecipeListComponent implements OnInit {
   private readonly authService = inject(AuthService);
   readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private readonly taxonomyService = inject(TaxonomyService);
+  private readonly foodCatalogService = inject(FoodCatalogService, { optional: true });
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
@@ -132,6 +141,8 @@ export class RecipeListComponent implements OnInit {
   protected readonly recipes = signal<RecipeSummaryDto[]>([]);
   protected readonly collections = signal<CollectionDto[]>([]);
   protected readonly tags = signal<TagDto[]>([]);
+  protected readonly sourceBooks = signal<SourceBookOptionDto[]>([]);
+  protected readonly selectedFoodItemLabel = signal<string | null>(null);
 
   protected readonly tagOptions = computed<SearchableSelectOption[]>(() =>
     this.tags().map((t) => ({
@@ -141,10 +152,22 @@ export class RecipeListComponent implements OnInit {
     })),
   );
 
+  protected readonly sortOptions: readonly { value: RecipeSortBy; label: string }[] = [
+    { value: 'Relevance', label: 'Pinned & Recent' },
+    { value: 'ModifiedAt', label: 'Recently Updated' },
+    { value: 'Title', label: 'Title (A-Z)' },
+    { value: 'TotalTimeMinutes', label: 'Total Time' },
+    { value: 'ActiveTimeMinutes', label: 'Active Time' },
+    { value: 'AverageRating', label: 'Highest Rated' },
+    { value: 'TimesCooked', label: 'Most Cooked' },
+    { value: 'CreatedAt', label: 'Newest Added' },
+  ];
+
   protected readonly searchQuery = signal<string>('');
   protected readonly selectedStatus = signal<RecipeStatus | 'All'>('Published');
   protected readonly selectedDifficulty = signal<RecipeDifficulty | 'All'>('All');
   protected readonly maxTimeMinutes = signal<number | null>(null);
+  protected readonly maxActiveTimeMinutes = signal<number | null>(null);
   protected readonly currentPage = signal<number>(1);
   protected readonly pageSize = signal<number>(24);
   protected readonly totalCount = signal<number>(0);
@@ -156,11 +179,21 @@ export class RecipeListComponent implements OnInit {
   private observer: IntersectionObserver | null = null;
   protected readonly selectedCollectionId = signal<string | null>(null);
   protected readonly selectedTagIds = signal<string[]>([]);
+  protected readonly selectedFoodItemId = signal<string | null>(null);
+  protected readonly selectedSourceBook = signal<string | null>(null);
+  protected readonly sortBy = signal<RecipeSortBy>('Relevance');
+  protected readonly sortDirection = signal<RecipeSortDirection>('Desc');
   protected readonly forgottenFavoritesOnly = signal<boolean>(false);
+  protected readonly neverCookedOnly = signal<boolean>(false);
   protected readonly minRating = signal<number | null>(null);
   protected readonly filtersExpanded = signal<boolean>(false);
   protected readonly tagsManagerExpanded = signal<boolean>(false);
   protected readonly tagManagerSearch = signal<string>('');
+  protected readonly bulkSelectionMode = signal<boolean>(false);
+  protected readonly selectedRecipeIds = signal<Set<string>>(new Set());
+  protected readonly selectedRecipeCount = computed(() => this.selectedRecipeIds().size);
+  private readonly viewModeStorageKey = `${APP_STORAGE_PREFIX}:cookbook-view-mode`;
+  protected readonly viewMode = signal<'grid' | 'compact'>(this.readInitialViewMode());
   protected readonly maxVisibleCardTags = 4;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private tagFilterTimer: ReturnType<typeof setTimeout> | null = null;
@@ -182,8 +215,12 @@ export class RecipeListComponent implements OnInit {
     if (this.selectedStatus() !== 'Published') count++;
     if (this.selectedDifficulty() !== 'All') count++;
     if (this.maxTimeMinutes() !== null) count++;
+    if (this.maxActiveTimeMinutes() !== null) count++;
     if (this.selectedTagIds().length > 0) count++;
+    if (this.selectedSourceBook() !== null) count++;
+    if (this.selectedFoodItemId() !== null) count++;
     if (this.forgottenFavoritesOnly()) count++;
+    if (this.neverCookedOnly()) count++;
     if (this.minRating() !== null) count++;
     return count;
   });
@@ -194,9 +231,14 @@ export class RecipeListComponent implements OnInit {
       this.selectedStatus() !== 'Published' ||
       this.selectedDifficulty() !== 'All' ||
       this.maxTimeMinutes() !== null ||
+      this.maxActiveTimeMinutes() !== null ||
       this.selectedCollectionId() !== null ||
       this.selectedTagIds().length > 0 ||
+      this.selectedSourceBook() !== null ||
+      this.selectedFoodItemId() !== null ||
       this.forgottenFavoritesOnly() ||
+      this.neverCookedOnly() ||
+      this.sortBy() !== 'Relevance' ||
       this.minRating() !== null
     );
   });
@@ -229,6 +271,14 @@ export class RecipeListComponent implements OnInit {
         remove: () => this.onMaxTimeChange(null),
       });
     }
+    const maxActive = this.maxActiveTimeMinutes();
+    if (maxActive !== null) {
+      chips.push({
+        key: 'maxActive',
+        label: `Active <= ${maxActive}m`,
+        remove: () => this.onMaxActiveTimeChange(null),
+      });
+    }
     const rating = this.minRating();
     if (rating !== null) {
       chips.push({
@@ -237,12 +287,35 @@ export class RecipeListComponent implements OnInit {
         remove: () => this.onMinRatingChange(null),
       });
     }
+    const sourceBook = this.selectedSourceBook();
+    if (sourceBook) {
+      chips.push({
+        key: 'sourceBook',
+        label: `Book: ${sourceBook}`,
+        remove: () => this.onSourceBookChange(null),
+      });
+    }
+    const foodItemId = this.selectedFoodItemId();
+    if (foodItemId) {
+      chips.push({
+        key: 'foodItem',
+        label: `Ingredient: ${this.selectedFoodItemLabel() ?? 'Selected item'}`,
+        remove: () => this.onFoodItemFilterClear(),
+      });
+    }
     const tagMap = new Map(this.tags().map((t) => [t.id, t.name]));
     for (const tagId of this.selectedTagIds()) {
       chips.push({
         key: `tag-${tagId}`,
         label: tagMap.get(tagId) ?? 'Tag',
         remove: () => this.onTagSelectionChange(this.selectedTagIds().filter((id) => id !== tagId)),
+      });
+    }
+    if (this.neverCookedOnly()) {
+      chips.push({
+        key: 'neverCooked',
+        label: 'Never Cooked',
+        remove: () => this.toggleNeverCooked(),
       });
     }
     if (this.forgottenFavoritesOnly()) {
@@ -290,10 +363,33 @@ export class RecipeListComponent implements OnInit {
       'All',
     );
     const nextMaxTime = parsePositiveIntParam(params.get('maxTime'));
+    const nextMaxActiveTime = parsePositiveIntParam(params.get('maxActiveTime'));
     const nextMinRating = parsePositiveFloatParam(params.get('minRating'));
     const nextCollectionId = params.get('collectionId')?.trim() || null;
     const nextTagIds = parseStringListParam(params.get('tags'));
+    const nextFoodItemId = params.get('foodItemId')?.trim() || null;
+    const nextSourceBook = params.get('sourceBook')?.trim() || null;
+    const nextSortBy = parseEnumParam<RecipeSortBy>(
+      params.get('sort'),
+      [
+        'Relevance',
+        'ModifiedAt',
+        'Title',
+        'TotalTimeMinutes',
+        'ActiveTimeMinutes',
+        'AverageRating',
+        'TimesCooked',
+        'CreatedAt',
+      ] as const,
+      'Relevance',
+    );
+    const nextSortDir = parseEnumParam<RecipeSortDirection>(
+      params.get('dir'),
+      ['Desc', 'Asc'] as const,
+      nextSortBy === 'Title' ? 'Asc' : 'Desc',
+    );
     const nextForgotten = parseBooleanFlagParam(params.get('forgotten'));
+    const nextNeverCooked = parseBooleanFlagParam(params.get('neverCooked'));
     const parsedPage = parsePositiveIntParam(params.get('page'));
     const targetPage = parsedPage !== null ? Math.min(parsedPage, 20) : 1;
 
@@ -311,10 +407,16 @@ export class RecipeListComponent implements OnInit {
       this.selectedStatus() !== nextStatus ||
       this.selectedDifficulty() !== nextDifficulty ||
       this.maxTimeMinutes() !== nextMaxTime ||
+      this.maxActiveTimeMinutes() !== nextMaxActiveTime ||
       this.minRating() !== nextMinRating ||
       this.selectedCollectionId() !== nextCollectionId ||
+      this.selectedFoodItemId() !== nextFoodItemId ||
+      this.selectedSourceBook() !== nextSourceBook ||
+      this.sortBy() !== nextSortBy ||
+      this.sortDirection() !== nextSortDir ||
       tagsDiffer ||
       this.forgottenFavoritesOnly() !== nextForgotten ||
+      this.neverCookedOnly() !== nextNeverCooked ||
       this.currentPage() !== targetPage;
 
     if (!this.initializedFromRoute || changed) {
@@ -324,29 +426,65 @@ export class RecipeListComponent implements OnInit {
       this.selectedStatus.set(nextStatus);
       this.selectedDifficulty.set(nextDifficulty);
       this.maxTimeMinutes.set(nextMaxTime);
+      this.maxActiveTimeMinutes.set(nextMaxActiveTime);
       this.minRating.set(nextMinRating);
       this.selectedCollectionId.set(nextCollectionId);
+      if (this.selectedFoodItemId() !== nextFoodItemId) {
+        this.selectedFoodItemId.set(nextFoodItemId);
+        this.resolveSelectedFoodItemLabel(nextFoodItemId);
+      }
+      this.selectedSourceBook.set(nextSourceBook);
+      this.sortBy.set(nextSortBy);
+      this.sortDirection.set(nextSortDir);
       if (!this.initializedFromRoute || this.tagFilterTimer === null) {
         this.selectedTagIds.set(nextTagIds);
       }
       this.forgottenFavoritesOnly.set(nextForgotten);
+      this.neverCookedOnly.set(nextNeverCooked);
       this.currentPage.set(targetPage);
     }
 
     return { changed, targetPage };
   }
 
+  private resolveSelectedFoodItemLabel(foodItemId: string | null): void {
+    if (!foodItemId || !this.foodCatalogService) {
+      this.selectedFoodItemLabel.set(null);
+      return;
+    }
+    this.foodCatalogService.getFoodItemById?.(foodItemId)?.subscribe({
+      next: (item) => {
+        if (this.selectedFoodItemId() === foodItemId) {
+          this.selectedFoodItemLabel.set(item.name);
+        }
+      },
+      error: () => {
+        this.selectedFoodItemLabel.set(null);
+      },
+    });
+  }
+
   private syncQueryParams(): void {
     const trimmedSearch = this.searchQuery().trim();
+    const defaultDir: RecipeSortDirection = this.sortBy() === 'Title' ? 'Asc' : 'Desc';
     const queryParams: Record<string, string | number | null> = {
       q: trimmedSearch || null,
       status: this.selectedStatus() !== 'Published' ? this.selectedStatus() : null,
       difficulty: this.selectedDifficulty() !== 'All' ? this.selectedDifficulty() : null,
       maxTime: this.maxTimeMinutes(),
+      maxActiveTime: this.maxActiveTimeMinutes(),
       minRating: this.minRating(),
       collectionId: this.selectedCollectionId(),
+      foodItemId: this.selectedFoodItemId(),
+      sourceBook: this.selectedSourceBook(),
+      sort: this.sortBy() !== 'Relevance' ? this.sortBy() : null,
+      dir:
+        this.sortBy() !== 'Relevance' && this.sortDirection() !== defaultDir
+          ? this.sortDirection()
+          : null,
       tags: serializeStringListParam(this.selectedTagIds()),
       forgotten: this.forgottenFavoritesOnly() ? '1' : null,
+      neverCooked: this.neverCookedOnly() ? '1' : null,
       page: this.currentPage() > 1 ? this.currentPage() : null,
     };
 
@@ -371,6 +509,9 @@ export class RecipeListComponent implements OnInit {
     this.taxonomyService.getTags().subscribe({
       next: (tgs) => this.tags.set(tgs),
     });
+    this.recipeService.getSourceBooks?.()?.subscribe({
+      next: (books) => this.sourceBooks.set(books ?? []),
+    });
   }
 
   private buildQueryParams(page: number): RecipeQueryParameters {
@@ -389,14 +530,30 @@ export class RecipeListComponent implements OnInit {
     if (this.maxTimeMinutes() !== null) {
       params.maxTotalTimeMinutes = this.maxTimeMinutes();
     }
+    if (this.maxActiveTimeMinutes() !== null) {
+      params.maxActiveTimeMinutes = this.maxActiveTimeMinutes();
+    }
     if (this.selectedCollectionId()) {
       params.collectionId = this.selectedCollectionId();
     }
     if (this.selectedTagIds().length > 0) {
       params.tagIds = this.selectedTagIds();
     }
+    if (this.selectedFoodItemId()) {
+      params.foodItemId = this.selectedFoodItemId();
+    }
+    if (this.selectedSourceBook()) {
+      params.sourceBookTitle = this.selectedSourceBook();
+    }
+    if (this.sortBy() !== 'Relevance') {
+      params.sortBy = this.sortBy();
+      params.sortDirection = this.sortDirection();
+    }
     if (this.forgottenFavoritesOnly()) {
       params.forgottenFavoritesOnly = true;
+    }
+    if (this.neverCookedOnly()) {
+      params.neverCookedOnly = true;
     }
     if (this.minRating() !== null) {
       params.minRating = this.minRating();
@@ -574,9 +731,178 @@ export class RecipeListComponent implements OnInit {
     this.loadRecipes();
   }
 
+  toggleNeverCooked(): void {
+    this.neverCookedOnly.update((v) => !v);
+    this.loadRecipes();
+  }
+
   onMinRatingChange(val: number | null): void {
     this.minRating.set(val);
     this.loadRecipes();
+  }
+
+  onMaxActiveTimeChange(minutes: number | null): void {
+    this.maxActiveTimeMinutes.set(minutes);
+    this.loadRecipes();
+  }
+
+  onSourceBookChange(bookTitle: string | null): void {
+    this.selectedSourceBook.set(bookTitle);
+    this.loadRecipes();
+  }
+
+  onFoodItemFilterClear(): void {
+    this.selectedFoodItemId.set(null);
+    this.selectedFoodItemLabel.set(null);
+    this.loadRecipes();
+  }
+
+  onSortByChange(nextSort: RecipeSortBy): void {
+    this.sortBy.set(nextSort);
+    this.sortDirection.set(nextSort === 'Title' ? 'Asc' : 'Desc');
+    this.loadRecipes();
+  }
+
+  toggleSortDirection(): void {
+    this.sortDirection.update((dir) => (dir === 'Asc' ? 'Desc' : 'Asc'));
+    this.loadRecipes();
+  }
+
+  onCardCollectionClick(collectionId: string, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectCollection(this.selectedCollectionId() === collectionId ? null : collectionId);
+  }
+
+  onCardTagClick(tagId: string, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const current = this.selectedTagIds();
+    const next = current.includes(tagId)
+      ? current.filter((id) => id !== tagId)
+      : [...current, tagId];
+    this.selectedTagIds.set(next);
+    this.loadRecipes();
+  }
+
+  togglePinCollection(collection: CollectionDto, event: Event): void {
+    event.stopPropagation();
+    const nextPinned = !collection.isPinned;
+    this.taxonomyService
+      .updateCollection(collection.id, {
+        name: collection.name,
+        description: collection.description,
+        sortOrder: collection.sortOrder,
+        isPinned: nextPinned,
+      })
+      .subscribe({
+        next: (updated) => {
+          this.collections.update((prev) =>
+            prev
+              .map((c) => (c.id === updated.id ? updated : c))
+              .sort(
+                (a, b) =>
+                  Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) ||
+                  a.sortOrder - b.sortOrder ||
+                  a.name.localeCompare(b.name),
+              ),
+          );
+          this.loadRecipes();
+          this.snackBar.open(
+            nextPinned ? `Pinned "${collection.name}" to top` : `Unpinned "${collection.name}"`,
+            'Close',
+            { duration: 2500 },
+          );
+        },
+        error: (err: { error?: { detail?: string; title?: string } }) => {
+          this.snackBar.open(
+            err?.error?.detail || err?.error?.title || 'Failed to update collection pin.',
+            'Close',
+            { duration: 4000 },
+          );
+        },
+      });
+  }
+
+  async openSurpriseMeDialog(): Promise<void> {
+    const { RecipeRandomizerDialogComponent } =
+      await import('../../meal-plans/recipe-randomizer-dialog/recipe-randomizer-dialog.component');
+    this.dialog.open(RecipeRandomizerDialogComponent, {
+      width: '620px',
+      maxWidth: '95vw',
+      data: {
+        initialCollectionId: this.selectedCollectionId() ?? undefined,
+        initialTagIds: this.selectedTagIds().length > 0 ? this.selectedTagIds() : undefined,
+        initialMaxTotalTimeMinutes: this.maxTimeMinutes() ?? undefined,
+        initialMaxActiveTimeMinutes: this.maxActiveTimeMinutes() ?? undefined,
+        initialDifficulty:
+          this.selectedDifficulty() !== 'All'
+            ? (this.selectedDifficulty() as RecipeDifficulty)
+            : undefined,
+        initialForgottenFavoritesOnly: this.forgottenFavoritesOnly() || undefined,
+        initialNeverCookedOnly: this.neverCookedOnly() || undefined,
+      },
+    });
+  }
+
+  toggleBulkSelectionMode(): void {
+    this.bulkSelectionMode.update((v) => !v);
+    if (!this.bulkSelectionMode()) {
+      this.selectedRecipeIds.set(new Set());
+    }
+  }
+
+  isRecipeSelected(recipeId: string): boolean {
+    return this.selectedRecipeIds().has(recipeId);
+  }
+
+  toggleRecipeSelected(recipeId: string, checked: boolean): void {
+    this.selectedRecipeIds.update((prev) => {
+      const next = new Set(prev);
+      if (checked) {
+        next.add(recipeId);
+      } else {
+        next.delete(recipeId);
+      }
+      return next;
+    });
+  }
+
+  selectAllLoadedRecipes(): void {
+    this.selectedRecipeIds.set(new Set(this.recipes().map((r) => r.id)));
+  }
+
+  clearBulkSelection(): void {
+    this.selectedRecipeIds.set(new Set());
+  }
+
+  async openBulkOrganizeDialog(): Promise<void> {
+    const ids = Array.from(this.selectedRecipeIds());
+    if (ids.length === 0) return;
+
+    const { BulkOrganizeRecipesDialogComponent } =
+      await import('../bulk-organize-recipes-dialog/bulk-organize-recipes-dialog.component');
+    const ref = this.dialog.open(BulkOrganizeRecipesDialogComponent, {
+      width: '540px',
+      maxWidth: '95vw',
+      data: {
+        recipeIds: ids,
+        collections: this.collections(),
+        tags: this.tags(),
+      },
+    });
+
+    ref.afterClosed().subscribe((result?: BulkRecipeOrganizationResultDto) => {
+      if (result) {
+        this.selectedRecipeIds.set(new Set());
+        this.bulkSelectionMode.set(false);
+        this.loadTaxonomy();
+        this.loadRecipes(this.currentPage(), false);
+        this.snackBar.open(`Updated organization on ${result.updatedCount} recipe(s).`, 'Close', {
+          duration: 3500,
+        });
+      }
+    });
   }
 
   clearFilters(): void {
@@ -584,9 +910,16 @@ export class RecipeListComponent implements OnInit {
     this.selectedStatus.set('Published');
     this.selectedDifficulty.set('All');
     this.maxTimeMinutes.set(null);
+    this.maxActiveTimeMinutes.set(null);
     this.selectedCollectionId.set(null);
     this.selectedTagIds.set([]);
+    this.selectedFoodItemId.set(null);
+    this.selectedFoodItemLabel.set(null);
+    this.selectedSourceBook.set(null);
+    this.sortBy.set('Relevance');
+    this.sortDirection.set('Desc');
     this.forgottenFavoritesOnly.set(false);
+    this.neverCookedOnly.set(false);
     this.minRating.set(null);
     this.loadRecipes();
   }
@@ -744,8 +1077,99 @@ export class RecipeListComponent implements OnInit {
     this.loadRecipes();
   }
 
+  protected setViewMode(mode: 'grid' | 'compact'): void {
+    this.viewMode.set(mode);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(this.viewModeStorageKey, mode);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private readInitialViewMode(): 'grid' | 'compact' {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const stored = window.localStorage.getItem(this.viewModeStorageKey);
+        if (stored === 'compact' || stored === 'grid') {
+          return stored;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'grid';
+  }
+
+  protected getRecipeTintIndex(recipe: RecipeSummaryDto): number {
+    const key = recipe.tags[0]?.category || recipe.title;
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      hash = (hash * 31 + key.charCodeAt(i)) | 0;
+    }
+    return Math.abs(hash) % 5;
+  }
+
+  protected getRecipePlaceholderIcon(recipe: RecipeSummaryDto): string {
+    const cat = recipe.tags[0]?.category;
+    switch (cat) {
+      case 'Cuisine':
+        return 'public';
+      case 'Dietary':
+        return 'eco';
+      case 'Protein':
+        return 'lunch_dining';
+      case 'Equipment':
+        return 'skillet';
+      case 'Occasion':
+        return 'celebration';
+      case 'MealPrep':
+        return 'inventory_2';
+      default:
+        return 'restaurant_menu';
+    }
+  }
+
   onMaxTimeChange(minutes: number | null): void {
     this.maxTimeMinutes.set(minutes);
     this.loadRecipes();
+  }
+
+  protected exportCookbook(format: 'markdown' | 'printable'): void {
+    const collectionId = this.selectedCollectionId();
+    const request$ =
+      format === 'markdown'
+        ? this.recipeService.exportCookbookMarkdown(collectionId)
+        : this.recipeService.exportCookbookPrintable(collectionId);
+
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (blob) => {
+        const ext = format === 'markdown' ? 'md' : 'html';
+        const filename = `localroast-cookbook.${ext}`;
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        try {
+          anchor.click();
+        } finally {
+          document.body.removeChild(anchor);
+          URL.revokeObjectURL(url);
+        }
+        this.snackBar.open(
+          format === 'markdown'
+            ? 'Cookbook Markdown exported.'
+            : 'Printable cookbook HTML exported.',
+          'Close',
+          { duration: 3000 },
+        );
+      },
+      error: () => {
+        this.snackBar.open('Failed to export cookbook.', 'Close', { duration: 4000 });
+      },
+    });
   }
 }

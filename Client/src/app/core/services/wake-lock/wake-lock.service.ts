@@ -1,6 +1,6 @@
 import { Service, signal } from '@angular/core';
 
-export type WakeLockStatus = 'active' | 'unsupported' | 'released';
+export type WakeLockStatus = 'active' | 'unsupported' | 'blocked' | 'released';
 
 @Service()
 export class WakeLockService {
@@ -16,6 +16,11 @@ export class WakeLockService {
   };
 
   async acquire(): Promise<void> {
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      this._status.set('blocked');
+      return;
+    }
+
     if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) {
       this._status.set('unsupported');
       return;
@@ -48,7 +53,7 @@ export class WakeLockService {
         this.sentinel = null;
       });
     } catch {
-      this._status.set('unsupported');
+      this._status.set('blocked');
     }
   }
 }

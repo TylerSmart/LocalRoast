@@ -54,4 +54,22 @@ public interface IMealPlanService
         ApplyDraftMealPlanRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<RolloverOnDeckResultDto> RolloverOnDeckAsync(
+        RolloverOnDeckRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<MealPlanEntryDto?> SetEntryCompletionAsync(
+        Guid id,
+        SetMealPlanEntryCompletionRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<UpcomingPrepCuesDto> GetUpcomingPrepCuesAsync(
+        DateOnly targetDate,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<int> ProcessDuePrepRemindersAsync(CancellationToken cancellationToken = default);
 }

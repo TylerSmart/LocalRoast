@@ -55,15 +55,24 @@ import {
   formatIngredientReplacement,
   formatTimerDisplay,
   scaleIngredient,
+  scaleYieldDisplay,
   stripOuterParentheses,
 } from '../../../core/utils/culinary-math';
 import { renderScaledInstruction } from '../../../core/utils/step-instruction';
+import {
+  formatDimensionDisplay,
+  formatTemperatureDisplay,
+  parseStepInstruction,
+  shouldShowTimerLabel,
+} from '../../../core/utils/step-token-parser';
+import { StepDimensionToken, StepTemperatureToken } from '../../../core/models/step-token.models';
 import {
   parseEnumParam,
   parseOneBasedIndexSetParam,
   parsePositiveFloatParam,
   parsePositiveIntParam,
   parsePositiveIntSetParam,
+  parseStringListParam,
   queryParamsMatch,
   serializePositiveIntsParam,
   serializeZeroBasedIndicesParam,
@@ -74,12 +83,30 @@ import {
 } from '../../../core/utils/section-grouping';
 import { createIngredientHighlightController } from '../../../core/utils/ingredient-highlight';
 import { StepInstructionComponent } from '../../../shared/components/step-instruction/step-instruction.component';
-import { shouldShowTimerLabel } from '../../../core/utils/step-token-parser';
 import {
   CookLogDialogComponent,
   CookLogDialogData,
 } from '../cook-log-dialog/cook-log-dialog.component';
 import { Title } from '@angular/platform-browser';
+
+export interface CookDishSession {
+  recipe: RecipeDetailDto;
+  targetServings: number;
+  targetSystem: UnitSystem;
+  activeStepIndex: number;
+  checkedIngredients: Record<string, boolean>;
+  checkedSteps: Record<string, boolean>;
+  measurementPreferences: Record<string, boolean>;
+  showPrepView: boolean;
+}
+
+export interface MiseEnPlaceSummary {
+  preheatTemps: string[];
+  equipment: string[];
+  prepIngredients: ScaledCookIngredient[];
+  subRecipes: SubRecipePreviewDto[];
+  hasContent: boolean;
+}
 
 export interface ScaledCookIngredient {
   ingredient: RecipeIngredientDto;
@@ -160,15 +187,33 @@ export class CookModeComponent implements OnInit, OnDestroy {
   protected readonly isLoading = signal<boolean>(true);
   protected readonly errorMessage = signal<string | null>(null);
 
+  protected readonly dishSessions = signal<CookDishSession[]>([]);
+  protected readonly activeDishId = signal<string | null>(null);
+  protected readonly showPrepView = signal<boolean>(false);
+  protected readonly isMobileControlsExpanded = signal<boolean>(false);
+
   protected readonly targetServings = signal<number>(4);
   protected readonly targetSystem = signal<UnitSystem>('Original');
   protected readonly fromSource = signal<'meal-plan' | 'recipe'>('recipe');
+  protected readonly mealPlanEntryId = signal<string | null>(null);
+  protected readonly isEditingServings = signal<boolean>(false);
+  protected readonly servingsInputDraft = signal<string>('');
+  protected readonly showReverseScalePanel = signal<boolean>(false);
+  protected readonly reverseScaleIngredientId = signal<string>('');
+  protected readonly reverseScaleAvailableQty = signal<number | null>(null);
 
   protected readonly activeStepIndex = signal<number>(0);
   protected readonly checkedIngredients = signal<Record<string, boolean>>({});
   protected readonly checkedSteps = signal<Record<string, boolean>>({});
   protected readonly isMobileDrawerOpen = signal<boolean>(false);
   protected readonly isNoteCalloutDismissed = signal<boolean>(false);
+
+  private primaryDishId: string | null = null;
+  private pendingDishOrder: string[] = [];
+  private pendingDishServingsMap = new Map<string, number>();
+  private swipeStartX: number | null = null;
+  private swipeStartY: number | null = null;
+  private swipePointerId: number | null = null;
 
   // Custom timer adder state
   protected readonly showCustomTimerForm = signal<boolean>(false);
@@ -185,6 +230,20 @@ export class CookModeComponent implements OnInit, OnDestroy {
     const r = this.recipe();
     if (!r || r.baseServings <= 0) return 1;
     return this.targetServings() / r.baseServings;
+  });
+
+  protected readonly scaledYieldDisplay = computed(() =>
+    scaleYieldDisplay(this.recipe()?.yieldDisplay, this.scaleFactor(), this.targetSystem()),
+  );
+
+  protected readonly reverseScalableIngredients = computed(() =>
+    (this.recipe()?.ingredients ?? []).filter((ing) => ing.quantity != null && ing.quantity > 0),
+  );
+
+  protected readonly selectedReverseScaleIngredient = computed(() => {
+    const list = this.reverseScalableIngredients();
+    const id = this.reverseScaleIngredientId();
+    return list.find((i) => i.id === id) ?? list[0] ?? null;
   });
 
   protected readonly scaledIngredientsMap = computed(() => {
@@ -263,16 +322,132 @@ export class CookModeComponent implements OnInit, OnDestroy {
     }));
     this.syncQueryParams();
   }
-  scaleSubRecipeIngredient(ingredient: RecipeIngredientDto, sub: SubRecipePreviewDto): string {
+  subRecipeScaledFactor(sub: SubRecipePreviewDto): number {
     const parentIng = this.recipe()?.ingredients.find((i) => i.linkedRecipeId === sub.id);
-    const batchMultiplier = computeSubRecipeBatchMultiplier(parentIng, sub);
+    return this.scaleFactor() * computeSubRecipeBatchMultiplier(parentIng, sub);
+  }
+
+  subRecipeCookServings(sub: SubRecipePreviewDto): number {
+    const base = sub.baseServings > 0 ? sub.baseServings : 1;
+    const factor = this.subRecipeScaledFactor(sub);
+    return Math.max(0.5, Math.round(base * factor * 2) / 2);
+  }
+
+  scaleSubRecipeIngredient(ingredient: RecipeIngredientDto, sub: SubRecipePreviewDto): string {
     const scaled = scaleIngredient(
       ingredient,
-      this.scaleFactor() * batchMultiplier,
+      this.subRecipeScaledFactor(sub),
       this.targetSystem(),
     );
     return [scaled.formattedMeasurement, ingredient.displayName].filter(Boolean).join(' ');
   }
+
+  protected startInlineStepTimer(
+    evt: { label: string; durationSeconds: number },
+    stepNumber: number,
+  ): void {
+    const r = this.recipe();
+    if (!r) return;
+    const label = shouldShowTimerLabel(evt.label)
+      ? evt.label
+      : stepNumber
+        ? `Step ${stepNumber} timer`
+        : 'Kitchen Timer';
+    this.kitchenTimerService.startTimer(r.id, r.title, label, evt.durationSeconds, stepNumber);
+  }
+
+  protected startSubRecipeInlineTimer(
+    evt: { label: string; durationSeconds: number },
+    stepNumber: number | null,
+    sub: SubRecipePreviewDto,
+  ): void {
+    const label = shouldShowTimerLabel(evt.label)
+      ? evt.label
+      : stepNumber
+        ? `Step ${stepNumber} timer`
+        : 'Kitchen Timer';
+    this.kitchenTimerService.startTimer(sub.id, sub.title, label, evt.durationSeconds, stepNumber);
+  }
+
+  protected readonly miseEnPlaceSummary = computed<MiseEnPlaceSummary>(() => {
+    const r = this.recipe();
+    const sys = this.targetSystem();
+    if (!r) {
+      return {
+        preheatTemps: [],
+        equipment: [],
+        prepIngredients: [],
+        subRecipes: [],
+        hasContent: false,
+      };
+    }
+
+    const tempCandidates: { priority: number; text: string }[] = [];
+    const seenEquipment = new Set<string>();
+    const equipment: string[] = [];
+
+    for (const tag of r.tags) {
+      if (tag.category === 'Equipment' && tag.name.trim()) {
+        const key = tag.name.trim().toLowerCase();
+        if (!seenEquipment.has(key)) {
+          seenEquipment.add(key);
+          equipment.push(tag.name.trim());
+        }
+      }
+    }
+
+    for (const step of r.steps) {
+      const lowerInst = (step.instruction ?? '').toLowerCase();
+      const isPreheat =
+        lowerInst.includes('preheat') || lowerInst.includes('oven') || lowerInst.includes('heat ');
+      for (const seg of parseStepInstruction(step.instruction)) {
+        if (!seg.token) continue;
+        if (seg.token.type === 'temperature') {
+          const text = formatTemperatureDisplay(seg.token as StepTemperatureToken, sys).text;
+          if (text) {
+            tempCandidates.push({ priority: isPreheat ? 0 : 1, text });
+          }
+        } else if (seg.token.type === 'dimension') {
+          const dimText = formatDimensionDisplay(seg.token as StepDimensionToken, sys).text;
+          if (dimText) {
+            const key = dimText.toLowerCase();
+            if (!seenEquipment.has(key)) {
+              seenEquipment.add(key);
+              equipment.push(dimText);
+            }
+          }
+        }
+      }
+    }
+
+    tempCandidates.sort((a, b) => a.priority - b.priority);
+    const seenTemps = new Set<string>();
+    const preheatTemps: string[] = [];
+    for (const candidate of tempCandidates) {
+      const key = candidate.text.toLowerCase();
+      if (!seenTemps.has(key)) {
+        seenTemps.add(key);
+        preheatTemps.push(candidate.text);
+      }
+    }
+
+    const prepIngredients = Array.from(this.scaledIngredientsMap().values()).filter((item) =>
+      Boolean(this.cleanPrepNote(item.ingredient.preparationNote)),
+    );
+    const subRecipes = r.linkedSubRecipes ?? [];
+
+    return {
+      preheatTemps,
+      equipment,
+      prepIngredients,
+      subRecipes,
+      hasContent:
+        preheatTemps.length > 0 ||
+        equipment.length > 0 ||
+        prepIngredients.length > 0 ||
+        subRecipes.length > 0,
+    };
+  });
 
   protected readonly totalStepsCount = computed<number>(() => this.flattenedSteps().length);
 
@@ -300,6 +475,7 @@ export class CookModeComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.primaryDishId = recipeId;
     const qp = this.route.snapshot?.queryParamMap;
     const servingsParam = parsePositiveFloatParam(qp?.get('servings'));
     if (servingsParam !== null && servingsParam <= 999) {
@@ -313,6 +489,11 @@ export class CookModeComponent implements OnInit, OnDestroy {
     if (qp?.get('from') === 'meal-plan') {
       this.fromSource.set('meal-plan');
     }
+    this.mealPlanEntryId.set(qp?.get('mealPlanEntryId') ?? null);
+
+    this.pendingDishServingsMap = this.parseServingsMapParam(qp?.get('servingsMap'));
+    this.pendingDishOrder = this.parseDishesParam(qp?.get('dishes'), recipeId);
+    this.dishSessions.set([]);
 
     this.voiceSub = this.voiceControlService.command$.subscribe((cmd) => {
       this.handleVoiceCommand(cmd);
@@ -324,6 +505,7 @@ export class CookModeComponent implements OnInit, OnDestroy {
 
     void this.wakeLockService.acquire();
     this.loadRecipe(recipeId);
+    this.loadAdditionalDishes(recipeId);
   }
 
   ngOnDestroy(): void {
@@ -341,6 +523,17 @@ export class CookModeComponent implements OnInit, OnDestroy {
       next: (data) => {
         this.recipe.set(data);
         this.restoreRecipeStateFromQueryParams(data);
+        this.upsertSession({
+          recipe: data,
+          targetServings: this.targetServings(),
+          targetSystem: this.targetSystem(),
+          activeStepIndex: this.activeStepIndex(),
+          checkedIngredients: { ...this.checkedIngredients() },
+          checkedSteps: { ...this.checkedSteps() },
+          measurementPreferences: { ...this.measurementPreferences() },
+          showPrepView: this.showPrepView(),
+        });
+        this.activeDishId.set(data.id);
         this.isLoading.set(false);
         this.title.setTitle(`LocalRoast | Cook ${data.title}`);
         this.narrateCurrentStepIfEnabled();
@@ -350,6 +543,234 @@ export class CookModeComponent implements OnInit, OnDestroy {
         this.isLoading.set(false);
       },
     });
+  }
+
+  private loadAdditionalDishes(primaryId: string): void {
+    const extraIds = this.pendingDishOrder.filter((id) => id !== primaryId);
+    for (const extraId of extraIds) {
+      this.recipeService.getRecipeById(extraId).subscribe({
+        next: (detail) => {
+          const mappedServings = this.pendingDishServingsMap.get(extraId);
+          const servings =
+            mappedServings !== undefined && mappedServings <= 999
+              ? mappedServings
+              : detail.baseServings;
+          this.upsertSession({
+            recipe: detail,
+            targetServings: servings,
+            targetSystem: this.targetSystem(),
+            activeStepIndex: 0,
+            checkedIngredients: {},
+            checkedSteps: {},
+            measurementPreferences: {},
+            showPrepView: false,
+          });
+        },
+        error: () => {
+          // Non-blocking: extra dish may have been removed or inaccessible
+        },
+      });
+    }
+  }
+
+  private parseServingsMapParam(raw: string | null | undefined): Map<string, number> {
+    const map = new Map<string, number>();
+    if (!raw) return map;
+    for (const part of raw.split(',')) {
+      const idx = part.indexOf(':');
+      if (idx <= 0) continue;
+      const id = part.slice(0, idx).trim();
+      const val = parsePositiveFloatParam(part.slice(idx + 1));
+      if (id && val !== null) {
+        map.set(id, val);
+      }
+    }
+    return map;
+  }
+
+  private parseDishesParam(raw: string | null | undefined, primaryId: string): string[] {
+    const parsed = parseStringListParam(raw);
+    if (!parsed.includes(primaryId)) {
+      return [primaryId, ...parsed];
+    }
+    return parsed;
+  }
+
+  private upsertSession(session: CookDishSession): void {
+    this.dishSessions.update((list) => {
+      const existingIdx = list.findIndex((s) => s.recipe.id === session.recipe.id);
+      if (existingIdx >= 0) {
+        return list.map((s, idx) => (idx === existingIdx ? session : s));
+      }
+      const next = [...list, session];
+      if (this.pendingDishOrder.length > 0) {
+        next.sort((a, b) => {
+          const idxA = this.pendingDishOrder.indexOf(a.recipe.id);
+          const idxB = this.pendingDishOrder.indexOf(b.recipe.id);
+          const rankA = idxA === -1 ? Number.MAX_SAFE_INTEGER : idxA;
+          const rankB = idxB === -1 ? Number.MAX_SAFE_INTEGER : idxB;
+          return rankA - rankB;
+        });
+      }
+      return next;
+    });
+  }
+
+  protected snapshotActiveSession(): void {
+    const currentRecipe = this.recipe();
+    if (!currentRecipe) return;
+    const exists = this.dishSessions().some((s) => s.recipe.id === currentRecipe.id);
+    if (!exists) return;
+
+    this.upsertSession({
+      recipe: currentRecipe,
+      targetServings: this.targetServings(),
+      targetSystem: this.targetSystem(),
+      activeStepIndex: this.activeStepIndex(),
+      checkedIngredients: { ...this.checkedIngredients() },
+      checkedSteps: { ...this.checkedSteps() },
+      measurementPreferences: { ...this.measurementPreferences() },
+      showPrepView: this.showPrepView(),
+    });
+  }
+
+  protected switchDish(dishId: string): void {
+    if (this.activeDishId() === dishId && this.recipe()?.id === dishId) {
+      return;
+    }
+    this.snapshotActiveSession();
+    const target = this.dishSessions().find((s) => s.recipe.id === dishId);
+    if (!target) return;
+
+    this.speechNarrationService.stop();
+    this.recipe.set(target.recipe);
+    this.activeDishId.set(target.recipe.id);
+    this.targetServings.set(target.targetServings);
+    this.targetSystem.set(target.targetSystem);
+    this.activeStepIndex.set(target.activeStepIndex);
+    this.checkedIngredients.set({ ...target.checkedIngredients });
+    this.checkedSteps.set({ ...target.checkedSteps });
+    this.measurementPreferences.set({ ...target.measurementPreferences });
+    this.showPrepView.set(target.showPrepView);
+    this.title.setTitle(`LocalRoast | Cook ${target.recipe.title}`);
+    this.narrateCurrentStepIfEnabled();
+  }
+
+  protected pinSubRecipeAsDishTab(sub: SubRecipePreviewDto, event?: Event): void {
+    event?.stopPropagation();
+    const currentRecipe = this.recipe();
+    if (currentRecipe && !this.dishSessions().some((s) => s.recipe.id === currentRecipe.id)) {
+      this.upsertSession({
+        recipe: currentRecipe,
+        targetServings: this.targetServings(),
+        targetSystem: this.targetSystem(),
+        activeStepIndex: this.activeStepIndex(),
+        checkedIngredients: { ...this.checkedIngredients() },
+        checkedSteps: { ...this.checkedSteps() },
+        measurementPreferences: { ...this.measurementPreferences() },
+        showPrepView: this.showPrepView(),
+      });
+    }
+
+    if (this.dishSessions().some((s) => s.recipe.id === sub.id)) {
+      this.switchDish(sub.id);
+      return;
+    }
+
+    const scaledServings = this.subRecipeCookServings(sub);
+    this.recipeService.getRecipeById(sub.id).subscribe({
+      next: (detail) => {
+        this.upsertSession({
+          recipe: detail,
+          targetServings: scaledServings,
+          targetSystem: this.targetSystem(),
+          activeStepIndex: 0,
+          checkedIngredients: {},
+          checkedSteps: {},
+          measurementPreferences: {},
+          showPrepView: false,
+        });
+        this.switchDish(detail.id);
+      },
+    });
+  }
+
+  protected closeDishTab(dishId: string, event: Event): void {
+    event.stopPropagation();
+    const sessions = this.dishSessions();
+    if (sessions.length <= 1) {
+      return;
+    }
+    this.snapshotActiveSession();
+    const remaining = this.dishSessions().filter((s) => s.recipe.id !== dishId);
+    this.dishSessions.set(remaining);
+    if (this.activeDishId() === dishId && remaining.length > 0) {
+      this.switchDish(remaining[0].recipe.id);
+    }
+  }
+
+  protected openPrepView(): void {
+    this.showPrepView.set(true);
+    this.snapshotActiveSession();
+  }
+
+  protected beginStepOne(): void {
+    this.showPrepView.set(false);
+    this.activeStepIndex.set(0);
+    this.snapshotActiveSession();
+    this.syncQueryParams();
+    this.narrateCurrentStepIfEnabled();
+  }
+
+  protected toggleMobileControls(): void {
+    this.isMobileControlsExpanded.update((v) => !v);
+  }
+
+  protected onStepCardPointerDown(event: PointerEvent): void {
+    if (event.pointerType !== 'touch') {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.closest(
+        'button, a, input, textarea, select, mat-checkbox, [role="button"], .fixed-amount.is-interactive, .inline-amount.is-linked',
+      )
+    ) {
+      return;
+    }
+    this.swipeStartX = event.clientX;
+    this.swipeStartY = event.clientY;
+    this.swipePointerId = event.pointerId;
+  }
+
+  protected onStepCardPointerUp(event: PointerEvent): void {
+    if (
+      event.pointerType !== 'touch' ||
+      this.swipeStartX === null ||
+      this.swipeStartY === null ||
+      this.swipePointerId !== event.pointerId
+    ) {
+      return;
+    }
+    const dx = event.clientX - this.swipeStartX;
+    const dy = event.clientY - this.swipeStartY;
+    this.onStepCardPointerCancel();
+
+    if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0) {
+        if (this.activeStepIndex() < this.totalStepsCount() - 1) {
+          this.nextStep();
+        }
+      } else {
+        this.prevStep();
+      }
+    }
+  }
+
+  protected onStepCardPointerCancel(): void {
+    this.swipeStartX = null;
+    this.swipeStartY = null;
+    this.swipePointerId = null;
   }
 
   protected onWindowKeydown(event: KeyboardEvent): void {
@@ -378,18 +799,27 @@ export class CookModeComponent implements OnInit, OnDestroy {
   }
 
   protected prevStep(): void {
+    if (this.showPrepView()) {
+      return;
+    }
     const current = this.activeStepIndex();
     if (current > 0) {
       this.activeStepIndex.set(current - 1);
+      this.snapshotActiveSession();
       this.syncQueryParams();
       this.narrateCurrentStepIfEnabled();
     }
   }
 
   protected nextStep(): void {
+    if (this.showPrepView()) {
+      this.beginStepOne();
+      return;
+    }
     const current = this.activeStepIndex();
     if (current < this.totalStepsCount() - 1) {
       this.activeStepIndex.set(current + 1);
+      this.snapshotActiveSession();
       this.syncQueryParams();
       this.narrateCurrentStepIfEnabled();
     } else {
@@ -400,7 +830,9 @@ export class CookModeComponent implements OnInit, OnDestroy {
 
   protected goToStep(index: number): void {
     if (index >= 0 && index < this.totalStepsCount()) {
+      this.showPrepView.set(false);
       this.activeStepIndex.set(index);
+      this.snapshotActiveSession();
       this.syncQueryParams();
       this.narrateCurrentStepIfEnabled();
     }
@@ -465,7 +897,7 @@ export class CookModeComponent implements OnInit, OnDestroy {
 
   protected adjustServings(delta: number): void {
     const current = this.targetServings();
-    const next = Math.max(0.5, Math.min(999, Math.round((current + delta) * 2) / 2));
+    const next = Math.max(0.25, Math.min(999, Math.round((current + delta) * 100) / 100));
     this.targetServings.set(next);
     this.syncQueryParams();
   }
@@ -473,9 +905,66 @@ export class CookModeComponent implements OnInit, OnDestroy {
   protected setMultiplier(mult: number): void {
     const r = this.recipe();
     if (r && r.baseServings > 0) {
-      this.targetServings.set(Math.max(0.5, Math.round(r.baseServings * mult * 2) / 2));
+      this.targetServings.set(
+        Math.max(0.25, Math.min(999, Math.round(r.baseServings * mult * 100) / 100)),
+      );
       this.syncQueryParams();
     }
+  }
+
+  protected beginEditServings(): void {
+    this.servingsInputDraft.set(String(this.targetServings()));
+    this.isEditingServings.set(true);
+  }
+
+  protected commitEditServings(): void {
+    if (!this.isEditingServings()) return;
+    this.isEditingServings.set(false);
+    const parsed = Number.parseFloat(this.servingsInputDraft());
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const clamped = Math.max(0.25, Math.min(999, Math.round(parsed * 100) / 100));
+      this.targetServings.set(clamped);
+      this.syncQueryParams();
+    }
+  }
+
+  protected cancelEditServings(): void {
+    this.isEditingServings.set(false);
+  }
+
+  protected toggleReverseScalePanel(): void {
+    this.showReverseScalePanel.update((v) => !v);
+    if (this.showReverseScalePanel() && !this.reverseScaleIngredientId()) {
+      const first = this.reverseScalableIngredients()[0];
+      if (first) {
+        this.reverseScaleIngredientId.set(first.id);
+        this.reverseScaleAvailableQty.set(first.quantity ?? null);
+      }
+    }
+  }
+
+  protected onReverseIngredientChanged(id: string): void {
+    this.reverseScaleIngredientId.set(id);
+    const ing = this.reverseScalableIngredients().find((i) => i.id === id);
+    if (ing?.quantity != null) {
+      this.reverseScaleAvailableQty.set(ing.quantity);
+    }
+  }
+
+  protected applyReverseScale(): void {
+    const r = this.recipe();
+    const ing = this.selectedReverseScaleIngredient();
+    const qty = this.reverseScaleAvailableQty();
+    if (!r || !ing || !ing.quantity || ing.quantity <= 0 || qty == null || qty <= 0) {
+      return;
+    }
+    const next = Math.max(
+      0.25,
+      Math.min(999, Math.round(r.baseServings * (qty / ing.quantity) * 100) / 100),
+    );
+    this.targetServings.set(next);
+    this.showReverseScalePanel.set(false);
+    this.syncQueryParams();
   }
 
   protected setUnitSystem(system: UnitSystem): void {
@@ -485,9 +974,12 @@ export class CookModeComponent implements OnInit, OnDestroy {
 
   private restoreRecipeStateFromQueryParams(data: RecipeDetailDto): void {
     const qp = this.route.snapshot?.queryParamMap;
+    const mappedServings = this.pendingDishServingsMap.get(data.id);
     const servingsParam = parsePositiveFloatParam(qp?.get('servings'));
     if (servingsParam !== null && servingsParam <= 999) {
       this.targetServings.set(servingsParam);
+    } else if (mappedServings !== undefined && mappedServings <= 999) {
+      this.targetServings.set(mappedServings);
     } else {
       this.targetServings.set(data.baseServings);
     }
@@ -565,6 +1057,9 @@ export class CookModeComponent implements OnInit, OnDestroy {
   private syncQueryParams(): void {
     const r = this.recipe();
     if (!r) return;
+    if (this.activeDishId() && this.primaryDishId && this.activeDishId() !== this.primaryDishId) {
+      return;
+    }
 
     const queryParams = this.buildRecipeStateQueryParams(r, true);
     const current = this.route.snapshot?.queryParamMap;
@@ -628,6 +1123,7 @@ export class CookModeComponent implements OnInit, OnDestroy {
       recipeId: r.id,
       recipeTitle: r.title,
       targetServings: this.targetServings(),
+      mealPlanEntryId: this.mealPlanEntryId(),
     };
 
     const ref = this.dialog.open(CookLogDialogComponent, {
@@ -758,6 +1254,28 @@ export class CookModeComponent implements OnInit, OnDestroy {
         }
         break;
       }
+      case 'show_ingredients': {
+        const lower = cmd.transcript.toLowerCase();
+        if (lower.includes('hide') || lower.includes('close')) {
+          this.isMobileDrawerOpen.set(false);
+          this.voiceControlService.setFeedback('Closed ingredients drawer');
+        } else if (lower.includes('show') || lower.includes('open')) {
+          this.isMobileDrawerOpen.set(true);
+          this.voiceControlService.setFeedback('Opened ingredients drawer');
+        } else {
+          this.toggleMobileDrawer();
+          this.voiceControlService.setFeedback(
+            this.isMobileDrawerOpen() ? 'Opened ingredients drawer' : 'Closed ingredients drawer',
+          );
+        }
+        break;
+      }
+      case 'read_ingredients':
+        this.narrateIngredientsVoice();
+        break;
+      case 'custom_timer':
+        this.startCustomDurationTimerVoice(cmd);
+        break;
       case 'help':
         this.showVoiceHelp.set(true);
         break;
@@ -765,6 +1283,44 @@ export class CookModeComponent implements OnInit, OnDestroy {
         this.speechNarrationService.stop();
         break;
     }
+  }
+
+  protected narrateIngredientsVoice(): void {
+    const items = Array.from(this.scaledIngredientsMap().values());
+    if (items.length === 0) {
+      this.voiceControlService.setFeedback('No ingredients listed for this recipe', 2500);
+      return;
+    }
+    const parts = items.map((item) => {
+      const base = [item.displayQuantityAndUnit, item.ingredient.displayName]
+        .filter(Boolean)
+        .join(' ');
+      const prep = this.cleanPrepNote(item.ingredient.preparationNote);
+      return prep ? `${base}, ${prep}` : base;
+    });
+    this.speechNarrationService.speakText(
+      `Ingredients for ${this.recipe()?.title ?? 'recipe'}: ${parts.join(', ')}.`,
+    );
+    this.voiceControlService.setFeedback(`Reading ${items.length} ingredients aloud`);
+  }
+
+  protected startCustomDurationTimerVoice(cmd: VoiceCommandEvent): void {
+    const r = this.recipe();
+    const durationSeconds = cmd.durationSeconds ?? 0;
+    if (!r || durationSeconds <= 0) {
+      this.voiceControlService.setFeedback('Could not determine timer duration', 2500);
+      return;
+    }
+    const current = this.currentStep();
+    const matchingStepTimer = current?.step.timers.find(
+      (t) => t.durationSeconds === durationSeconds,
+    );
+    const label = matchingStepTimer?.label ?? cmd.timerLabel ?? 'Voice Timer';
+    const stepNumber = matchingStepTimer && current ? current.step.stepNumber : null;
+    this.kitchenTimerService.startTimer(r.id, r.title, label, durationSeconds, stepNumber);
+    this.voiceControlService.setFeedback(
+      `Started timer: ${label} · ${formatDuration(durationSeconds)}`,
+    );
   }
 
   private findStepOrActiveTimer(

@@ -34,6 +34,10 @@ describe('IngestionHubComponent', () => {
     retryBatchJobs: ReturnType<typeof vi.fn>;
     discardJob: ReturnType<typeof vi.fn>;
     refreshSummary: ReturnType<typeof vi.fn>;
+    checkDuplicateUrls: ReturnType<typeof vi.fn>;
+    revalidateReviewInbox: ReturnType<typeof vi.fn>;
+    executeBulkJobAction: ReturnType<typeof vi.fn>;
+    claimShareTarget: ReturnType<typeof vi.fn>;
   };
   let mockLlmSettingsService: {
     openLlmSettingsDialog: ReturnType<typeof vi.fn>;
@@ -173,6 +177,25 @@ describe('IngestionHubComponent', () => {
       retryBatchJobs: vi.fn().mockReturnValue(of({ requeuedCount: 3 })),
       discardJob: vi.fn().mockReturnValue(of(undefined)),
       refreshSummary: vi.fn(),
+      checkDuplicateUrls: vi.fn().mockReturnValue(of([])),
+      revalidateReviewInbox: vi.fn().mockReturnValue(
+        of({
+          scannedCount: 1,
+          promotedCount: 1,
+          updatedCount: 0,
+          remainingReviewCount: 0,
+          promotedRecipeIds: ['r-1'],
+        }),
+      ),
+      executeBulkJobAction: vi.fn().mockReturnValue(
+        of({
+          succeededCount: 1,
+          skippedCount: 0,
+          errors: [],
+          publishedRecipeIds: [],
+        }),
+      ),
+      claimShareTarget: vi.fn().mockReturnValue(of([sampleJobs[0]])),
     };
     mockLlmSettingsService = {
       openLlmSettingsDialog: vi.fn(),
@@ -585,6 +608,8 @@ describe('IngestionHubComponent', () => {
       false,
       'CreatedAt',
       'Desc',
+      null,
+      null,
     );
 
     component.pageIndex.set(2);
@@ -602,6 +627,8 @@ describe('IngestionHubComponent', () => {
       false,
       'Name',
       'Desc',
+      null,
+      null,
     );
 
     directionBtn.click();
@@ -617,6 +644,8 @@ describe('IngestionHubComponent', () => {
       false,
       'Name',
       'Asc',
+      null,
+      null,
     );
   });
 
@@ -949,5 +978,72 @@ describe('IngestionHubComponent', () => {
     expect(detailEl?.classList.contains('expanded')).toBe(true);
     expect(detailEl?.textContent).toBe(longDetail);
     expect(detailEl?.textContent).not.toMatch(/^\s|\s$/);
+  });
+
+  it('toggles Quick Capture Tools panel and shows bookmarklet and shortcut controls', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="capture-tools-panel"]')).toBeNull();
+
+    (el.querySelector('[data-testid="capture-tools-toggle"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="capture-tools-panel"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="copy-bookmarklet-btn"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="copy-shortcut-config-btn"]')).toBeTruthy();
+  });
+
+  it('renders duplicate URL warning when checkDuplicateUrls returns matches', () => {
+    component.duplicateUrlMatches.set([
+      {
+        url: 'https://example.com/tofu',
+        normalizedUrl: 'https://example.com/tofu',
+        existingRecipeId: 'rec-42',
+        existingRecipeTitle: 'Crispy Tofu',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const warning = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="duplicate-url-warning"]',
+    );
+    expect(warning).toBeTruthy();
+    expect(warning?.textContent).toContain('Crispy Tofu');
+  });
+
+  it('passes channel, diagnostic filter, and Confidence sort to getJobsPaged', () => {
+    mockIngestionService.getJobsPaged.mockClear();
+
+    component.onChannelFilterChange('WebUrl');
+    component.onDiagnosticFilterChange('with-issues');
+    component.onSortByChange('Confidence');
+
+    expect(mockIngestionService.getJobsPaged).toHaveBeenLastCalledWith(
+      null,
+      null,
+      1,
+      25,
+      false,
+      'Confidence',
+      'Desc',
+      'WebUrl',
+      'with-issues',
+    );
+  });
+
+  it('shows bulk action bar on selection and executes bulk discard', () => {
+    component.toggleJobSelection('job-1', true);
+    fixture.detectChanges();
+
+    const bulkBar = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="ingest-bulk-bar"]',
+    );
+    expect(bulkBar).toBeTruthy();
+    expect(bulkBar?.textContent).toContain('1 selected');
+
+    (bulkBar?.querySelector('[data-testid="bulk-discard-jobs-btn"]') as HTMLButtonElement).click();
+    expect(mockIngestionService.executeBulkJobAction).toHaveBeenCalledWith({
+      jobIds: ['job-1'],
+      action: 'discard',
+    });
   });
 });

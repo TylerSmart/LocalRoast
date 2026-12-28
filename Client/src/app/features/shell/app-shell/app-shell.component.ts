@@ -26,6 +26,7 @@ import { PwaService } from '../../../core/services/pwa/pwa.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
 import { formatTimerDisplay } from '../../../core/utils/culinary-math';
 import { KitchenReferenceTab } from '../../../core/utils/kitchen-reference-data';
+import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 import { NotificationBellComponent } from '../../notifications/notification-bell/notification-bell.component';
 import { GlobalSearchDialogComponent } from '../global-search-dialog/global-search-dialog.component';
 
@@ -62,6 +63,7 @@ function hasFullWidthData(route: ActivatedRouteSnapshot): boolean {
     MatMenuModule,
     MatTooltipModule,
     MatDividerModule,
+    BrandMarkComponent,
     NotificationBellComponent,
   ],
   selector: 'app-shell',
@@ -109,6 +111,7 @@ export class AppShellComponent implements OnInit {
         clearTimeout(this.remountTimerId);
         this.remountTimerId = null;
       }
+      void this.kitchenTimerService.disconnectRealtime?.();
     });
   }
 
@@ -150,6 +153,8 @@ export class AppShellComponent implements OnInit {
 
   ngOnInit(): void {
     this.ingestionService.refreshSummary();
+    void this.kitchenTimerService.syncFromServer?.();
+    void this.kitchenTimerService.connectRealtime?.();
   }
 
   onGlobalKeydown(event: KeyboardEvent): void {
@@ -182,6 +187,7 @@ export class AppShellComponent implements OnInit {
   }
 
   onLogout(): void {
+    void this.kitchenTimerService.disconnectRealtime?.();
     this.authService.logout();
   }
 

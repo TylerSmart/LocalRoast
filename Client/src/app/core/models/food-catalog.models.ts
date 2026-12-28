@@ -43,6 +43,9 @@ export interface FoodItemDto {
   referencedRecipeCount: number;
   referencedShoppingListItemCount?: number;
   category?: FoodCategory;
+  parentFoodItemId?: string | null;
+  parentFoodItemName?: string | null;
+  childCount?: number;
   createdAt: string;
   modifiedAt: string;
 }
@@ -66,6 +69,7 @@ export interface CreateFoodItemRequest {
   isPantryStaple?: boolean;
   aliases?: string[] | null;
   category?: FoodCategory | null;
+  parentFoodItemId?: string | null;
 }
 
 export interface UpdateFoodItemRequest {
@@ -73,6 +77,7 @@ export interface UpdateFoodItemRequest {
   isPantryStaple?: boolean;
   aliases?: string[] | null;
   category?: FoodCategory | null;
+  parentFoodItemId?: string | null;
 }
 
 export interface MergeFoodItemsRequest {
@@ -115,4 +120,34 @@ export interface BulkDeleteFoodItemsResultDto {
   unlinkedRecipeCount: number;
   unlinkedIngredientCount: number;
   unlinkedShoppingListItemCount: number;
+}
+
+export interface FoodCatalogHygieneSummaryDto {
+  totalCount: number;
+  unusedOrphanCount: number;
+  singleUseCount: number;
+  suspectedDuplicateCount: number;
+  stapleSplitCount: number;
+  aliasCount: number;
+}
+
+export interface FoodCatalogDuplicateCandidateDto {
+  suggestedTarget: FoodItemDto;
+  candidateSource: FoodItemDto;
+  similarityScore: number;
+  reason: string;
+  isStapleSplit: boolean;
+  isCategorySplit: boolean;
+}
+
+export interface BulkUpdateFoodItemsRequest {
+  foodItemIds: string[];
+  category?: FoodCategory | null;
+  isPantryStaple?: boolean | null;
+  parentFoodItemId?: string | null;
+  clearParentFoodItem?: boolean;
+}
+
+export interface BulkUpdateFoodItemsResultDto {
+  updatedCount: number;
 }

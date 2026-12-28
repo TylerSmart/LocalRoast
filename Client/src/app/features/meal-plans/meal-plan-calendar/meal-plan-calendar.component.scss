@@ -291,7 +291,41 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.3rem;
   margin-bottom: 0.3rem;
+}
+
+.slot-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.cook-all-slot-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.2rem !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  min-width: 0 !important;
+  padding: 0 0.45rem !important;
+  border-radius: 9999px !important;
+  background-color: var(--mat-sys-primary-container) !important;
+  color: var(--mat-sys-on-primary-container) !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+
+  mat-icon {
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+    line-height: 14px !important;
+    margin: 0 !important;
+  }
 }
 
 .slot-label {
@@ -867,4 +901,125 @@
       flex: 0 0 auto;
     }
   }
+}
+
+.plan-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container-low);
+  margin-bottom: 0.85rem;
+
+  &.is-prep {
+    background-color: color-mix(
+      in srgb,
+      var(--mat-sys-tertiary-container) 45%,
+      var(--mat-sys-surface)
+    );
+    border-color: var(--mat-sys-tertiary);
+  }
+
+  &.is-carryover {
+    background-color: color-mix(
+      in srgb,
+      var(--mat-sys-secondary-container) 45%,
+      var(--mat-sys-surface)
+    );
+    border-color: var(--mat-sys-secondary);
+  }
+
+  .banner-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  .banner-icon {
+    flex-shrink: 0;
+    color: var(--mat-sys-primary);
+    margin-top: 2px;
+  }
+
+  .banner-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .banner-subtext {
+    font-size: 0.82rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.prep-cue-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.prep-cue-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  background-color: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface);
+  font-size: 0.78rem;
+  text-decoration: none;
+
+  .cue-recipe {
+    font-weight: 700;
+  }
+
+  &:hover {
+    border-color: var(--mat-sys-primary);
+  }
+}
+
+.ondeck-card-cta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  > button {
+    flex: 1 1 110px;
+    min-width: 0;
+  }
+}
+
+.meal-entry-card.is-completed {
+  opacity: 0.76;
+  border-style: dashed;
+
+  .meal-title-link,
+  .meal-title-text {
+    text-decoration: line-through;
+  }
+}
+
+.meal-complete-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  color: var(--mat-sys-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.batch-badge {
+  background-color: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
 }

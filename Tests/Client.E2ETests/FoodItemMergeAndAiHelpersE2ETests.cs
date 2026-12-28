@@ -672,6 +672,11 @@ public sealed class FoodItemMergeAndAiHelpersE2ETests : E2ETestBase
             )
             .ClickAsync();
 
+        await Page.GetByTestId("mobile-controls-toggle-btn").ClickAsync();
+        pageScrollWidth = await Page.EvaluateAsync<int>(
+            "() => document.documentElement.scrollWidth"
+        );
+        Assert.IsLessThanOrEqualTo(360, pageScrollWidth);
         await Page.Locator(".kitchen-ai-general-btn").ClickAsync();
         await dialog.Locator("textarea").FillAsync("What is aquafaba?");
         await dialog.Locator("button[type='submit']").ClickAsync();

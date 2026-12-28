@@ -771,4 +771,191 @@ public sealed class ShoppingListServiceTests
         Assert.AreEqual(0, regenPreview.AlreadyImportedMeals.Count);
         Assert.AreEqual(1, regenPreview.NewMealsToImportCount);
     }
+
+    [TestMethod]
+    public async Task AddAndUpdateItem_SingularizesFoodMatch_AndPersistsCategoryOverride()
+    {
+        var romaTomato = new FoodItem
+        {
+            Id = Guid.NewGuid(),
+            Name = "Roma Tomato",
+            NormalizedName = "roma tomato",
+            Category = App.Core.FoodCatalog.FoodCategory.Produce,
+            IsPantryStaple = false,
+        };
+        _dbContext.FoodItems.Add(romaTomato);
+        await _dbContext.SaveChangesAsync();
+
+        var list = await _service.CreateShoppingListAsync(new CreateShoppingListRequest("Market"));
+        var created = await _service.AddItemAsync(
+            list.Id,
+            new CreateShoppingListItemRequest(
+                "Roma Tomatoes",
+                4m,
+                null,
+                MeasurementUnit.Whole,
+                null,
+                null,
+                null,
+                true,
+                App.Core.FoodCatalog.FoodCategory.PantryDryGoods
+            )
+        );
+
+        Assert.IsNotNull(created);
+        Assert.AreEqual(romaTomato.Id, created.FoodItemId);
+        Assert.AreEqual(App.Core.FoodCatalog.FoodCategory.PantryDryGoods, created.Category);
+        Assert.AreEqual(App.Core.FoodCatalog.FoodCategory.PantryDryGoods, created.CategoryOverride);
+
+        var updated = await _service.UpdateItemAsync(
+            list.Id,
+            created.Id,
+            new UpdateShoppingListItemRequest(
+                "Roma Tomatoes",
+                6m,
+                null,
+                MeasurementUnit.Whole,
+                null,
+                "Canned instead",
+                false,
+                App.Core.FoodCatalog.FoodCategory.CannedAndJarred
+            )
+        );
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(App.Core.FoodCatalog.FoodCategory.CannedAndJarred, updated.Category);
+        Assert.AreEqual(
+            App.Core.FoodCatalog.FoodCategory.CannedAndJarred,
+            updated.CategoryOverride
+        );
+
+        var reverted = await _service.UpdateItemAsync(
+            list.Id,
+            created.Id,
+            new UpdateShoppingListItemRequest(
+                "Roma Tomatoes",
+                6m,
+                null,
+                MeasurementUnit.Whole,
+                null,
+                null,
+                false,
+                null
+            )
+        );
+        Assert.IsNotNull(reverted);
+        Assert.AreEqual(App.Core.FoodCatalog.FoodCategory.Produce, reverted.Category);
+        Assert.IsNull(reverted.CategoryOverride);
+    }
+
+    [TestMethod]
+    public async Task PreviewAddRecipe_AndExcludeConsolidationKeys_FiltersExcludedItems()
+    {
+        var list = await _service.CreateShoppingListAsync(
+            new CreateShoppingListRequest("Selective Shop")
+        );
+
+        var preview = await _service.PreviewAddRecipeIngredientsAsync(
+            list.Id,
+            new AddRecipeToShoppingListRequest(_recipeTacos.Id, TargetServings: 4m)
+        );
+        Assert.IsNotNull(preview);
+        var garlicCandidate = preview.ActiveCandidateItems.Single(c =>
+            c.FoodItemId == _foodGarlic.Id
+        );
+        Assert.IsFalse(string.IsNullOrWhiteSpace(garlicCandidate.ConsolidationKey));
+
+        var result = await _service.AddRecipeIngredientsAsync(
+            list.Id,
+            new AddRecipeToShoppingListRequest(
+                _recipeTacos.Id,
+                TargetServings: 4m,
+                ExcludeConsolidationKeys: [garlicCandidate.ConsolidationKey]
+            )
+        );
+        Assert.IsNotNull(result);
+        Assert.IsFalse(result.ShoppingList.ActiveItems.Any(i => i.FoodItemId == _foodGarlic.Id));
+    }
+
+    [TestMethod]
+    public async Task GenerateFromMealPlan_RespectsExcludeConsolidationKeys()
+    {
+        var list = await _service.CreateShoppingListAsync(
+            new CreateShoppingListRequest("Weekly Selective")
+        );
+        _dbContext.MealPlanEntries.Add(
+            new MealPlanEntry
+            {
+                Id = Guid.NewGuid(),
+                EntryType = MealPlanEntryType.Recipe,
+                RecipeId = _recipeTacos.Id,
+                ScheduledDate = new DateOnly(2026, 11, 2),
+                WeekStartDate = new DateOnly(2026, 11, 1),
+                Slot = MealSlot.Dinner,
+                TargetServings = 4m,
+            }
+        );
+        await _dbContext.SaveChangesAsync();
+
+        var preview = await _service.PreviewGenerateFromMealPlanAsync(
+            list.Id,
+            new GenerateFromMealPlanRequest(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 7))
+        );
+        Assert.IsNotNull(preview);
+        var excludeKeys = preview.ActiveCandidateItems.Select(c => c.ConsolidationKey).ToList();
+        Assert.IsTrue(excludeKeys.Count >= 1);
+
+        var gen = await _service.GenerateFromMealPlanAsync(
+            list.Id,
+            new GenerateFromMealPlanRequest(
+                new DateOnly(2026, 11, 1),
+                new DateOnly(2026, 11, 7),
+                ExcludeConsolidationKeys: excludeKeys
+            )
+        );
+        Assert.IsNotNull(gen);
+        Assert.AreEqual(0, gen.ShoppingList.ActiveItems.Count);
+    }
+
+    [TestMethod]
+    public async Task GetFrequentItems_RanksByOccurrenceCount()
+    {
+        var list1 = await _service.CreateShoppingListAsync(new CreateShoppingListRequest("Run 1"));
+        var list2 = await _service.CreateShoppingListAsync(new CreateShoppingListRequest("Run 2"));
+
+        await _service.AddItemAsync(
+            list1.Id,
+            new CreateShoppingListItemRequest(
+                "Garlic",
+                1m,
+                null,
+                MeasurementUnit.Clove,
+                FoodItemId: _foodGarlic.Id
+            )
+        );
+        await _service.AddItemAsync(
+            list2.Id,
+            new CreateShoppingListItemRequest(
+                "Garlic",
+                2m,
+                null,
+                MeasurementUnit.Clove,
+                FoodItemId: _foodGarlic.Id
+            )
+        );
+        await _service.AddItemAsync(
+            list1.Id,
+            new CreateShoppingListItemRequest(
+                "Yellow Onion",
+                1m,
+                null,
+                MeasurementUnit.Whole,
+                FoodItemId: _foodOnion.Id
+            )
+        );
+
+        var frequent = await _service.GetFrequentItemsAsync();
+        Assert.IsTrue(frequent.Count >= 2);
+        Assert.AreEqual(_foodGarlic.Id, frequent[0].FoodItemId);
+        Assert.AreEqual(2, frequent[0].OccurrenceCount);
+    }
 }

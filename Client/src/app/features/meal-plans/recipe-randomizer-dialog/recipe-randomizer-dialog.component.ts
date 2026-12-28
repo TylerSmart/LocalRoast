@@ -26,9 +26,16 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { MEAL_SLOTS, MealSlot } from '../../../core/models/meal-plan.models';
-import { RecipeDetailDto, RecipeIngredientDto } from '../../../core/models/recipe.models';
+import {
+  RandomRecipeQueryParameters,
+  RecipeDetailDto,
+  RecipeDifficulty,
+  RecipeIngredientDto,
+} from '../../../core/models/recipe.models';
+import { CollectionDto, TagDto } from '../../../core/models/taxonomy.models';
 import { MealPlanService } from '../../../core/services/meal-plan/meal-plan.service';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import {
   formatMinutes,
   scaleIngredient,
@@ -41,6 +48,10 @@ import {
   normalizeToSundayIso,
   shouldUseTouchDatepicker,
 } from '../../../core/utils/meal-plan-date';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 import { StepInstructionComponent } from '../../../shared/components/step-instruction/step-instruction.component';
 
 export interface RecipeRandomizerDialogData {
@@ -48,6 +59,13 @@ export interface RecipeRandomizerDialogData {
   initialSlot?: MealSlot;
   initialWeekStartDate?: string;
   onMealAdded?: () => void;
+  initialCollectionId?: string;
+  initialTagIds?: string[];
+  initialMaxTotalTimeMinutes?: number;
+  initialMaxActiveTimeMinutes?: number;
+  initialDifficulty?: RecipeDifficulty;
+  initialForgottenFavoritesOnly?: boolean;
+  initialNeverCookedOnly?: boolean;
 }
 
 export interface RandomizerIngredientItem {
@@ -105,6 +123,7 @@ export function isTouchPrimaryDevice(): boolean {
     MatProgressSpinnerModule,
     MatSelectModule,
     MatTooltipModule,
+    SearchableSelectComponent,
     StepInstructionComponent,
   ],
   providers: [provideNativeDateAdapter()],
@@ -123,6 +142,7 @@ export class RecipeRandomizerDialogComponent implements OnInit {
 
   private readonly recipeService = inject(RecipeService);
   private readonly mealPlanService = inject(MealPlanService);
+  private readonly taxonomyService = inject(TaxonomyService, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject(MatDialogRef<RecipeRandomizerDialogComponent>);
@@ -139,6 +159,45 @@ export class RecipeRandomizerDialogComponent implements OnInit {
   protected readonly collapsedIngredientsLimit =
     RecipeRandomizerDialogComponent.COLLAPSED_INGREDIENTS_COUNT;
   protected readonly collapsedStepsLimit = RecipeRandomizerDialogComponent.COLLAPSED_STEPS_COUNT;
+
+  protected readonly filtersExpanded = signal<boolean>(false);
+  protected readonly collections = signal<CollectionDto[]>([]);
+  protected readonly tags = signal<TagDto[]>([]);
+  protected readonly filterCollectionId = signal<string | null>(
+    this.data.initialCollectionId ?? null,
+  );
+  protected readonly filterTagIds = signal<string[]>(this.data.initialTagIds ?? []);
+  protected readonly filterMaxTotalTimeMinutes = signal<number | null>(
+    this.data.initialMaxTotalTimeMinutes ?? null,
+  );
+  protected readonly filterMaxActiveTimeMinutes = signal<number | null>(
+    this.data.initialMaxActiveTimeMinutes ?? null,
+  );
+  protected readonly filterDifficulty = signal<RecipeDifficulty | null>(
+    this.data.initialDifficulty ?? null,
+  );
+  protected readonly filterForgottenOnly = signal<boolean>(
+    Boolean(this.data.initialForgottenFavoritesOnly),
+  );
+  protected readonly filterNeverCookedOnly = signal<boolean>(
+    Boolean(this.data.initialNeverCookedOnly),
+  );
+
+  protected readonly tagFilterOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.tags().map((t) => ({ value: t.id, label: t.name, group: t.category })),
+  );
+
+  protected readonly activeFilterCount = computed<number>(() => {
+    let count = 0;
+    if (this.filterCollectionId()) count++;
+    if (this.filterTagIds().length > 0) count++;
+    if (this.filterMaxTotalTimeMinutes() !== null) count++;
+    if (this.filterMaxActiveTimeMinutes() !== null) count++;
+    if (this.filterDifficulty() !== null) count++;
+    if (this.filterForgottenOnly()) count++;
+    if (this.filterNeverCookedOnly()) count++;
+    return count;
+  });
 
   protected readonly deck = signal<RecipeDetailDto[]>([]);
   protected readonly currentIndex = signal<number>(0);
@@ -322,7 +381,63 @@ export class RecipeRandomizerDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.taxonomyService?.getCollections?.()?.subscribe({
+      next: (colls) => this.collections.set(colls ?? []),
+    });
+    this.taxonomyService?.getTags?.()?.subscribe({
+      next: (tgs) => this.tags.set(tgs ?? []),
+    });
     this.loadInitialBatch();
+  }
+
+  protected toggleFiltersExpanded(): void {
+    this.filtersExpanded.update((v) => !v);
+  }
+
+  protected clearRandomizerFilters(): void {
+    this.filterCollectionId.set(null);
+    this.filterTagIds.set([]);
+    this.filterMaxTotalTimeMinutes.set(null);
+    this.filterMaxActiveTimeMinutes.set(null);
+    this.filterDifficulty.set(null);
+    this.filterForgottenOnly.set(false);
+    this.filterNeverCookedOnly.set(false);
+    this.loadInitialBatch();
+  }
+
+  protected applyFilterAndReload(): void {
+    this.loadInitialBatch();
+  }
+
+  private buildRandomQuery(excludeIds?: string[]): RandomRecipeQueryParameters {
+    const query: RandomRecipeQueryParameters = {
+      count: RecipeRandomizerDialogComponent.BATCH_SIZE,
+    };
+    if (excludeIds && excludeIds.length > 0) {
+      query.excludeIds = excludeIds;
+    }
+    if (this.filterCollectionId()) {
+      query.collectionId = this.filterCollectionId();
+    }
+    if (this.filterTagIds().length > 0) {
+      query.tagIds = this.filterTagIds();
+    }
+    if (this.filterMaxTotalTimeMinutes() !== null) {
+      query.maxTotalTimeMinutes = this.filterMaxTotalTimeMinutes();
+    }
+    if (this.filterMaxActiveTimeMinutes() !== null) {
+      query.maxActiveTimeMinutes = this.filterMaxActiveTimeMinutes();
+    }
+    if (this.filterDifficulty() !== null) {
+      query.difficulty = this.filterDifficulty();
+    }
+    if (this.filterForgottenOnly()) {
+      query.forgottenFavoritesOnly = true;
+    }
+    if (this.filterNeverCookedOnly()) {
+      query.neverCookedOnly = true;
+    }
+    return query;
   }
 
   protected loadInitialBatch(): void {
@@ -340,7 +455,7 @@ export class RecipeRandomizerDialogComponent implements OnInit {
     this.clearOutgoingSnapshot();
 
     this.recipeService
-      .getRandomRecipes({ count: RecipeRandomizerDialogComponent.BATCH_SIZE })
+      .getRandomRecipes(this.buildRandomQuery())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (recipes) => {
@@ -429,10 +544,7 @@ export class RecipeRandomizerDialogComponent implements OnInit {
     }
 
     this.recipeService
-      .getRandomRecipes({
-        count: RecipeRandomizerDialogComponent.BATCH_SIZE,
-        excludeIds: Array.from(this.seenIds),
-      })
+      .getRandomRecipes(this.buildRandomQuery(Array.from(this.seenIds)))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (batch) => {
@@ -497,10 +609,7 @@ export class RecipeRandomizerDialogComponent implements OnInit {
     }
 
     this.recipeService
-      .getRandomRecipes({
-        count: RecipeRandomizerDialogComponent.BATCH_SIZE,
-        excludeIds: Array.from(this.seenIds),
-      })
+      .getRandomRecipes(this.buildRandomQuery(Array.from(this.seenIds)))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (wrappedBatch) => {

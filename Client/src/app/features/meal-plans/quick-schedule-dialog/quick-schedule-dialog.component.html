@@ -1,0 +1,69 @@
+<div class="dialog-header">
+  <div class="title-wrap">
+    <span class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>event_available</mat-icon>
+    </span>
+    <div>
+      <h2 mat-dialog-title class="dialog-title">Schedule Meal</h2>
+      <p class="dialog-subtitle">{{ data.entry.displayTitle }}</p>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    (click)="cancel()"
+    [disabled]="isSaving()"
+    aria-label="Close schedule dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="dialog-content">
+  <div class="step-section">
+    <span class="step-label">1. Tap a Day</span>
+    <div class="day-chips-grid">
+      @for (day of dayOptions(); track day.iso) {
+        <button
+          type="button"
+          mat-stroked-button
+          class="day-pick-btn"
+          [class.is-selected]="selectedDate() === day.iso"
+          [class.is-today]="day.isToday"
+          (click)="pickDay(day.iso)"
+          data-testid="quick-schedule-day-btn"
+        >
+          <span class="day-short">{{ day.dayShort }}</span>
+          <span class="day-num">{{ day.dateNum }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="step-section">
+    <span class="step-label">2. Tap Meal Slot</span>
+    <div class="slot-chips-grid">
+      @for (slot of slots; track slot.value) {
+        <button
+          type="button"
+          mat-flat-button
+          color="primary"
+          class="slot-pick-btn"
+          [disabled]="!selectedDate() || isSaving()"
+          (click)="pickSlot(slot.value)"
+          data-testid="quick-schedule-slot-btn"
+        >
+          <mat-icon>{{ slot.icon }}</mat-icon>
+          <span>{{ slot.label }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (isSaving()) {
+    <div class="saving-row">
+      <mat-spinner diameter="20"></mat-spinner>
+      <span>Scheduling meal...</span>
+    </div>
+  }
+</mat-dialog-content>

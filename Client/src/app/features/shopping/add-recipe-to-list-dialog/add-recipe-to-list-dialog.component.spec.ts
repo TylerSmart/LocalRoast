@@ -25,6 +25,7 @@ describe('AddRecipeToListDialogComponent', () => {
 
   const mockShoppingService = {
     getShoppingLists: vi.fn(),
+    previewAddRecipeToList: vi.fn(),
     addRecipeToList: vi.fn(),
     createAndAddRecipeToList: vi.fn(),
   };
@@ -55,6 +56,7 @@ describe('AddRecipeToListDialogComponent', () => {
 
   beforeEach(async () => {
     mockShoppingService.getShoppingLists.mockReset().mockReturnValue(of(mockLists));
+    mockShoppingService.previewAddRecipeToList.mockReset();
     mockShoppingService.addRecipeToList.mockReset();
     mockShoppingService.createAndAddRecipeToList.mockReset();
     mockDialogRef.close.mockReset();
@@ -262,5 +264,93 @@ describe('AddRecipeToListDialogComponent', () => {
     defaultFixture.detectChanges();
 
     expect(defaultComponent.form.controls.targetShoppingListId.value).toBe('list-default');
+  });
+
+  it('loads recipe preview candidates and excludes unchecked consolidation keys when submitting', () => {
+    mockShoppingService.previewAddRecipeToList.mockReturnValue(
+      of({
+        startDate: '2026-11-24',
+        endDate: '2026-11-24',
+        eligibleMealsCount: 1,
+        newMealsToImportCount: 1,
+        ignoredLeftoversCount: 0,
+        ignoredNotesCount: 0,
+        alreadyImportedMeals: [],
+        activeCandidateItems: [
+          {
+            foodItemId: null,
+            displayName: 'Lime',
+            isPantryStaple: false,
+            quantity: 2,
+            maxQuantity: null,
+            unit: 'Whole',
+            customUnitName: null,
+            unitLabel: 'whole',
+            formattedAmount: '2',
+            dimension: 'Discrete',
+            notes: null,
+            sourceLabels: ['Chicken Tacos'],
+            consolidationKey: 'lime-whole',
+            category: 'Produce',
+          },
+          {
+            foodItemId: null,
+            displayName: 'Cilantro',
+            isPantryStaple: false,
+            quantity: 1,
+            maxQuantity: null,
+            unit: 'Bunch',
+            customUnitName: null,
+            unitLabel: 'bunch',
+            formattedAmount: '1',
+            dimension: 'Discrete',
+            notes: null,
+            sourceLabels: ['Chicken Tacos'],
+            consolidationKey: 'cilantro-bunch',
+            category: 'Produce',
+          },
+        ],
+        excludedPantryCandidateItems: [],
+      }),
+    );
+
+    const previewFixture = TestBed.createComponent(AddRecipeToListDialogComponent);
+    const previewComponent = previewFixture.componentInstance;
+    previewFixture.detectChanges();
+
+    const cilantro = previewComponent.preview()!.activeCandidateItems[1];
+    previewComponent.toggleCandidateSelected(cilantro);
+    expect(previewComponent.isCandidateSelected(cilantro)).toBe(false);
+
+    mockShoppingService.addRecipeToList.mockReturnValue(
+      of({
+        shoppingList: {
+          id: 'list-1',
+          name: 'Weekly Groceries',
+          isPinned: true,
+          activeItems: [],
+          checkedItems: [],
+          excludedPantryItems: [],
+          createdAt: '2026-11-24T00:00:00Z',
+          modifiedAt: '2026-11-24T00:00:00Z',
+        },
+        importedMealsCount: 1,
+        skippedDuplicateMealsCount: 0,
+        ignoredLeftoversCount: 0,
+        ignoredNotesCount: 0,
+        activeItemsAffectedCount: 1,
+        excludedPantryItemsCount: 0,
+      }),
+    );
+
+    previewComponent.onSubmit();
+
+    expect(mockShoppingService.addRecipeToList).toHaveBeenCalledWith(
+      'list-1',
+      expect.objectContaining({
+        recipeId: 'rec-1',
+        excludeConsolidationKeys: ['cilantro-bunch'],
+      }),
+    );
   });
 });

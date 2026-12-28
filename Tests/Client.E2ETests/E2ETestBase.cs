@@ -600,7 +600,7 @@ public abstract class E2ETestBase : PageTest
     /// </summary>
     protected async Task ResetLlmSettingsViaApiAsync()
     {
-        var failures = await Page.EvaluateAsync<string>(
+        var result = await Page.EvaluateAsync<JsonElement>(
             """
             async () => {
                 const tokenKey = Object.keys(localStorage).find(key => key.endsWith('-token'));
@@ -636,11 +636,26 @@ public abstract class E2ETestBase : PageTest
                 for (const connection of connections) {
                     await send('DELETE', `/api/llm-settings/connections/${connection.id}`);
                 }
-                return failures.join('; ');
+                const timers = await (await send('GET', '/api/kitchen-timers')).json();
+                for (const timer of timers) {
+                    await send('DELETE', `/api/kitchen-timers/${timer.id}`);
+                }
+                localStorage.removeItem('local-roast:kitchen-timers');
+                return { failures: failures.join('; '), clearedTimers: timers.length };
             }
             """
         );
-        Assert.AreEqual("", failures, "Resetting shared LLM settings failed.");
+        Assert.AreEqual(
+            "",
+            result.GetProperty("failures").GetString(),
+            "Resetting shared LLM settings failed."
+        );
+        if (result.GetProperty("clearedTimers").GetInt32() > 0)
+        {
+            await Page.EvaluateAsync("() => localStorage.removeItem('local-roast:kitchen-timers')");
+            await Page.ReloadAsync();
+        }
+        await Expect(Page.Locator(".top-bar .active-timer-nav-pill")).ToHaveCountAsync(0);
     }
 
     protected const string E2ELlmConnectionName = "Test LLM";

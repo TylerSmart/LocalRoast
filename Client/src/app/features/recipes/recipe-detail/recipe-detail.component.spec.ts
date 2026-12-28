@@ -2,12 +2,13 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { RecipeDetailDto } from '../../../core/models/recipe.models';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
+import { KitchenTimerService } from '../../../core/services/kitchen-timer/kitchen-timer.service';
 import { AiKitchenHelperService } from '../../../core/services/ai-helpers/ai-kitchen-helper.service';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
 import { FoodItemDto } from '../../../core/models/food-catalog.models';
@@ -131,6 +132,28 @@ describe('RecipeDetailComponent', () => {
         refinementStatusDetail: null,
       }),
     ),
+    forkRecipe: vi.fn().mockReturnValue(
+      of({
+        ...sampleRecipe,
+        id: 'r-fork-1',
+        title: 'Homemade Chicken Noodle Soup (Variation)',
+        parentRecipeId: 'r-1',
+        parentRecipe: {
+          id: 'r-1',
+          title: 'Homemade Chicken Noodle Soup',
+          slug: 'homemade-chicken-noodle-soup',
+          thumbnailImagePath: null,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      }),
+    ),
+    promoteCookLogPhotoToCover: vi.fn().mockReturnValue(
+      of({
+        recipeId: 'r-1',
+        coverImagePath: '/media/cook-cover.jpg',
+        thumbnailImagePath: '/media/cook-thumb.jpg',
+      }),
+    ),
   };
 
   const mockDialog = {
@@ -138,7 +161,7 @@ describe('RecipeDetailComponent', () => {
   };
 
   const mockSnackBar = {
-    open: vi.fn(),
+    open: vi.fn().mockReturnValue({ onAction: () => of(undefined) }),
   };
 
   const sampleFoodItem: FoodItemDto = {
@@ -155,6 +178,10 @@ describe('RecipeDetailComponent', () => {
 
   const mockFoodCatalogService = {
     getFoodItemById: vi.fn().mockReturnValue(of(sampleFoodItem)),
+  };
+
+  const mockKitchenTimerService = {
+    startTimer: vi.fn().mockReturnValue('timer-1'),
   };
 
   const mockAiIsAvailable = signal(true);
@@ -189,6 +216,7 @@ describe('RecipeDetailComponent', () => {
     mockFoodCatalogService.getFoodItemById.mockReturnValue(of(sampleFoodItem));
     mockRecipeService.refineRecipeNow.mockClear();
     mockRecipeService.dismissRefinementFailure.mockClear();
+    mockKitchenTimerService.startTimer.mockClear();
     await TestBed.configureTestingModule({
       imports: [RecipeDetailComponent],
       providers: [
@@ -196,6 +224,7 @@ describe('RecipeDetailComponent', () => {
         { provide: RecipeService, useValue: mockRecipeService },
         { provide: IngestionService, useValue: mockIngestionService },
         { provide: FoodCatalogService, useValue: mockFoodCatalogService },
+        { provide: KitchenTimerService, useValue: mockKitchenTimerService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: AiKitchenHelperService, useValue: mockAiHelperService },
@@ -813,5 +842,147 @@ describe('RecipeDetailComponent', () => {
 
     expect(descEl?.classList.contains('is-expanded')).toBe(true);
     expect(toggleBtn?.textContent).toContain('Show less');
+  });
+
+  it('starts timers from step timer badges and inline tokens and renders scaled sub-recipe steps', () => {
+    component['recipe'].set({
+      ...sampleRecipe,
+      ingredients: [
+        {
+          ...sampleRecipe.ingredients[0],
+          linkedRecipeId: 'sub-1',
+          linkedRecipeTitle: 'Homemade Stock',
+          quantity: 1,
+          unit: 'Whole',
+        },
+        sampleRecipe.ingredients[1],
+      ],
+      steps: [
+        {
+          ...sampleRecipe.steps[0],
+          instruction: 'Simmer for ||{"type":"timer","seconds":300,"label":"Gentle Simmer"}||.',
+        },
+      ],
+      linkedSubRecipes: [
+        {
+          id: 'sub-1',
+          title: 'Homemade Stock',
+          slug: 'homemade-stock',
+          baseServings: 4,
+          yieldDisplay: '4 cups',
+          ingredients: [
+            {
+              ...sampleRecipe.ingredients[1],
+              id: 'sub-ing-1',
+              displayName: 'Bones',
+              quantity: 2,
+              unit: 'Lb',
+            },
+          ],
+          steps: [
+            {
+              id: 'sub-s-1',
+              stepNumber: 1,
+              sectionName: null,
+              instruction: 'Roast bones for ||{"type":"timer","seconds":900,"label":"Roast"}||.',
+              imagePath: null,
+              timers: [],
+            },
+          ],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const stepBadge = fixture.nativeElement.querySelector(
+      '[data-testid="detail-step-timer-btn"]',
+    ) as HTMLButtonElement;
+    expect(stepBadge).toBeTruthy();
+    stepBadge.click();
+    expect(mockKitchenTimerService.startTimer).toHaveBeenCalledWith(
+      'r-1',
+      sampleRecipe.title,
+      'Boil noodles until tender',
+      480,
+      1,
+    );
+
+    const inlineTimer = fixture.nativeElement.querySelector(
+      '.steps-list .fixed-amount.is-timer.is-interactive',
+    ) as HTMLElement;
+    expect(inlineTimer).toBeTruthy();
+    inlineTimer.click();
+    expect(mockKitchenTimerService.startTimer).toHaveBeenCalledWith(
+      'r-1',
+      sampleRecipe.title,
+      'Gentle Simmer',
+      300,
+      1,
+    );
+
+    expect(fixture.nativeElement.textContent).toContain('Sub-Recipe Steps:');
+    expect(fixture.nativeElement.textContent).toContain('Roast bones for 15m (Roast).');
+  });
+
+  it('supports editable exact servings down to 0.25, scaled yield display, and reverse scaling', () => {
+    component.beginEditServings();
+    component['servingsInputDraft'].set('2');
+    component.commitEditServings();
+    expect(component['targetServings']()).toBe(2);
+    expect(component['scaledYieldDisplay']()).toBe('2 large bowls');
+
+    // Fractional down to 0.25
+    component.beginEditServings();
+    component['servingsInputDraft'].set('0.25');
+    component.commitEditServings();
+    expect(component['targetServings']()).toBe(0.25);
+
+    // Reverse scale by Egg Noodles (base qty 2 cups -> have 3 cups => 1.5x => 6 servings)
+    component.toggleReverseScalePanel();
+    component.onReverseIngredientChanged('i-1');
+    component['reverseScaleAvailableQty'].set(3);
+    component.applyReverseScale();
+    expect(component['targetServings']()).toBe(6);
+  });
+
+  it('detects baking pan and applies pan scaling', () => {
+    component['recipe'].set({
+      ...sampleRecipe,
+      steps: [
+        {
+          id: 's-pan',
+          stepNumber: 1,
+          sectionName: null,
+          instruction: 'Bake batter in an 8x8 square pan for 25 minutes.',
+          imagePath: null,
+          timers: [],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(component['detectedBakingPan']()?.id).toBe('square-8');
+    component['targetBakingPanId'].set('rect-9x13');
+    fixture.detectChanges();
+    expect(component['panScalingPreview']()?.recommendedMultiplier).toBeGreaterThan(1);
+
+    component.applyPanScaling();
+    expect(component['targetServings']()).toBeCloseTo(
+      sampleRecipe.baseServings * (component['panScalingPreview']()?.recommendedMultiplier ?? 1),
+      2,
+    );
+  });
+
+  it('forks recipe variation and promotes cook log photo to cover', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.forkRecipe();
+    expect(mockRecipeService.forkRecipe).toHaveBeenCalledWith('r-1');
+    expect(navSpy).toHaveBeenCalledWith(['/recipes', 'r-fork-1']);
+
+    component.promoteCookLogPhoto('log-1');
+    expect(mockRecipeService.promoteCookLogPhotoToCover).toHaveBeenCalledWith('r-1', 'log-1');
+    expect(component['recipe']()?.coverImagePath).toBe('/media/cook-cover.jpg');
   });
 });

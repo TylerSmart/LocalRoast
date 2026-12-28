@@ -85,6 +85,11 @@ namespace App.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("IsPinned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsSystemSeeded")
                         .HasColumnType("bit");
 
@@ -226,6 +231,9 @@ namespace App.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<Guid?>("ParentFoodItemId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Category");
@@ -234,6 +242,8 @@ namespace App.Data.Migrations
 
                     b.HasIndex("NormalizedName")
                         .IsUnique();
+
+                    b.HasIndex("ParentFoodItemId");
 
                     b.ToTable("FoodItems", (string)null);
                 });
@@ -624,6 +634,71 @@ namespace App.Data.Migrations
                     b.HasIndex("Status", "RefinedAt", "CreatedAt");
 
                     b.ToTable("IngestionJobs", (string)null);
+                });
+
+            modelBuilder.Entity("App.Data.Entities.KitchenTimer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset?>("EndsAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTimeOffset>("ModifiedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("PausedRemainingSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("PushDispatchedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RecipeTitle")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int?>("StepNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalDurationSeconds")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsPaused", "PushDispatchedAtUtc", "EndsAtUtc");
+
+                    b.ToTable("KitchenTimers", (string)null);
                 });
 
             modelBuilder.Entity("App.Data.Entities.LlmConnection", b =>
@@ -1072,6 +1147,12 @@ namespace App.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CookLogId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1131,6 +1212,8 @@ namespace App.Data.Migrations
                         .HasColumnType("date");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CookLogId");
 
                     b.HasIndex("RecipeId");
 
@@ -1432,6 +1515,9 @@ namespace App.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ActiveTimeMinutes")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("AverageRating")
                         .HasPrecision(3, 2)
                         .HasColumnType("decimal(3,2)");
@@ -1477,6 +1563,12 @@ namespace App.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid?>("ParentRecipeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("PassiveTimeMinutes")
+                        .HasColumnType("int");
 
                     b.Property<int?>("PrepTimeMinutes")
                         .HasColumnType("int");
@@ -1531,6 +1623,10 @@ namespace App.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("StorageReheatNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("ThumbnailImagePath")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1551,6 +1647,8 @@ namespace App.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentRecipeId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -2127,6 +2225,10 @@ namespace App.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CategoryOverride")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<DateTimeOffset?>("CheckedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2572,6 +2674,9 @@ namespace App.Data.Migrations
                     b.Property<bool>("NotifyOnGeneral")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("NotifyOnPrepReminder")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("NotifyOnRecipeImportFailed")
                         .HasColumnType("bit");
 
@@ -2583,6 +2688,9 @@ namespace App.Data.Migrations
 
                     b.Property<bool>("NotifyOnSystem")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("PrepReminderLocalHour")
+                        .HasColumnType("int");
 
                     b.Property<int?>("QuietHoursEndUtc")
                         .HasColumnType("int");
@@ -2621,6 +2729,16 @@ namespace App.Data.Migrations
                     b.Navigation("CookedByUser");
 
                     b.Navigation("Recipe");
+                });
+
+            modelBuilder.Entity("App.Data.Entities.FoodItem", b =>
+                {
+                    b.HasOne("App.Data.Entities.FoodItem", "ParentFoodItem")
+                        .WithMany("ChildFoodItems")
+                        .HasForeignKey("ParentFoodItemId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ParentFoodItem");
                 });
 
             modelBuilder.Entity("App.Data.Entities.FoodItemAlias", b =>
@@ -2754,6 +2872,11 @@ namespace App.Data.Migrations
 
             modelBuilder.Entity("App.Data.Entities.MealPlanEntry", b =>
                 {
+                    b.HasOne("App.Data.Entities.CookLog", "CookLog")
+                        .WithMany()
+                        .HasForeignKey("CookLogId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("App.Data.Entities.Recipe", "Recipe")
                         .WithMany("MealPlanEntries")
                         .HasForeignKey("RecipeId")
@@ -2763,6 +2886,8 @@ namespace App.Data.Migrations
                         .WithMany("DerivedLeftoverEntries")
                         .HasForeignKey("SourceMealPlanEntryId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CookLog");
 
                     b.Navigation("Recipe");
 
@@ -2807,6 +2932,16 @@ namespace App.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("App.Data.Entities.Recipe", b =>
+                {
+                    b.HasOne("App.Data.Entities.Recipe", "ParentRecipe")
+                        .WithMany("ChildVariations")
+                        .HasForeignKey("ParentRecipeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ParentRecipe");
                 });
 
             modelBuilder.Entity("App.Data.Entities.RecipeAttachment", b =>
@@ -3023,6 +3158,8 @@ namespace App.Data.Migrations
                 {
                     b.Navigation("Aliases");
 
+                    b.Navigation("ChildFoodItems");
+
                     b.Navigation("RecipeIngredients");
 
                     b.Navigation("ShoppingListItems");
@@ -3051,6 +3188,8 @@ namespace App.Data.Migrations
             modelBuilder.Entity("App.Data.Entities.Recipe", b =>
                 {
                     b.Navigation("Attachments");
+
+                    b.Navigation("ChildVariations");
 
                     b.Navigation("CookLogs");
 

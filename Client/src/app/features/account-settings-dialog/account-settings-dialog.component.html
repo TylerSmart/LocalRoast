@@ -331,6 +331,118 @@
                 </div>
               </div>
 
+              <div class="backup-restore-card" data-testid="scheduled-backups-panel">
+                <div class="backup-header">
+                  <div class="backup-icon-badge">
+                    <mat-icon aria-hidden="true">history</mat-icon>
+                  </div>
+                  <div class="backup-info">
+                    <h3 class="backup-title">Scheduled Local Snapshots</h3>
+                    @if (scheduledBackups(); as sb) {
+                      <p class="backup-description">
+                        Rolling snapshot backup every {{ sb.intervalHours }}h (keeps latest
+                        {{ sb.retentionCount }}). Stored in <code>{{ sb.directoryPath }}</code
+                        >.
+                      </p>
+                    } @else {
+                      <p class="backup-description">
+                        Create an on-demand rolling snapshot archive on the server.
+                      </p>
+                    }
+                  </div>
+                </div>
+
+                @if (scheduledBackupMessage(); as msg) {
+                  <div class="alert-banner alert-info" role="status">
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                    <span>{{ msg }}</span>
+                  </div>
+                }
+
+                @if (scheduledBackups()?.backups?.length) {
+                  <ul class="scheduled-backups-list">
+                    @for (b of scheduledBackups()!.backups; track b.fileName) {
+                      <li class="scheduled-backup-item">
+                        <span class="snapshot-name">{{ b.fileName }}</span>
+                        <span class="snapshot-meta">
+                          {{ (b.sizeBytes / 1024).toFixed(1) }} KB ·
+                          {{ b.createdAtUtc | date: 'short' }}
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                }
+
+                <div class="backup-actions">
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    type="button"
+                    data-testid="run-scheduled-backup-btn"
+                    [disabled]="isRunningScheduledBackup()"
+                    (click)="runScheduledBackupNow()"
+                  >
+                    @if (isRunningScheduledBackup()) {
+                      <mat-spinner diameter="18"></mat-spinner>
+                      <span>Creating Snapshot...</span>
+                    } @else {
+                      <span class="btn-label-group">
+                        <mat-icon aria-hidden="true">backup</mat-icon>
+                        <span>Create Snapshot Now</span>
+                      </span>
+                    }
+                  </button>
+                </div>
+              </div>
+
+              <div class="backup-restore-card">
+                <div class="backup-header">
+                  <div class="backup-icon-badge">
+                    <mat-icon aria-hidden="true">schedule</mat-icon>
+                  </div>
+                  <div class="backup-info">
+                    <h3 class="backup-title">Recipe Active &amp; Total Time Backfill</h3>
+                    <p class="backup-description">
+                      Deterministically estimate missing active, passive, and total times from
+                      existing recipe step timers without modifying last-edited dates or calling any
+                      LLM.
+                    </p>
+                  </div>
+                </div>
+
+                @if (backfillSummary(); as summary) {
+                  <div
+                    class="alert-banner alert-info"
+                    role="status"
+                    data-testid="backfill-times-summary"
+                  >
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                    <span>{{ summary }}</span>
+                  </div>
+                }
+
+                <div class="backup-actions">
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    type="button"
+                    data-testid="backfill-recipe-times-btn"
+                    [disabled]="isBackfillingTimes()"
+                    (click)="backfillRecipeTimes()"
+                  >
+                    @if (isBackfillingTimes()) {
+                      <mat-spinner diameter="18"></mat-spinner>
+                      <span>Backfilling Times...</span>
+                    } @else {
+                      <span class="btn-label-group">
+                        <mat-icon aria-hidden="true">auto_fix_high</mat-icon>
+                        <span>Backfill Missing Recipe Times</span>
+                      </span>
+                    }
+                  </button>
+                </div>
+              </div>
+
               <div class="danger-zone-card">
                 <div class="danger-zone-header">
                   <div class="danger-zone-icon-badge">

@@ -14,6 +14,10 @@ import {
   MealPlanTemplateSummaryDto,
   MealPlanWeekDto,
   MoveMealPlanEntryRequest,
+  RolloverOnDeckRequest,
+  RolloverOnDeckResultDto,
+  SetMealPlanEntryCompletionRequest,
+  UpcomingPrepCuesDto,
   UpdateMealPlanEntryRequest,
   UpsertMealPlanTemplateRequest,
 } from '../../models/meal-plan.models';
@@ -123,5 +127,27 @@ export class MealPlanService {
 
   applyDraftEntries(request: ApplyDraftMealPlanRequest): Observable<MealPlanWeekDto> {
     return this.http.post<MealPlanWeekDto>(apiUrl('/meal-plans/week/apply-draft'), request);
+  }
+
+  rolloverOnDeck(request: RolloverOnDeckRequest): Observable<RolloverOnDeckResultDto> {
+    return this.http.post<RolloverOnDeckResultDto>(apiUrl('/meal-plans/rollover-on-deck'), request);
+  }
+
+  setEntryCompletion(
+    id: string,
+    request: SetMealPlanEntryCompletionRequest,
+  ): Observable<MealPlanEntryDto> {
+    return this.http.patch<MealPlanEntryDto>(
+      apiUrl(`/meal-plans/entries/${id}/completion`),
+      request,
+    );
+  }
+
+  getPrepCues(targetDateIso?: string): Observable<UpcomingPrepCuesDto> {
+    let params = new HttpParams();
+    if (targetDateIso) {
+      params = params.set('targetDate', targetDateIso);
+    }
+    return this.http.get<UpcomingPrepCuesDto>(apiUrl('/meal-plans/prep-cues'), { params });
   }
 }

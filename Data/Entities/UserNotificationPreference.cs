@@ -20,6 +20,10 @@ public sealed class UserNotificationPreference : IAuditable
 
     public bool EnableWebPush { get; set; } = true;
 
+    public bool NotifyOnPrepReminder { get; set; }
+
+    public int? PrepReminderLocalHour { get; set; }
+
     public int? QuietHoursStartUtc { get; set; }
 
     public int? QuietHoursEndUtc { get; set; }

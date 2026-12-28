@@ -421,7 +421,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         var jobId = queuedJob.RootElement.GetProperty("id").GetGuid();
         try
         {
-            var reviewButton = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+            var reviewButton = Page.Locator($"a.review-action-btn[href*='{jobId}']");
             await WaitForLocatorWithRefreshAsync(reviewButton);
             await reviewButton.ClickAsync();
             await Page.SetViewportSizeAsync(360, 800);
@@ -598,7 +598,13 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         );
 
         await Page.Locator("button[aria-label='Start cooking in kitchen mode']").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(@"/cook(\?|$)"));
         var cookChip = Page.Locator(".instruction-text .inline-amount").First;
+        var mobileControlsBtn = Page.Locator(
+            "button[aria-label='Toggle scaling and voice controls']"
+        );
+        await Expect(mobileControlsBtn).ToBeVisibleAsync();
+        await mobileControlsBtn.ClickAsync();
         await Page.Locator("mat-button-toggle[value='Metric']").ClickAsync();
         await Expect(cookChip).ToHaveTextAsync("283 g Starter Flour");
         await Page.GetByRole(AriaRole.Button, new() { Name = "0.5x", Exact = true }).ClickAsync();
@@ -700,7 +706,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         var jobId = queuedJobsDoc.RootElement[0].GetProperty("id").GetGuid();
 
         // 3. Wait for THIS job to process and reach ReadyForReview
-        var reviewButton = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+        var reviewButton = Page.Locator($"a.review-action-btn[href*='{jobId}']");
         await WaitForLocatorWithRefreshAsync(reviewButton);
 
         // Shell Ingest badge should display at least "1"
@@ -821,7 +827,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await Expect(confirmDialog).ToBeVisibleAsync();
         await confirmDialog.Locator("button", new() { HasText = "Discard Job" }).ClickAsync();
 
-        await Expect(Page).ToHaveURLAsync(new Regex(".*/ingest$"));
+        await Expect(Page).ToHaveURLAsync(new Regex(@".*/ingest(\?.*)?$"));
     }
 
     [TestMethod]
@@ -937,7 +943,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
 
         // 1. Navigate to /ingest with SignalR Live Sync connected
         await Page.GotoAsync($"{ServerUrl}/ingest");
-        await Expect(Page).ToHaveURLAsync(new Regex(".*/ingest$"));
+        await Expect(Page).ToHaveURLAsync(new Regex(@".*/ingest(\?.*)?$"));
 
         var refreshGroup = Page.Locator(".queue-toolbar-actions .unified-refresh-group");
         await Expect(refreshGroup).ToBeVisibleAsync();
@@ -993,7 +999,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await RegisterAndLoginAsync();
 
         await Page.GotoAsync($"{ServerUrl}/ingest");
-        await Expect(Page).ToHaveURLAsync(new Regex(".*/ingest$"));
+        await Expect(Page).ToHaveURLAsync(new Regex(@".*/ingest(\?.*)?$"));
 
         // 1. Initial state: Pause Ingestion button is shown, no paused banner
         var pauseBtn = Page.Locator(".toggle-ingestion-btn");
@@ -1700,7 +1706,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         using var queuedJob = JsonDocument.Parse(await queuedResponse.TextAsync());
         var jobId = queuedJob.RootElement.GetProperty("id").GetGuid();
 
-        var reviewButton = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+        var reviewButton = Page.Locator($"a.review-action-btn[href*='{jobId}']");
         await WaitForLocatorWithRefreshAsync(reviewButton);
         await reviewButton.ClickAsync();
 
@@ -1769,7 +1775,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         using var queuedJob = JsonDocument.Parse(await queuedResponse.TextAsync());
         var jobId = queuedJob.RootElement.GetProperty("id").GetGuid();
 
-        var reviewBtn = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+        var reviewBtn = Page.Locator($"a.review-action-btn[href*='{jobId}']");
         await WaitForLocatorWithRefreshAsync(reviewBtn);
         await reviewBtn.ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex($".*/ingest/review/{jobId}"));
@@ -1791,7 +1797,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
 
         var jobCard = Page.Locator(
             ".job-card",
-            new() { Has = Page.Locator($"a.review-action-btn[href$='{jobId}']") }
+            new() { Has = Page.Locator($"a.review-action-btn[href*='{jobId}']") }
         );
         await Expect(jobCard).ToBeVisibleAsync();
 
@@ -2075,7 +2081,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await RegisterAndLoginAsync();
 
         await Page.GotoAsync($"{ServerUrl}/ingest");
-        await Expect(Page).ToHaveURLAsync(new Regex(".*/ingest$"));
+        await Expect(Page).ToHaveURLAsync(new Regex(@".*/ingest(\?.*)?$"));
 
         // Pause ingestion so queued jobs remain in deterministic order
         var toggleBtn = Page.Locator(".toggle-ingestion-btn");
@@ -2272,7 +2278,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         using var queuedDoc = JsonDocument.Parse(await queuedRes.TextAsync());
         var jobId = queuedDoc.RootElement.GetProperty("id").GetGuid();
 
-        var reviewButton = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+        var reviewButton = Page.Locator($"a.review-action-btn[href*='{jobId}']");
         await WaitForLocatorWithRefreshAsync(reviewButton);
         Assert.IsGreaterThanOrEqualTo(1, mockServer.EmbeddingCallCount);
         await reviewButton.ClickAsync();
@@ -2397,7 +2403,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         using var queuedDoc = JsonDocument.Parse(await queuedRes.TextAsync());
         var jobId = queuedDoc.RootElement.GetProperty("id").GetGuid();
 
-        var reviewButton = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+        var reviewButton = Page.Locator($"a.review-action-btn[href*='{jobId}']");
         await WaitForLocatorWithRefreshAsync(reviewButton);
         await reviewButton.ClickAsync();
 
@@ -2551,7 +2557,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
             .ToBeVisibleAsync(new() { Timeout = 15000 });
 
         // 7. Job card MUST transition to Ready for Review automatically via SignalR without clicking Refresh!
-        var reviewButton = Page.Locator($"a.review-action-btn[href$='{jobId}']");
+        var reviewButton = Page.Locator($"a.review-action-btn[href*='{jobId}']");
         await Expect(reviewButton).ToBeVisibleAsync(new() { Timeout = 20000 });
 
         // 8. Verify multiple call trace cards never squish inside the scrollable stream viewport

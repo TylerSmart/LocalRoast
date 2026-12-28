@@ -10,6 +10,7 @@ import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { APP_BRAND_ICON, APP_BRAND_MARK_SRC, APP_LEGAL, APP_NAME } from '../../../app.branding';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
+import { BrandMarkComponent } from '../../../shared/components/brand-mark/brand-mark.component';
 
 export type LegalPageKind = 'about' | 'privacy' | 'terms';
 
@@ -35,6 +36,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    BrandMarkComponent,
   ],
   selector: 'app-legal-page',
   styleUrl: './legal-page.component.scss',

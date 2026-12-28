@@ -47,6 +47,8 @@ describe('MealPlanCalendarComponent', () => {
             customTitle: null,
             notes: null,
             sourceMealPlanEntryId: null,
+            completedAt: null,
+            cookLogId: null,
             recipe: {
               id: 'r-1',
               title: 'Sunday Chili',
@@ -79,6 +81,8 @@ describe('MealPlanCalendarComponent', () => {
         customTitle: null,
         notes: null,
         sourceMealPlanEntryId: null,
+        completedAt: null,
+        cookLogId: null,
         recipe: null,
         createdAt: '2026-11-01T00:00:00Z',
         createdBy: 'chef',
@@ -98,6 +102,15 @@ describe('MealPlanCalendarComponent', () => {
     moveEntry: vi.fn().mockReturnValue(of({} as MealPlanEntryDto)),
     deleteEntry: vi.fn().mockReturnValue(of(undefined)),
     clearWeek: vi.fn().mockReturnValue(of(undefined)),
+    rolloverOnDeck: vi.fn().mockReturnValue(of({ movedCount: 1 })),
+    setEntryCompletion: vi.fn().mockImplementation((id: string, req: { isCompleted: boolean }) =>
+      of({
+        ...mockWeek.days[0].entries[0],
+        id,
+        completedAt: req.isCompleted ? '2026-11-01T18:00:00Z' : null,
+      }),
+    ),
+    getPrepCues: vi.fn().mockReturnValue(of({ targetDate: '2026-11-02', items: [] })),
   };
 
   const mockAiHelperService = {
@@ -257,6 +270,7 @@ describe('MealPlanCalendarComponent', () => {
       queryParams: {
         servings: 4,
         from: 'meal-plan',
+        mealPlanEntryId: 'e-1',
       },
     });
   });
@@ -269,7 +283,7 @@ describe('MealPlanCalendarComponent', () => {
 
   it('renders Draft with AI as a top-level button outside the overflow menu and opens dialog with week data', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.calendar-actions-menu-btn')).toBeNull();
+    expect(el.querySelector('.calendar-actions-menu-btn')).toBeTruthy();
 
     const draftBtn = el.querySelector(
       '.calendar-top-actions .draft-week-ai-btn',
@@ -404,5 +418,106 @@ describe('MealPlanCalendarComponent', () => {
     };
     dialogConfig.data.onMealAdded();
     expect(mockMealPlanService.getRange).toHaveBeenCalled();
+  });
+
+  it('shows Cook All button when slot has multiple non-leftover recipes and navigates with dishes params', () => {
+    const navSpy = vi.spyOn(component['router'], 'navigate').mockResolvedValue(true);
+    const todayEntry1 = mockWeek.days[0].entries[0];
+    const todayEntry2 = {
+      ...todayEntry1,
+      id: 'e-extra',
+      displayTitle: 'Garlic Bread',
+      targetServings: 2,
+      recipe: { ...todayEntry1.recipe!, id: 'r-2', title: 'Garlic Bread' },
+    };
+    const updatedWeek = {
+      ...mockWeek,
+      days: mockWeek.days.map((d, idx) =>
+        idx === 0 ? { ...d, entries: [todayEntry1, todayEntry2] } : d,
+      ),
+    };
+    component['weekData'].set(updatedWeek);
+    fixture.detectChanges();
+
+    const cookAllBtn = fixture.nativeElement.querySelector(
+      '[data-testid="cook-all-slot-btn"]',
+    ) as HTMLButtonElement | null;
+    expect(cookAllBtn).toBeTruthy();
+    expect(cookAllBtn?.textContent).toContain('Cook All (2)');
+
+    cookAllBtn?.click();
+    expect(navSpy).toHaveBeenCalledWith(['/recipes', 'r-1', 'cook'], {
+      queryParams: {
+        servings: 4,
+        from: 'meal-plan',
+        dishes: 'r-1,r-2',
+        servingsMap: 'r-1:4,r-2:2',
+      },
+    });
+  });
+
+  it('shows prep tonight banner with cues and lets user dismiss it for that target date', () => {
+    localStorage.removeItem('localroast-dismissed-prep-date');
+    component['dismissedPrepDate'].set(null);
+    component['prepCuesData'].set({
+      targetDate: '2026-11-02',
+      items: [
+        {
+          mealPlanEntryId: 'e-1',
+          recipeId: 'r-1',
+          recipeTitle: 'Slow Overnight Ribs',
+          scheduledDate: '2026-11-02',
+          slot: 'Dinner',
+          cues: ['Marinate overnight in refrigerator'],
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('[data-testid="prep-tonight-banner"]');
+    expect(banner?.textContent).toContain('Marinate overnight');
+
+    const dismissBtn = fixture.nativeElement.querySelector(
+      '[data-testid="dismiss-prep-banner-btn"]',
+    ) as HTMLButtonElement;
+    dismissBtn.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="prep-tonight-banner"]')).toBeNull();
+  });
+
+  it('renders carryover on-deck banner and calls rolloverOnDeck', () => {
+    component['weekData'].set({
+      ...mockWeek,
+      carryoverOnDeckEntries: [mockWeek.onDeckEntries[0]],
+    });
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('[data-testid="ondeck-carryover-banner"]');
+    expect(banner?.textContent).toContain('1 On-Deck meal(s)');
+
+    const rollBtn = fixture.nativeElement.querySelector(
+      '[data-testid="rollover-ondeck-btn"]',
+    ) as HTMLButtonElement;
+    rollBtn.click();
+    expect(mockMealPlanService.rolloverOnDeck).toHaveBeenCalled();
+  });
+
+  it('quick-schedules leftovers for the next day Lunch and toggles completion', () => {
+    const entry = mockWeek.days[0].entries[0];
+    component['quickScheduleLeftoversNextDay'](entry);
+    expect(mockMealPlanService.createEntry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryType: 'Leftovers',
+        scheduledDate: '2026-11-02',
+        slot: 'Lunch',
+        sourceMealPlanEntryId: 'e-1',
+      }),
+    );
+
+    component['toggleEntryCompleted'](entry);
+    expect(mockMealPlanService.setEntryCompletion).toHaveBeenCalledWith('e-1', {
+      isCompleted: true,
+    });
   });
 });

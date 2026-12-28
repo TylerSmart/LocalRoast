@@ -238,6 +238,101 @@ public sealed class AccountController(IAccountService accountService) : Controll
         return Ok(result);
     }
 
+    [HttpPost("backfill-recipe-times")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [ProducesResponseType(typeof(BackfillRecipeTimesResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BackfillRecipeTimes(
+        [FromServices] IAppDataMaintenanceService maintenanceService,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var userId = TryGetCurrentUserId();
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await maintenanceService.BackfillRecipeTimesAsync(cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("backup/preview")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(AppDataBackupHttpHelper.MaxBackupUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AppDataBackupHttpHelper.MaxBackupUploadBytes)]
+    [ProducesResponseType(typeof(BackupArchivePreviewDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public Task<IActionResult> PreviewBackup(
+        [FromServices] IAppDataMaintenanceService maintenanceService,
+        IFormFile? file,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var userId = TryGetCurrentUserId();
+        if (userId is null)
+        {
+            return Task.FromResult<IActionResult>(Unauthorized());
+        }
+
+        return AppDataBackupHttpHelper.PreviewBackupAsync(
+            this,
+            maintenanceService,
+            file,
+            cancellationToken
+        );
+    }
+
+    [HttpGet("backup/scheduled")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [ProducesResponseType(typeof(ScheduledBackupStatusDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetScheduledBackups(
+        [FromServices] IScheduledBackupService scheduledBackupService,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var status = await scheduledBackupService.GetStatusAsync(cancellationToken);
+        return Ok(status);
+    }
+
+    [HttpPost("backup/scheduled/run")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [ProducesResponseType(typeof(ScheduledBackupFileDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RunScheduledBackupNow(
+        [FromServices] IScheduledBackupService scheduledBackupService,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var file = await scheduledBackupService.RunBackupNowAsync(cancellationToken);
+        return Ok(file);
+    }
+
     [HttpGet("backup/export")]
     [Authorize(
         Policy = App.API

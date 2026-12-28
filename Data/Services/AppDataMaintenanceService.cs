@@ -356,6 +356,118 @@ public sealed class AppDataMaintenanceService(
         }
     }
 
+    public async Task<BackfillRecipeTimesResultDto> BackfillRecipeTimesAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var recipes = await dbContext
+            .Recipes.Where(r => r.Status != RecipeStatus.Archived)
+            .Include(r => r.Steps)
+                .ThenInclude(s => s.Timers)
+            .Select(r => new { Recipe = r, IngredientCount = r.Ingredients.Count })
+            .ToListAsync(cancellationToken);
+
+        var updatedCount = 0;
+        var skippedAlreadyTimedCount = 0;
+        var skippedNoTimersCount = 0;
+
+        using var _ = AuditSaveChangesInterceptor.BeginRestoreScope();
+        var pendingSaves = 0;
+
+        foreach (var entry in recipes)
+        {
+            var r = entry.Recipe;
+            if (
+                r.TotalTimeMinutes.HasValue
+                && (r.ActiveTimeMinutes.HasValue || r.PassiveTimeMinutes.HasValue)
+            )
+            {
+                skippedAlreadyTimedCount++;
+                continue;
+            }
+
+            var stepInputs = r
+                .Steps.OrderBy(s => s.StepNumber)
+                .Select(s => new RecipeDurationStepInput(
+                    s.Instruction,
+                    s.Timers.OrderBy(t => t.SortOrder)
+                        .Select(t => new RecipeDurationTimerInput(t.DurationSeconds, t.Label))
+                        .ToList()
+                ))
+                .ToList();
+
+            var estimate = RecipeDurationEstimator.Estimate(
+                stepInputs,
+                entry.IngredientCount,
+                r.PrepTimeMinutes,
+                r.CookTimeMinutes,
+                r.TotalTimeMinutes
+            );
+
+            if (
+                !estimate.ActiveTimeMinutes.HasValue
+                && !estimate.PassiveTimeMinutes.HasValue
+                && !estimate.TotalTimeMinutes.HasValue
+            )
+            {
+                skippedNoTimersCount++;
+                continue;
+            }
+
+            var changed = false;
+            if (!r.ActiveTimeMinutes.HasValue && estimate.ActiveTimeMinutes.HasValue)
+            {
+                r.ActiveTimeMinutes = estimate.ActiveTimeMinutes;
+                changed = true;
+            }
+            if (!r.PassiveTimeMinutes.HasValue && estimate.PassiveTimeMinutes.HasValue)
+            {
+                r.PassiveTimeMinutes = estimate.PassiveTimeMinutes;
+                changed = true;
+            }
+            if (!r.TotalTimeMinutes.HasValue && estimate.TotalTimeMinutes.HasValue)
+            {
+                r.TotalTimeMinutes = estimate.TotalTimeMinutes;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                updatedCount++;
+                pendingSaves++;
+                if (pendingSaves >= 200)
+                {
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    pendingSaves = 0;
+                }
+            }
+            else
+            {
+                skippedNoTimersCount++;
+            }
+        }
+
+        if (pendingSaves > 0)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        logger.LogInformation(
+            "Backfilled recipe active/passive/total times: {Scanned} scanned, {Updated} updated, {AlreadyTimed} already timed, {NoTimers} skipped with no timer data.",
+            recipes.Count,
+            updatedCount,
+            skippedAlreadyTimedCount,
+            skippedNoTimersCount
+        );
+
+        return new BackfillRecipeTimesResultDto(
+            ScannedCount: recipes.Count,
+            UpdatedCount: updatedCount,
+            SkippedAlreadyTimedCount: skippedAlreadyTimedCount,
+            SkippedNoTimersCount: skippedNoTimersCount
+        );
+    }
+
     private async Task<WipeCounts> WipeCulinaryDataAsync(
         bool keepIngestionJobs,
         HashSet<string> preservedMediaPaths,
@@ -363,6 +475,30 @@ public sealed class AppDataMaintenanceService(
     )
     {
         // Stage 1: Leaf dependencies & ingestion jobs
+        await DeleteAllAsync(dbContext.KitchenTimers, cancellationToken);
+        if (dbContext.Database.IsRelational())
+        {
+            await dbContext
+                .MealPlanEntries.Where(e => e.CookLogId != null)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(e => e.CookLogId, (Guid?)null),
+                    cancellationToken
+                );
+        }
+        else
+        {
+            var cookLinkedEntries = await dbContext
+                .MealPlanEntries.Where(e => e.CookLogId != null)
+                .ToListAsync(cancellationToken);
+            foreach (var entry in cookLinkedEntries)
+            {
+                entry.CookLogId = null;
+            }
+            if (cookLinkedEntries.Count > 0)
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
         await DeleteAllAsync(dbContext.CookLogs, cancellationToken);
         await DeleteAllAsync(dbContext.ShoppingListItemSources, cancellationToken);
         await DeleteAllAsync(dbContext.ShoppingListItems, cancellationToken);
@@ -451,6 +587,29 @@ public sealed class AppDataMaintenanceService(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         // Stage 4: Recipes
+        if (dbContext.Database.IsRelational())
+        {
+            await dbContext
+                .Recipes.Where(r => r.ParentRecipeId != null)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(r => r.ParentRecipeId, (Guid?)null),
+                    cancellationToken
+                );
+        }
+        else
+        {
+            var childRecipes = await dbContext
+                .Recipes.Where(r => r.ParentRecipeId != null)
+                .ToListAsync(cancellationToken);
+            foreach (var child in childRecipes)
+            {
+                child.ParentRecipeId = null;
+            }
+            if (childRecipes.Count > 0)
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
         var deletedRecipesCount = await DeleteAllAsync(dbContext.Recipes, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -458,6 +617,29 @@ public sealed class AppDataMaintenanceService(
         // Stage 5: Food items, aliases & catalog embeddings
         await DeleteAllAsync(dbContext.FoodItemAliases, cancellationToken);
         await DeleteAllAsync(dbContext.CatalogEmbeddings, cancellationToken);
+        if (dbContext.Database.IsRelational())
+        {
+            await dbContext
+                .FoodItems.Where(f => f.ParentFoodItemId != null)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(f => f.ParentFoodItemId, (Guid?)null),
+                    cancellationToken
+                );
+        }
+        else
+        {
+            var parentLinkedFoods = await dbContext
+                .FoodItems.Where(f => f.ParentFoodItemId != null)
+                .ToListAsync(cancellationToken);
+            foreach (var food in parentLinkedFoods)
+            {
+                food.ParentFoodItemId = null;
+            }
+            if (parentLinkedFoods.Count > 0)
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
         var deletedFoodItemsCount = await DeleteAllAsync(dbContext.FoodItems, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -604,7 +786,8 @@ public sealed class AppDataMaintenanceService(
                 c.CreatedAt,
                 c.CreatedBy,
                 c.ModifiedAt,
-                c.ModifiedBy
+                c.ModifiedBy,
+                c.IsPinned
             ))
             .ToListAsync(cancellationToken);
 
@@ -620,7 +803,8 @@ public sealed class AppDataMaintenanceService(
                 f.CreatedAt,
                 f.CreatedBy,
                 f.ModifiedAt,
-                f.ModifiedBy
+                f.ModifiedBy,
+                f.ParentFoodItemId
             ))
             .ToListAsync(cancellationToken);
 
@@ -689,7 +873,11 @@ public sealed class AppDataMaintenanceService(
                 r.CreatedAt,
                 r.CreatedBy,
                 r.ModifiedAt,
-                r.ModifiedBy
+                r.ModifiedBy,
+                r.ActiveTimeMinutes,
+                r.PassiveTimeMinutes,
+                r.StorageReheatNotes,
+                r.ParentRecipeId
             ))
             .ToListAsync(cancellationToken);
 
@@ -964,7 +1152,9 @@ public sealed class AppDataMaintenanceService(
                 e.CreatedAt,
                 e.CreatedBy,
                 e.ModifiedAt,
-                e.ModifiedBy
+                e.ModifiedBy,
+                e.CompletedAt,
+                e.CookLogId
             ))
             .ToListAsync(cancellationToken);
 
@@ -1007,7 +1197,8 @@ public sealed class AppDataMaintenanceService(
                 i.CreatedAt,
                 i.CreatedBy,
                 i.ModifiedAt,
-                i.ModifiedBy
+                i.ModifiedBy,
+                i.CategoryOverride
             ))
             .ToListAsync(cancellationToken);
 
@@ -1282,6 +1473,7 @@ public sealed class AppDataMaintenanceService(
                     Slug = c.Slug,
                     Description = c.Description,
                     SortOrder = c.SortOrder,
+                    IsPinned = c.IsPinned,
                     IsSystemSeeded = c.IsSystemSeeded,
                     CreatedAt = c.CreatedAt,
                     CreatedBy = c.CreatedBy,
@@ -1301,6 +1493,7 @@ public sealed class AppDataMaintenanceService(
                     NormalizedName = f.NormalizedName,
                     IsPantryStaple = f.IsPantryStaple,
                     Category = f.Category,
+                    ParentFoodItemId = null,
                     CreatedAt = f.CreatedAt,
                     CreatedBy = f.CreatedBy,
                     ModifiedAt = f.ModifiedAt,
@@ -1309,6 +1502,44 @@ public sealed class AppDataMaintenanceService(
                 standardBatchSize,
                 cancellationToken
             );
+
+            if (snapshot.FoodItems.Any(f => f.ParentFoodItemId.HasValue))
+            {
+                var allFoodIds = snapshot.FoodItems.Select(f => f.Id).ToHashSet();
+                var parentAssignments = snapshot
+                    .FoodItems.Where(f =>
+                        f.ParentFoodItemId.HasValue
+                        && f.ParentFoodItemId.Value != f.Id
+                        && allFoodIds.Contains(f.ParentFoodItemId.Value)
+                    )
+                    .ToDictionary(f => f.Id, f => f.ParentFoodItemId!.Value);
+
+                if (parentAssignments.Count > 0)
+                {
+                    for (
+                        var offset = 0;
+                        offset < parentAssignments.Count;
+                        offset += standardBatchSize
+                    )
+                    {
+                        var slice = parentAssignments.Skip(offset).Take(standardBatchSize).ToList();
+                        var sliceIds = slice.Select(kvp => kvp.Key).ToList();
+                        var sliceEntities = await dbContext
+                            .FoodItems.Where(f => sliceIds.Contains(f.Id))
+                            .ToDictionaryAsync(f => f.Id, cancellationToken);
+                        foreach (var kvp in slice)
+                        {
+                            if (sliceEntities.TryGetValue(kvp.Key, out var entity))
+                            {
+                                entity.ParentFoodItemId = kvp.Value;
+                            }
+                        }
+                        dbContext.ChangeTracker.DetectChanges();
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                        dbContext.ChangeTracker.Clear();
+                    }
+                }
+            }
 
             await InsertBatchedAsync(
                 snapshot.CatalogEmbeddings,
@@ -1360,6 +1591,9 @@ public sealed class AppDataMaintenanceService(
                     PrepTimeMinutes = r.PrepTimeMinutes,
                     CookTimeMinutes = r.CookTimeMinutes,
                     TotalTimeMinutes = r.TotalTimeMinutes,
+                    ActiveTimeMinutes = r.ActiveTimeMinutes,
+                    PassiveTimeMinutes = r.PassiveTimeMinutes,
+                    StorageReheatNotes = r.StorageReheatNotes,
                     Difficulty = r.Difficulty,
                     SourceUrl = r.SourceUrl,
                     SourceName = r.SourceName,
@@ -1377,6 +1611,7 @@ public sealed class AppDataMaintenanceService(
                     LastCookedAt = r.LastCookedAt,
                     AverageRating = r.AverageRating,
                     RatingCount = r.RatingCount,
+                    ParentRecipeId = null,
                     CreatedAt = r.CreatedAt,
                     CreatedBy = r.CreatedBy,
                     ModifiedAt = r.ModifiedAt,
@@ -1385,6 +1620,47 @@ public sealed class AppDataMaintenanceService(
                 standardBatchSize,
                 cancellationToken
             );
+
+            if (snapshot.Recipes.Any(r => r.ParentRecipeId.HasValue))
+            {
+                var allRecipeIds = snapshot.Recipes.Select(r => r.Id).ToHashSet();
+                var parentRecipeAssignments = snapshot
+                    .Recipes.Where(r =>
+                        r.ParentRecipeId.HasValue
+                        && r.ParentRecipeId.Value != r.Id
+                        && allRecipeIds.Contains(r.ParentRecipeId.Value)
+                    )
+                    .ToDictionary(r => r.Id, r => r.ParentRecipeId!.Value);
+
+                if (parentRecipeAssignments.Count > 0)
+                {
+                    for (
+                        var offset = 0;
+                        offset < parentRecipeAssignments.Count;
+                        offset += standardBatchSize
+                    )
+                    {
+                        var slice = parentRecipeAssignments
+                            .Skip(offset)
+                            .Take(standardBatchSize)
+                            .ToList();
+                        var sliceIds = slice.Select(kvp => kvp.Key).ToList();
+                        var sliceEntities = await dbContext
+                            .Recipes.Where(r => sliceIds.Contains(r.Id))
+                            .ToDictionaryAsync(r => r.Id, cancellationToken);
+                        foreach (var kvp in slice)
+                        {
+                            if (sliceEntities.TryGetValue(kvp.Key, out var entity))
+                            {
+                                entity.ParentRecipeId = kvp.Value;
+                            }
+                        }
+                        dbContext.ChangeTracker.DetectChanges();
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                        dbContext.ChangeTracker.Clear();
+                    }
+                }
+            }
 
             // Stage C: Recipe children, sub-recipe links & Ingestion jobs
             await InsertBatchedAsync(
@@ -1697,6 +1973,7 @@ public sealed class AppDataMaintenanceService(
                     CustomUnitName = i.CustomUnitName,
                     Dimension = i.Dimension,
                     Notes = i.Notes,
+                    CategoryOverride = i.CategoryOverride,
                     IsPantryStapleExcluded = i.IsPantryStapleExcluded,
                     IsChecked = i.IsChecked,
                     CheckedAt = i.CheckedAt,
@@ -1751,6 +2028,8 @@ public sealed class AppDataMaintenanceService(
                             SourceMealPlanEntryId = e.SourceMealPlanEntryId,
                             CustomTitle = e.CustomTitle,
                             Notes = e.Notes,
+                            CompletedAt = e.CompletedAt,
+                            CookLogId = null,
                             CreatedAt = e.CreatedAt,
                             CreatedBy = e.CreatedBy,
                             ModifiedAt = e.ModifiedAt,
@@ -1813,12 +2092,189 @@ public sealed class AppDataMaintenanceService(
                 standardBatchSize,
                 cancellationToken
             );
+
+            if (snapshot.MealPlanEntries.Any(e => e.CookLogId.HasValue))
+            {
+                var allCookLogIds = snapshot.CookLogs.Select(c => c.Id).ToHashSet();
+                var cookLogAssignments = snapshot
+                    .MealPlanEntries.Where(e =>
+                        e.CookLogId.HasValue && allCookLogIds.Contains(e.CookLogId.Value)
+                    )
+                    .ToDictionary(e => e.Id, e => e.CookLogId!.Value);
+
+                if (cookLogAssignments.Count > 0)
+                {
+                    for (
+                        var offset = 0;
+                        offset < cookLogAssignments.Count;
+                        offset += standardBatchSize
+                    )
+                    {
+                        var slice = cookLogAssignments
+                            .Skip(offset)
+                            .Take(standardBatchSize)
+                            .ToList();
+                        var sliceIds = slice.Select(kvp => kvp.Key).ToList();
+                        var sliceEntities = await dbContext
+                            .MealPlanEntries.Where(e => sliceIds.Contains(e.Id))
+                            .ToDictionaryAsync(e => e.Id, cancellationToken);
+                        foreach (var kvp in slice)
+                        {
+                            if (sliceEntities.TryGetValue(kvp.Key, out var entity))
+                            {
+                                entity.CookLogId = kvp.Value;
+                            }
+                        }
+                        dbContext.ChangeTracker.DetectChanges();
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                        dbContext.ChangeTracker.Clear();
+                    }
+                }
+            }
         }
         finally
         {
             dbContext.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
             dbContext.ChangeTracker.Clear();
         }
+    }
+
+    public async Task<BackupArchivePreviewDto> PreviewBackupAsync(
+        Stream archiveStream,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (archiveStream is null || !archiveStream.CanRead)
+        {
+            throw new DomainValidationException("A readable backup archive stream is required.");
+        }
+
+        var archiveBytes = archiveStream.CanSeek ? archiveStream.Length : 0L;
+        ZipArchive archive;
+        try
+        {
+            archive = new ZipArchive(archiveStream, ZipArchiveMode.Read, leaveOpen: true);
+        }
+        catch (InvalidDataException)
+        {
+            throw new DomainValidationException(
+                "Invalid backup archive: file is not a valid ZIP archive."
+            );
+        }
+
+        using var _ = archive;
+        if (archive.Entries.Count > MaxBackupArchiveEntries)
+        {
+            throw new DomainValidationException(
+                $"Backup archive exceeds the maximum allowed entry count ({MaxBackupArchiveEntries})."
+            );
+        }
+
+        ZipArchiveEntry? manifestEntry = null;
+        ZipArchiveEntry? snapshotEntry = null;
+        foreach (var entry in archive.Entries)
+        {
+            if (entry.FullName.Contains("..", StringComparison.Ordinal))
+            {
+                throw new DomainValidationException(
+                    $"Backup archive contains an unsafe path '{entry.FullName}'."
+                );
+            }
+
+            var normalized = entry.FullName.Replace('\\', '/').TrimStart('/');
+            if (string.Equals(normalized, ManifestEntryPath, StringComparison.OrdinalIgnoreCase))
+            {
+                manifestEntry = entry;
+            }
+            else if (
+                string.Equals(normalized, SnapshotEntryPath, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                snapshotEntry = entry;
+            }
+        }
+
+        if (manifestEntry is null)
+        {
+            throw new DomainValidationException(
+                "Invalid backup archive: missing required manifest.json."
+            );
+        }
+
+        if (snapshotEntry is null)
+        {
+            throw new DomainValidationException(
+                "Invalid backup archive: missing required data/snapshot.json."
+            );
+        }
+
+        var totalRead = new StrongBox<long>(0);
+        AppDataBackupManifest? manifest;
+        try
+        {
+            await using var manifestStream = new BoundedReadStream(
+                manifestEntry.Open(),
+                MaxManifestEntryBytes,
+                totalRead,
+                MaxTotalArchiveBytes
+            );
+            manifest = await JsonSerializer.DeserializeAsync<AppDataBackupManifest>(
+                manifestStream,
+                BackupJsonOptions,
+                cancellationToken
+            );
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new DomainValidationException(
+                "Invalid backup archive: manifest.json could not be parsed."
+            );
+        }
+
+        if (manifest is null)
+        {
+            throw new DomainValidationException("Invalid backup archive: manifest.json is empty.");
+        }
+
+        var warnings = new List<string>();
+        if (manifest.FormatVersion != CurrentBackupFormatVersion)
+        {
+            warnings.Add(
+                $"Backup format version {manifest.FormatVersion} differs from current version {CurrentBackupFormatVersion}."
+            );
+        }
+
+        if (manifest.Counts.Recipes == 0)
+        {
+            warnings.Add(
+                "This backup contains 0 recipes and will clear your cookbook if restored."
+            );
+        }
+
+        var currentRecipes = await dbContext.Recipes.CountAsync(cancellationToken);
+        var currentCookLogs = await dbContext.CookLogs.CountAsync(cancellationToken);
+        var currentMealPlans = await dbContext.MealPlanEntries.CountAsync(cancellationToken);
+
+        return new BackupArchivePreviewDto(
+            FormatVersion: manifest.FormatVersion.ToString(),
+            AppName: manifest.Application,
+            ExportedAtUtc: manifest.ExportedAt,
+            IncludeMedia: manifest.IncludesMedia,
+            RecipesCount: manifest.Counts.Recipes,
+            FoodItemsCount: manifest.Counts.FoodItems,
+            TagsCount: manifest.Counts.Tags,
+            CollectionsCount: manifest.Counts.Collections,
+            MealPlanEntriesCount: manifest.Counts.MealPlanEntries,
+            ShoppingListsCount: manifest.Counts.ShoppingLists,
+            IngestionJobsCount: manifest.Counts.IngestionJobs,
+            CookLogsCount: manifest.Counts.CookLogs,
+            MediaFilesCount: manifest.MediaFilesCount,
+            TotalArchiveBytes: archiveBytes,
+            CurrentRecipesCount: currentRecipes,
+            CurrentCookLogsCount: currentCookLogs,
+            CurrentMealPlanEntriesCount: currentMealPlans,
+            Warnings: warnings
+        );
     }
 
     private async Task CancelActiveIngestionIfRunningAsync(CancellationToken cancellationToken)

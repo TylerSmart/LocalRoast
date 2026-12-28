@@ -1,0 +1,179 @@
+<div class="dialog-header">
+  <div class="title-wrap">
+    <span class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>cleaning_services</mat-icon>
+    </span>
+    <div>
+      <h2 mat-dialog-title class="dialog-title">Food Catalog Cleanup</h2>
+      <p class="dialog-subtitle">
+        Resolve duplicate items, staple-flag splits, Shop-As families, and unused orphans.
+      </p>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    (click)="close()"
+    [disabled]="isActing()"
+    aria-label="Close catalog cleanup dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="dialog-content">
+  @if (isLoading()) {
+    <div class="state-box">
+      <mat-spinner diameter="34"></mat-spinner>
+      <p>Scanning food catalog for duplicates &amp; orphans...</p>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ errorMessage() }}</span>
+      <button mat-button type="button" (click)="loadDiagnostics()">Retry</button>
+    </div>
+  } @else {
+    @if (summary(); as s) {
+      <div class="hygiene-summary-grid" data-testid="hygiene-summary-grid">
+        <div class="summary-stat">
+          <span class="stat-value">{{ s.totalCount }}</span>
+          <span class="stat-label">Total Foods</span>
+        </div>
+        <div class="summary-stat is-highlight">
+          <span class="stat-value">{{ s.suspectedDuplicateCount }}</span>
+          <span class="stat-label">Duplicate Pairs</span>
+        </div>
+        <div class="summary-stat" [class.is-warning]="s.stapleSplitCount > 0">
+          <span class="stat-value">{{ s.stapleSplitCount }}</span>
+          <span class="stat-label">Staple Splits</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-value">{{ s.unusedOrphanCount }}</span>
+          <span class="stat-label">0-Use Orphans</span>
+        </div>
+      </div>
+
+      @if (s.unusedOrphanCount > 0) {
+        <div class="orphan-purge-banner" data-testid="orphan-purge-banner">
+          <div class="orphan-info">
+            <mat-icon aria-hidden="true">delete_sweep</mat-icon>
+            <span>
+              <strong>{{ s.unusedOrphanCount }}</strong> unused food
+              {{ s.unusedOrphanCount === 1 ? 'item has' : 'items have' }} zero recipe or shopping
+              list references.
+            </span>
+          </div>
+          <button
+            mat-stroked-button
+            color="warn"
+            type="button"
+            data-testid="purge-unused-orphans-btn"
+            [disabled]="isActing()"
+            (click)="purgeUnusedOrphans()"
+          >
+            Purge {{ s.unusedOrphanCount }} Unused
+          </button>
+        </div>
+      }
+    }
+
+    @if (duplicates().length === 0) {
+      <div class="state-box">
+        <mat-icon class="clean-icon" aria-hidden="true">verified</mat-icon>
+        <p>No suspected duplicate food items or staple splits detected!</p>
+      </div>
+    } @else {
+      <div class="duplicates-list" data-testid="cleanup-duplicates-list">
+        @for (pair of duplicates(); track pair.suggestedTarget.id + '_' + pair.candidateSource.id) {
+          <div class="duplicate-card" data-testid="cleanup-duplicate-card">
+            <div class="duplicate-card-header">
+              <span class="reason-badge">{{ pair.reason }}</span>
+              <span class="score-pill">{{ (pair.similarityScore * 100).toFixed(0) }}% match</span>
+            </div>
+
+            <div class="pair-comparison">
+              <div class="pair-item target-side">
+                <span class="role-label">Keep</span>
+                <strong class="item-title">{{ pair.suggestedTarget.name }}</strong>
+                <span class="item-meta">
+                  {{ pair.suggestedTarget.referencedRecipeCount }} recipes ·
+                  {{ categoryLabel(pair.suggestedTarget.category) }}
+                  @if (pair.suggestedTarget.isPantryStaple) {
+                    · Pantry Staple
+                  }
+                </span>
+              </div>
+
+              <mat-icon class="arrow-icon" aria-hidden="true">arrow_back</mat-icon>
+
+              <div class="pair-item source-side">
+                <span class="role-label">Merge / Link</span>
+                <strong class="item-title">{{ pair.candidateSource.name }}</strong>
+                <span class="item-meta">
+                  {{ pair.candidateSource.referencedRecipeCount }} recipes ·
+                  {{ categoryLabel(pair.candidateSource.category) }}
+                  @if (pair.candidateSource.isPantryStaple) {
+                    · Pantry Staple
+                  }
+                </span>
+              </div>
+            </div>
+
+            <div class="pair-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                data-testid="cleanup-merge-pair-btn"
+                [disabled]="isActing()"
+                (click)="mergePair(pair, false)"
+              >
+                <mat-icon>call_merge</mat-icon>
+                <span>Merge into "{{ pair.suggestedTarget.name }}"</span>
+              </button>
+
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="isActing()"
+                (click)="mergePair(pair, true)"
+              >
+                <mat-icon>swap_horiz</mat-icon>
+                <span>Swap Target</span>
+              </button>
+
+              <button
+                mat-stroked-button
+                type="button"
+                data-testid="cleanup-link-variant-btn"
+                [disabled]="isActing()"
+                (click)="linkAsChildVariant(pair)"
+              >
+                <mat-icon>account_tree</mat-icon>
+                <span>Shop-As Variant</span>
+              </button>
+
+              @if (pair.isStapleSplit) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  data-testid="cleanup-align-staple-btn"
+                  [disabled]="isActing()"
+                  (click)="alignStapleFlag(pair)"
+                >
+                  <mat-icon>star</mat-icon>
+                  <span>Align Staple</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="dialog-actions">
+  <button mat-button type="button" (click)="close()" [disabled]="isActing()">Done</button>
+</mat-dialog-actions>

@@ -23,6 +23,13 @@ public sealed class FoodItemConfiguration : IEntityTypeConfiguration<FoodItem>
         builder.Property(f => f.Category).HasConversion<string>().HasMaxLength(32);
         builder.HasIndex(f => f.Category);
 
+        builder.HasIndex(f => f.ParentFoodItemId);
+        builder
+            .HasOne(f => f.ParentFoodItem)
+            .WithMany(f => f.ChildFoodItems)
+            .HasForeignKey(f => f.ParentFoodItemId)
+            .OnDelete(DeleteBehavior.NoAction);
+
         builder.Property(f => f.CreatedBy).IsRequired().HasMaxLength(256);
         builder.Property(f => f.ModifiedBy).IsRequired().HasMaxLength(256);
     }

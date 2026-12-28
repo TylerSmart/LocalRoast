@@ -99,13 +99,14 @@ describe('LoginComponent', () => {
     expect(component).toBeTruthy();
 
     const headerLogo = fixture.nativeElement.querySelector(
-      '.brand-badge img.brand-icon',
-    ) as HTMLImageElement | null;
+      '.brand-badge svg.brand-mark-svg',
+    ) as SVGElement | null;
     const emblemLogo = fixture.nativeElement.querySelector(
-      '.auth-brand-emblem img.brand-emblem-icon',
-    ) as HTMLImageElement | null;
-    expect(headerLogo?.getAttribute('src')).toBe(APP_BRAND_MARK_SRC);
-    expect(emblemLogo?.getAttribute('src')).toBe(APP_BRAND_MARK_SRC);
+      '.auth-brand-emblem svg.brand-mark-svg',
+    ) as SVGElement | null;
+    expect(headerLogo).toBeTruthy();
+    expect(emblemLogo).toBeTruthy();
+    expect(APP_BRAND_MARK_SRC).toBeTruthy();
   });
 
   it('should have invalid login form when empty', () => {

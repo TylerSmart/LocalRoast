@@ -33,6 +33,7 @@ public sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
 
         builder.Property(r => r.BaseServings).HasPrecision(8, 2);
         builder.Property(r => r.YieldDisplay).HasMaxLength(100);
+        builder.Property(r => r.StorageReheatNotes).HasMaxLength(2000);
 
         builder.Property(r => r.Difficulty).HasConversion<string>().HasMaxLength(32);
 
@@ -61,6 +62,13 @@ public sealed class RecipeConfiguration : IEntityTypeConfiguration<Recipe>
             r.AverageRating,
             r.LastCookedAt,
         });
+
+        builder.HasIndex(r => r.ParentRecipeId);
+        builder
+            .HasOne(r => r.ParentRecipe)
+            .WithMany(r => r.ChildVariations)
+            .HasForeignKey(r => r.ParentRecipeId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder.Property(r => r.CreatedBy).IsRequired().HasMaxLength(256);
         builder.Property(r => r.ModifiedBy).IsRequired().HasMaxLength(256);

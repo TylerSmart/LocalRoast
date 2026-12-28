@@ -6,7 +6,11 @@ import { apiUrl } from '../../api/api-url';
 import {
   BulkDeleteFoodItemsRequest,
   BulkDeleteFoodItemsResultDto,
+  BulkUpdateFoodItemsRequest,
+  BulkUpdateFoodItemsResultDto,
   CreateFoodItemRequest,
+  FoodCatalogDuplicateCandidateDto,
+  FoodCatalogHygieneSummaryDto,
   FoodItemDto,
   FoodItemQueryParameters,
   FoodItemRecipeUsageDto,
@@ -122,5 +126,26 @@ export class FoodCatalogService {
       apiUrl(`/food-items/${id}/unlink-recipes`),
       {},
     );
+  }
+
+  getHygieneSummary(): Observable<FoodCatalogHygieneSummaryDto> {
+    return this.http.get<FoodCatalogHygieneSummaryDto>(apiUrl('/food-items/hygiene-summary'));
+  }
+
+  getDuplicateCandidates(limit = 50): Observable<FoodCatalogDuplicateCandidateDto[]> {
+    const params = new HttpParams().set('limit', limit.toString());
+    return this.http.get<FoodCatalogDuplicateCandidateDto[]>(apiUrl('/food-items/duplicates'), {
+      params,
+    });
+  }
+
+  bulkUpdateFoodItems(
+    request: BulkUpdateFoodItemsRequest,
+  ): Observable<BulkUpdateFoodItemsResultDto> {
+    return this.http.post<BulkUpdateFoodItemsResultDto>(apiUrl('/food-items/bulk-update'), request);
+  }
+
+  purgeUnusedFoodItems(): Observable<BulkDeleteFoodItemsResultDto> {
+    return this.http.post<BulkDeleteFoodItemsResultDto>(apiUrl('/food-items/purge-unused'), {});
   }
 }

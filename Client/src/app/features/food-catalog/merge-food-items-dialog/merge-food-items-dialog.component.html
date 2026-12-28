@@ -42,21 +42,16 @@
         <span class="badge target-badge">Target (Keep)</span>
         <span class="section-label">Canonical item to preserve</span>
       </div>
-      <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-        <mat-label>Canonical Food Item</mat-label>
-        <mat-select
-          [value]="targetItemId()"
-          (valueChange)="onTargetChange($event)"
-          placeholder="Select canonical item"
-          class="target-item-select target-select"
-        >
-          @for (item of allItems(); track item.id) {
-            <mat-option [value]="item.id">
-              {{ item.name }}
-            </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="full-width target-item-select target-select"
+        [options]="targetOptions()"
+        [selectedOption]="selectedTargetOption()"
+        [maxOptions]="120"
+        [ngModel]="targetItemId() || null"
+        (selectionChange)="onTargetChange($event)"
+        label="Canonical Food Item"
+        placeholder="Search or select canonical item..."
+      />
     </div>
 
     <!-- Swap Button if 1 source is chosen -->
@@ -81,28 +76,16 @@
         <span class="badge source-badge">Sources (Merge &amp; Delete)</span>
         <span class="section-label">Duplicate items to absorb into target</span>
       </div>
-      <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
-        <mat-label>Duplicate Source Items</mat-label>
-        <mat-select
-          multiple
-          [value]="selectedSourceIds()"
-          (valueChange)="onSourceSelectionChange($event)"
-          placeholder="Select one or more duplicate items"
-          class="source-items-select source-select"
-        >
-          @for (item of availableSources(); track item.id) {
-            <mat-option [value]="item.id">
-              {{ item.name }}
-              @if (item.referencedRecipeCount > 0) {
-                <span class="count-hint"
-                  >({{ item.referencedRecipeCount }}
-                  {{ item.referencedRecipeCount === 1 ? 'recipe' : 'recipes' }})</span
-                >
-              }
-            </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-searchable-select
+        class="full-width source-items-select source-select"
+        [options]="sourceOptions()"
+        [multiple]="true"
+        [maxOptions]="120"
+        [ngModel]="selectedSourceIds()"
+        (selectionChange)="onSourceSelectionChange($event)"
+        label="Duplicate Source Items"
+        placeholder="Search or select duplicate items..."
+      />
     </div>
 
     <!-- Aliases Toggle -->

@@ -112,6 +112,9 @@ export interface DiagnosticJumpTarget {
   templateUrl: './ingestion-review.component.html',
   styleUrl: './ingestion-review.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown)': 'onDocumentKeyDown($event)',
+  },
 })
 export class IngestionReviewComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -146,6 +149,7 @@ export class IngestionReviewComponent implements OnInit {
     const s = this.job()?.status;
     return s === 'ReadyForReview' || s === 'Published';
   });
+  readonly returnToRaw = signal<string>('/ingest');
   readonly canRefineJob = computed(() => {
     const j = this.job();
     return (
@@ -397,10 +401,50 @@ export class IngestionReviewComponent implements OnInit {
       this.markDiagnosticsStale();
     });
     this.loadCatalogData();
-    this.loadJob();
+    if (this.route.queryParamMap) {
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((qp) => {
+        const candidate = qp.get('returnTo')?.trim() ?? '';
+        this.returnToRaw.set(
+          candidate.startsWith('/ingest') && !candidate.startsWith('//') ? candidate : '/ingest',
+        );
+      });
+    } else {
+      const candidate = this.route.snapshot?.queryParamMap?.get('returnTo')?.trim() ?? '';
+      this.returnToRaw.set(
+        candidate.startsWith('/ingest') && !candidate.startsWith('//') ? candidate : '/ingest',
+      );
+    }
+    if (this.route.paramMap) {
+      this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pm) => {
+        const id = pm.get('id');
+        if (id) {
+          this.loadJob(id);
+        }
+      });
+    } else {
+      this.loadJob();
+    }
     this.destroyRef.onDestroy(() => {
       if (this.highlightTimer) clearTimeout(this.highlightTimer);
     });
+  }
+
+  onDocumentKeyDown(event: KeyboardEvent): void {
+    if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') {
+      return;
+    }
+    if (!this.canEditReview() || this.form.invalid || this.isPublishing() || this.isSaving()) {
+      return;
+    }
+    if ((this.dialog.openDialogs?.length ?? 0) > 0) {
+      return;
+    }
+    event.preventDefault();
+    this.approveAndPublish(true);
+  }
+
+  navigateBackToInbox(): void {
+    void this.router.navigateByUrl(this.returnToRaw());
   }
 
   private loadCatalogData(): void {
@@ -420,8 +464,8 @@ export class IngestionReviewComponent implements OnInit {
       .subscribe({ next: (tgs) => this.tags.set(tgs) });
   }
 
-  private loadJob(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+  private loadJob(jobId?: string): void {
+    const id = jobId ?? this.route.snapshot.paramMap.get('id');
     if (!id) {
       this.errorMessage.set('Missing job identifier.');
       this.isLoading.set(false);
@@ -1243,7 +1287,7 @@ export class IngestionReviewComponent implements OnInit {
             'Close',
             { duration: 4000 },
           );
-          this.router.navigate(['/ingest']);
+          this.navigateBackToInbox();
         },
         error: (err) => {
           this.isQueueingRefinement.set(false);
@@ -1270,7 +1314,7 @@ export class IngestionReviewComponent implements OnInit {
             'Close',
             { duration: 4000 },
           );
-          this.router.navigate(['/ingest']);
+          this.navigateBackToInbox();
         },
         error: (err) => {
           this.isRerunning.set(false);
@@ -1281,7 +1325,7 @@ export class IngestionReviewComponent implements OnInit {
       });
   }
 
-  approveAndPublish(): void {
+  approveAndPublish(goToNext = false): void {
     const currentJob = this.job();
     if (!currentJob) return;
 
@@ -1318,7 +1362,29 @@ export class IngestionReviewComponent implements OnInit {
               duration: 3000,
             },
           );
-          this.router.navigate(['/recipes', createdRecipe.id]);
+          if (goToNext) {
+            this.ingestionService
+              .getJobsPaged('ReadyForReview', null, 1, 5, false, 'Confidence', 'Desc')
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe({
+                next: (res) => {
+                  const nextJob = res.items.find((j) => j.id !== currentJob.id);
+                  if (nextJob) {
+                    void this.router.navigate(['/ingest/review', nextJob.id], {
+                      queryParams: { returnTo: this.returnToRaw() },
+                    });
+                  } else {
+                    this.snackBar.open('Review inbox clear!', 'Close', { duration: 3000 });
+                    void this.router.navigateByUrl(this.returnToRaw());
+                  }
+                },
+                error: () => {
+                  void this.router.navigateByUrl(this.returnToRaw());
+                },
+              });
+          } else {
+            this.router.navigate(['/recipes', createdRecipe.id]);
+          }
         },
         error: (err) => {
           this.errorMessage.set(err?.error?.detail || 'Failed to approve and publish recipe.');
@@ -1353,7 +1419,7 @@ export class IngestionReviewComponent implements OnInit {
           .subscribe({
             next: () => {
               this.snackBar.open('Job discarded.', 'Close', { duration: 2500 });
-              this.router.navigate(['/ingest']);
+              void this.router.navigateByUrl(this.returnToRaw());
             },
             error: (err) => {
               this.errorMessage.set(err?.error?.detail || 'Failed to discard job.');

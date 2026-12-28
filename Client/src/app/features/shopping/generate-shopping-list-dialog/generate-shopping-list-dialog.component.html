@@ -131,7 +131,7 @@
             <span class="m-label">Meals</span>
           </div>
           <div class="metric-pill highlight">
-            <span class="m-val">{{ preview()!.activeCandidateItems.length }}</span>
+            <span class="m-val">{{ selectedActiveCount() }}</span>
             <span class="m-label">Active Items</span>
           </div>
           <div class="metric-pill">
@@ -158,6 +158,63 @@
               (zero grocery math impact).
             </span>
           </p>
+        }
+
+        <!-- Selectable Active Items to Import -->
+        @if (preview()!.activeCandidateItems.length > 0) {
+          <mat-expansion-panel
+            class="candidates-panel"
+            [expanded]="preview()!.activeCandidateItems.length <= 15"
+          >
+            <mat-expansion-panel-header>
+              <mat-panel-title>
+                Items to Import ({{ selectedActiveCount() }}/{{
+                  preview()!.activeCandidateItems.length
+                }})
+              </mat-panel-title>
+              <mat-panel-description>Uncheck items already in your fridge</mat-panel-description>
+            </mat-expansion-panel-header>
+
+            <div class="candidates-toolbar">
+              <button
+                type="button"
+                mat-button
+                class="candidates-bulk-btn"
+                (click)="selectAllCandidates(true)"
+                [disabled]="selectedActiveCount() === preview()!.activeCandidateItems.length"
+              >
+                Select all
+              </button>
+              <button
+                type="button"
+                mat-button
+                class="candidates-bulk-btn"
+                (click)="selectAllCandidates(false)"
+                [disabled]="selectedActiveCount() === 0"
+              >
+                Uncheck all
+              </button>
+            </div>
+
+            <div class="candidates-scroll">
+              @for (item of preview()!.activeCandidateItems; track candidateKey(item)) {
+                <div class="candidate-check-row" data-testid="gen-candidate-row">
+                  <mat-checkbox
+                    [checked]="isCandidateSelected(item)"
+                    (change)="toggleCandidateSelected(item)"
+                  >
+                    <span class="st-name">{{ item.displayName }}</span>
+                    @if (item.formattedAmount) {
+                      <span class="st-amt"
+                        >({{ item.formattedAmount
+                        }}{{ item.unitLabel ? ' ' + item.unitLabel : '' }})</span
+                      >
+                    }
+                  </mat-checkbox>
+                </div>
+              }
+            </div>
+          </mat-expansion-panel>
         }
 
         <!-- Expandable Pantry Staples with Checkboxes to Promote -->
@@ -205,7 +262,8 @@
       isGenerating() ||
       form.invalid ||
       !preview() ||
-      preview()!.activeCandidateItems.length === 0 ||
+      preview()!.eligibleMealsCount === 0 ||
+      (selectedActiveCount() === 0 && promotedStaples().size === 0) ||
       (isCreatingNewList() && !form.controls.newListName.value.trim())
     "
   >

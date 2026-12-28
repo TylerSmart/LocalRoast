@@ -44,7 +44,7 @@
   - Completed (`Published` -> `/recipes/{id}`), `ReadyForReview` (`/ingest`), and terminal `Failed` (`/ingest`) ingestion jobs dispatch non-fatal household PWA Web Push notifications via `IPushNotificationService`, and `KitchenTimerService` exposes explicit browser notification permission opt-in in Cook Mode and Kitchen Reference timers.
 - **Meal Plan & Shopping List Math:**
   - `MealPlanEntry` rows marked `IsLeftovers = true` (or freeform text notes without a recipe) **must never** contribute ingredient quantities when generating shopping lists.
-  - Shopping lists render as clean **flat checklists** (no custom Store Layouts or shopping-list aisle grouping; `StoreAisle` remains strictly on `FoodItem` for Food Catalog organization).
+  - Shopping lists organize active items by `CategoryOverride` / canonical `FoodItem` shopping category (with a Pantry Staples verification bucket and an offline aisle mutation outbox that auto-flushes on reconnect).
   - Ingredients linked to a `FoodItem` with `IsPantryStaple = true` must be separated from active shopping list items into the Pantry Staples verification bucket during shopping list generation.
   - Every instance maintains a permanent, non-deletable Default `ShoppingList` (`IsDefault = true`, initially `"Shopping List"`), sorted first and pre-selected across shopping workflows; lists support clearing all items (`ClearAllItemsAsync`) without deleting the list entity.
 - **Strict Public & MCP Access Boundaries:**

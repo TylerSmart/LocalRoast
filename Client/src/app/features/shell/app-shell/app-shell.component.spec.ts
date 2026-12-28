@@ -140,17 +140,28 @@ describe('AppShellComponent', () => {
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain(APP_NAME);
-    const brandImg = fixture.nativeElement.querySelector(
-      '.brand-badge img.brand-icon',
-    ) as HTMLImageElement | null;
-    expect(brandImg).toBeTruthy();
-    expect(brandImg?.getAttribute('src')).toBe(APP_BRAND_MARK_SRC);
+    const brandSvg = fixture.nativeElement.querySelector(
+      '.brand-badge svg.brand-mark-svg',
+    ) as SVGElement | null;
+    expect(brandSvg).toBeTruthy();
+    expect(APP_BRAND_MARK_SRC).toBeTruthy();
     expect(text).toContain('Cookbook');
     expect(text).toContain('Meal Plan');
     expect(text).toContain('Shop');
     expect(text).toContain('Ingest');
     expect(text).toContain('Matcher');
     expect(text).toContain('Food Catalog');
+
+    const mobileTabs = Array.from(
+      fixture.nativeElement.querySelectorAll('nav.mobile-bottom-nav .mobile-tab'),
+    ) as HTMLElement[];
+    expect(mobileTabs.length).toBe(4);
+    expect(mobileTabs.map((t) => t.getAttribute('aria-label'))).toEqual([
+      'Cookbook',
+      'Meal Plan',
+      'Shop',
+      'Ingest',
+    ]);
   });
 
   it('renders review inbox count badge when count > 0', () => {

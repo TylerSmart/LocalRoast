@@ -854,4 +854,241 @@ describe('CookModeComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="enable-timer-notifications-btn"]'),
     ).toBeNull();
   });
+
+  it('supports multi-dish query params and switching tabs while preserving dish state', () => {
+    const secondRecipe: RecipeDetailDto = {
+      ...mockRecipe,
+      id: 'rec-2',
+      title: 'Garlic Bread',
+      slug: 'garlic-bread',
+      baseServings: 4,
+      steps: [
+        {
+          id: 'gb-1',
+          stepNumber: 1,
+          sectionName: null,
+          instruction: 'Slice bread and butter.',
+          imagePath: null,
+          timers: [],
+        },
+      ],
+    };
+
+    mockRecipeService.getRecipeById.mockImplementation((id: string) =>
+      of(id === 'rec-2' ? secondRecipe : mockRecipe),
+    );
+
+    const activatedRoute = TestBed.inject(ActivatedRoute);
+    const snapshot = activatedRoute.snapshot as unknown as {
+      queryParamMap: ReturnType<typeof convertToParamMap>;
+    };
+    snapshot.queryParamMap = convertToParamMap({
+      dishes: 'rec-1,rec-2',
+      servingsMap: 'rec-1:6,rec-2:2',
+    });
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    expect(component['dishSessions']().length).toBe(2);
+    expect(component['targetServings']()).toBe(6);
+
+    component['goToStep'](1);
+    component['switchDish']('rec-2');
+    fixture.detectChanges();
+
+    expect(component['recipe']()?.id).toBe('rec-2');
+    expect(component['targetServings']()).toBe(2);
+
+    component['switchDish']('rec-1');
+    fixture.detectChanges();
+    expect(component['activeStepIndex']()).toBe(1);
+    expect(component['targetServings']()).toBe(6);
+  });
+
+  it('renders scaled sub-recipe steps and Step 0 Mise en Place view', () => {
+    const withSubAndPreheat: RecipeDetailDto = {
+      ...mockRecipe,
+      tags: [{ id: 'tag-eq', name: 'Dutch Oven', slug: 'dutch-oven', category: 'Equipment' }],
+      ingredients: [
+        {
+          ...mockRecipe.ingredients[0],
+          preparationNote: 'finely diced',
+        },
+        mockRecipe.ingredients[1],
+      ],
+      steps: [
+        {
+          id: 'st-preheat',
+          stepNumber: 1,
+          sectionName: 'Prep',
+          instruction: 'Preheat oven to ||{"type":"temperature","fahrenheit":400}||.',
+          imagePath: null,
+          timers: [],
+        },
+        mockRecipe.steps[1],
+      ],
+      linkedSubRecipes: [
+        {
+          id: 'sub-1',
+          title: 'Secret Spice Mix',
+          slug: 'secret-spice-mix',
+          baseServings: 4,
+          yieldDisplay: null,
+          ingredients: [
+            {
+              id: 'sub-i1',
+              sortOrder: 1,
+              sectionName: null,
+              quantity: 1,
+              maxQuantity: null,
+              unit: 'Tbsp',
+              customUnitName: null,
+              foodItemId: null,
+              foodItemName: null,
+              isPantryStaple: false,
+              linkedRecipeId: null,
+              linkedRecipeTitle: null,
+              linkedRecipeSlug: null,
+              displayName: 'Smoked Paprika',
+              preparationNote: null,
+              isOptional: false,
+              originalRawText: null,
+            },
+          ],
+          steps: [
+            {
+              id: 'sub-s1',
+              stepNumber: 1,
+              sectionName: null,
+              instruction:
+                'Toast spices for ||{"type":"timer","seconds":120,"label":"Toast Spices"}||.',
+              imagePath: null,
+              timers: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    component['recipe'].set(withSubAndPreheat);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Secret Spice Mix');
+    expect(el.textContent).toContain('Toast spices for 2m (Toast Spices).');
+
+    const prepBtn = el.querySelector('[data-testid="prep-step-btn"]') as HTMLButtonElement;
+    expect(prepBtn).toBeTruthy();
+    prepBtn.click();
+    fixture.detectChanges();
+
+    const prepCard = el.querySelector('[data-testid="cook-prep-card"]');
+    expect(prepCard).toBeTruthy();
+    expect(prepCard?.textContent).toContain('400°F');
+    expect(prepCard?.textContent).toContain('Dutch Oven');
+    expect(prepCard?.textContent).toContain('finely diced');
+
+    const beginBtn = el.querySelector('[data-testid="begin-step-one-btn"]') as HTMLButtonElement;
+    beginBtn.click();
+    fixture.detectChanges();
+    expect(component['showPrepView']()).toBe(false);
+    expect(component['activeStepIndex']()).toBe(0);
+  });
+
+  it('handles touch swipe left/right and new voice commands (show_ingredients, read_ingredients, custom_timer)', () => {
+    component['onStepCardPointerDown']({
+      pointerType: 'touch',
+      clientX: 250,
+      clientY: 200,
+      pointerId: 1,
+      target: document.createElement('div'),
+    } as unknown as PointerEvent);
+    component['onStepCardPointerUp']({
+      pointerType: 'touch',
+      clientX: 120,
+      clientY: 205,
+      pointerId: 1,
+    } as unknown as PointerEvent);
+    expect(component['activeStepIndex']()).toBe(1);
+
+    component['onStepCardPointerDown']({
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 200,
+      pointerId: 2,
+      target: document.createElement('div'),
+    } as unknown as PointerEvent);
+    component['onStepCardPointerUp']({
+      pointerType: 'touch',
+      clientX: 220,
+      clientY: 205,
+      pointerId: 2,
+    } as unknown as PointerEvent);
+    expect(component['activeStepIndex']()).toBe(0);
+
+    (component as unknown as { lastVoiceCommandTime: number }).lastVoiceCommandTime = 0;
+    commandSubject.next({
+      action: 'show_ingredients',
+      transcript: 'show ingredients',
+      matchedKeyword: 'ingredients',
+    });
+    expect(component['isMobileDrawerOpen']()).toBe(true);
+
+    (component as unknown as { lastVoiceCommandTime: number }).lastVoiceCommandTime = 0;
+    commandSubject.next({
+      action: 'read_ingredients',
+      transcript: 'read ingredients',
+      matchedKeyword: 'read ingredients',
+    });
+    expect(mockSpeechNarrationService.speakText).toHaveBeenCalledWith(
+      expect.stringContaining('Ground Beef'),
+    );
+
+    (component as unknown as { lastVoiceCommandTime: number }).lastVoiceCommandTime = 0;
+    commandSubject.next({
+      action: 'custom_timer',
+      transcript: 'set a 5 minute timer',
+      matchedKeyword: 'custom timer',
+      durationSeconds: 300,
+      timerLabel: 'Voice Timer',
+    });
+    expect(mockKitchenTimerService.startTimer).toHaveBeenCalledWith(
+      'rec-1',
+      'Beef Chili',
+      'Voice Timer',
+      300,
+      null,
+    );
+
+    component['toggleMobileControls']();
+    expect(component['isMobileControlsExpanded']()).toBe(true);
+  });
+
+  it('supports editable exact servings, reverse scaling, and forwards mealPlanEntryId to CookLogDialogComponent', () => {
+    component['mealPlanEntryId'].set('mp-entry-7');
+    component['beginEditServings']();
+    component['servingsInputDraft'].set('0.25');
+    component['commitEditServings']();
+    expect(component['targetServings']()).toBe(0.25);
+
+    component['toggleReverseScalePanel']();
+    component['onReverseIngredientChanged']('ing-1');
+    component['reverseScaleAvailableQty'].set(3);
+    component['applyReverseScale']();
+    expect(component['targetServings']()).toBe(6);
+
+    mockDialog.open.mockReturnValue({ afterClosed: () => of(false) });
+    component['openCookLogDialog']();
+    expect(mockDialog.open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          recipeId: 'rec-1',
+          targetServings: 6,
+          mealPlanEntryId: 'mp-entry-7',
+        }),
+      }),
+    );
+  });
 });

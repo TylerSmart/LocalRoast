@@ -19,6 +19,10 @@ import {
   MergeFoodItemsResultDto,
 } from '../../../core/models/food-catalog.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../shared/components/searchable-select/searchable-select.component';
 
 export interface MergeFoodItemsDialogData {
   targetItem?: FoodItemDto | null;
@@ -37,6 +41,7 @@ export interface MergeFoodItemsDialogData {
     MatCheckboxModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    SearchableSelectComponent,
   ],
   selector: 'app-merge-food-items-dialog',
   templateUrl: './merge-food-items-dialog.component.html',
@@ -65,6 +70,33 @@ export class MergeFoodItemsDialogComponent implements OnInit {
   readonly availableSources = computed(() =>
     this.allItems().filter((i) => i.id !== this.targetItemId()),
   );
+
+  readonly targetOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.allItems().map((item) => ({
+      value: item.id,
+      label: item.name,
+      sublabel:
+        item.referencedRecipeCount > 0
+          ? `${item.referencedRecipeCount} ${item.referencedRecipeCount === 1 ? 'recipe' : 'recipes'}`
+          : undefined,
+    })),
+  );
+
+  readonly sourceOptions = computed<SearchableSelectOption<string>[]>(() =>
+    this.availableSources().map((item) => ({
+      value: item.id,
+      label: item.name,
+      sublabel:
+        item.referencedRecipeCount > 0
+          ? `${item.referencedRecipeCount} ${item.referencedRecipeCount === 1 ? 'recipe' : 'recipes'}`
+          : undefined,
+    })),
+  );
+
+  readonly selectedTargetOption = computed<SearchableSelectOption<string> | null>(() => {
+    const t = this.targetItem() ?? this.data?.targetItem;
+    return t ? { value: t.id, label: t.name } : null;
+  });
 
   readonly sourceItems = computed(() =>
     this.allItems().filter((i) => this.selectedSourceIds().includes(i.id)),
@@ -113,16 +145,17 @@ export class MergeFoodItemsDialogComponent implements OnInit {
     this.selectedSourceIds.set([currentTarget]);
   }
 
-  onTargetChange(newTargetId: string): void {
-    this.targetItemId.set(newTargetId);
+  onTargetChange(newTargetId: string | null): void {
+    const normalized = newTargetId ?? '';
+    this.targetItemId.set(normalized);
     // Remove new target from selected sources if it was selected
-    if (this.selectedSourceIds().includes(newTargetId)) {
-      this.selectedSourceIds.update((ids) => ids.filter((id) => id !== newTargetId));
+    if (normalized && this.selectedSourceIds().includes(normalized)) {
+      this.selectedSourceIds.update((ids) => ids.filter((id) => id !== normalized));
     }
   }
 
-  onSourceSelectionChange(ids: string[]): void {
-    this.selectedSourceIds.set(ids.filter((id) => id !== this.targetItemId()));
+  onSourceSelectionChange(ids: string[] | null): void {
+    this.selectedSourceIds.set((ids ?? []).filter((id) => id !== this.targetItemId()));
   }
 
   onConfirmMerge(): void {

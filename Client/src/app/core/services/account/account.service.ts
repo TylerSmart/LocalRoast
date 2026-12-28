@@ -6,10 +6,14 @@ import type { AccountSettingsDialogComponent } from '../../../features/account-s
 import { apiUrl } from '../../api/api-url';
 import {
   AccountDto,
+  BackfillRecipeTimesResultDto,
+  BackupArchivePreviewDto,
   ChangePasswordRequest,
   ImportAppDataBackupResultDto,
   ResetAppDataRequest,
   ResetAppDataResultDto,
+  ScheduledBackupFileDto,
+  ScheduledBackupStatusDto,
   UpdateProfileRequest,
 } from '../../models/account.models';
 import { AuthResponse } from '../../models/auth.models';
@@ -54,6 +58,26 @@ export class AccountService {
     return this.http
       .post<ImportAppDataBackupResultDto>(apiUrl('/account/backup/import'), formData)
       .pipe(tap(() => void clearPwaRuntimeDataCaches()));
+  }
+
+  backfillRecipeTimes(): Observable<BackfillRecipeTimesResultDto> {
+    return this.http
+      .post<BackfillRecipeTimesResultDto>(apiUrl('/account/backfill-recipe-times'), {})
+      .pipe(tap(() => void clearPwaRuntimeDataCaches()));
+  }
+
+  previewBackup(file: File): Observable<BackupArchivePreviewDto> {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    return this.http.post<BackupArchivePreviewDto>(apiUrl('/account/backup/preview'), formData);
+  }
+
+  getScheduledBackups(): Observable<ScheduledBackupStatusDto> {
+    return this.http.get<ScheduledBackupStatusDto>(apiUrl('/account/backup/scheduled'));
+  }
+
+  runScheduledBackupNow(): Observable<ScheduledBackupFileDto> {
+    return this.http.post<ScheduledBackupFileDto>(apiUrl('/account/backup/scheduled/run'), {});
   }
 
   async openAccountSettingsDialog(

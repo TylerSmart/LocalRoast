@@ -659,4 +659,71 @@ describe('RecipeEditorComponent', () => {
     component['form'].controls.description.setValue('A'.repeat(4001));
     expect(component['form'].controls.description.hasError('maxlength')).toBe(true);
   });
+
+  it('displays Cook Tweak Notes banner for existing recipe logs and appends note to description', () => {
+    component['isEdit'].set(true);
+    component.populateForm({
+      id: 'rec-1',
+      title: 'Roasted Carrots',
+      slug: 'roasted-carrots',
+      description: 'Sweet roasted carrots.',
+      status: 'Published',
+      baseServings: 4,
+      yieldDisplay: '4 servings',
+      prepTimeMinutes: 10,
+      cookTimeMinutes: 25,
+      totalTimeMinutes: 35,
+      difficulty: 'Easy',
+      sourceUrl: null,
+      sourceName: null,
+      sourceAuthor: null,
+      sourceBookTitle: null,
+      sourceBookPage: null,
+      coverImagePath: null,
+      thumbnailImagePath: null,
+      timesCooked: 1,
+      lastCookedAt: null,
+      averageRating: 5,
+      ingredients: [],
+      steps: [],
+      linkedSubRecipes: [],
+      collections: [],
+      tags: [],
+      cookLogs: [
+        {
+          id: 'log-99',
+          recipeId: 'rec-1',
+          cookedByUserId: 'u-1',
+          cookedByDisplayName: 'Chef',
+          cookedAt: '2026-12-01T18:00:00Z',
+          servingsMade: 4,
+          rating: 5,
+          notes: 'Broil last 3 minutes for char.',
+          photoImagePath: null,
+          photoThumbnailPath: null,
+          createdAt: '2026-12-01T18:00:00Z',
+          modifiedAt: '2026-12-01T18:00:00Z',
+        },
+      ],
+      createdAt: '2026-01-01T00:00:00Z',
+      createdBy: 'test',
+      modifiedAt: '2026-01-01T00:00:00Z',
+      modifiedBy: 'test',
+    });
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('[data-testid="apply-tweak-notes-bar"]');
+    expect(banner?.textContent).toContain('Broil last 3 minutes for char.');
+
+    const appendBtn = fixture.nativeElement.querySelector(
+      '[data-testid="append-tweak-to-description-btn"]',
+    ) as HTMLButtonElement;
+    appendBtn.click();
+    fixture.detectChanges();
+
+    expect(component['form'].controls.description.value).toContain(
+      'Cook Note: Broil last 3 minutes for char.',
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="apply-tweak-notes-bar"]')).toBeNull();
+  });
 });

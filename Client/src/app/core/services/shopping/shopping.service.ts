@@ -10,7 +10,10 @@ import {
   CreateAndGenerateFromMealPlanRequest,
   CreateShoppingListItemRequest,
   CreateShoppingListRequest,
+  FrequentShoppingItemDto,
   GenerateFromMealPlanRequest,
+  NEW_SHOPPING_LIST_ID,
+  RecentPurchasedFoodDto,
   SetShoppingListItemCheckedRequest,
   ShoppingListDetailDto,
   ShoppingListGenerationPreviewDto,
@@ -216,6 +219,29 @@ export class ShoppingService {
     return this.http
       .post<ShoppingListGenerationResultDto>(apiUrl('/shopping-lists/generate/meal-plan'), request)
       .pipe(tap((res) => this.notifyCrossTab(res.shoppingList.id)));
+  }
+
+  previewAddRecipeToList(
+    listId: string,
+    request: AddRecipeToShoppingListRequest,
+  ): Observable<ShoppingListGenerationPreviewDto> {
+    const endpoint =
+      listId === NEW_SHOPPING_LIST_ID
+        ? '/shopping-lists/generate/recipe/preview'
+        : `/shopping-lists/${listId}/generate/recipe/preview`;
+    return this.http.post<ShoppingListGenerationPreviewDto>(apiUrl(endpoint), request);
+  }
+
+  getFrequentItems(limit = 12): Observable<FrequentShoppingItemDto[]> {
+    return this.http.get<FrequentShoppingItemDto[]>(
+      apiUrl(`/shopping-lists/frequent-items?limit=${limit}`),
+    );
+  }
+
+  getRecentPurchasedFoods(limit = 12): Observable<RecentPurchasedFoodDto[]> {
+    return this.http.get<RecentPurchasedFoodDto[]>(
+      apiUrl(`/shopping-lists/recent-purchased?limit=${limit}`),
+    );
   }
 
   addRecipeToList(

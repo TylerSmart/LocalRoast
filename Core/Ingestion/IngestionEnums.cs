@@ -44,6 +44,7 @@ public enum IngestionJobSortBy
     CreatedAt = 0,
     ModifiedAt = 1,
     Name = 2,
+    Confidence = 3,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -22,6 +22,7 @@ import {
 import { KitchenReferenceService } from '../../../core/services/kitchen-reference/kitchen-reference.service';
 import { ShareLinkService } from '../../../core/services/share-link/share-link.service';
 import { ThemeService } from '../../../core/services/theme/theme.service';
+import { WakeLockService } from '../../../core/services/wake-lock/wake-lock.service';
 import {
   FormattedQuantityResult,
   computeSubRecipeBatchMultiplier,
@@ -83,7 +84,7 @@ export type PublicStepSectionGroup = ContiguousSectionGroup<PublicScaledStepItem
   templateUrl: './public-shared-recipe.component.html',
   styleUrl: './public-shared-recipe.component.scss',
 })
-export class PublicSharedRecipeComponent implements OnInit {
+export class PublicSharedRecipeComponent implements OnInit, OnDestroy {
   protected readonly appName = APP_NAME;
   protected readonly brandIcon = APP_BRAND_ICON;
   protected readonly brandMarkSrc = APP_BRAND_MARK_SRC;
@@ -93,6 +94,7 @@ export class PublicSharedRecipeComponent implements OnInit {
   private readonly shareLinkService = inject(ShareLinkService);
   private readonly kitchenReferenceService = inject(KitchenReferenceService);
   protected readonly themeService = inject(ThemeService);
+  protected readonly wakeLockService = inject(WakeLockService);
 
   protected readonly recipe = signal<PublicSharedRecipeDto | null>(null);
   protected readonly isLoading = signal<boolean>(true);
@@ -406,6 +408,18 @@ export class PublicSharedRecipeComponent implements OnInit {
 
   closePhotoLightbox(): void {
     this.previewPhotoUrl.set(null);
+  }
+
+  ngOnDestroy(): void {
+    void this.wakeLockService.release();
+  }
+
+  toggleWakeLock(): void {
+    if (this.wakeLockService.status() === 'active') {
+      void this.wakeLockService.release();
+    } else {
+      void this.wakeLockService.acquire();
+    }
   }
 
   printRecipe(): void {

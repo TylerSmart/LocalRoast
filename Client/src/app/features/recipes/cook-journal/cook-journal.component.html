@@ -1,0 +1,184 @@
+<div class="cook-journal-page">
+  <header class="journal-header">
+    <div class="header-titles">
+      <a mat-button routerLink="/recipes" class="back-link">
+        <mat-icon>arrow_back</mat-icon>
+        <span>Back to Cookbook</span>
+      </a>
+      <div class="title-row">
+        <h1 class="page-title">Cook Journal</h1>
+        @if (!isLoading() && totalCount() > 0) {
+          <span class="count-pill">{{ totalCount() }}</span>
+        }
+      </div>
+      <p class="page-subtitle">
+        Recent cooks, household ratings, tweaks, and finished dish photos across your kitchen.
+      </p>
+    </div>
+  </header>
+
+  <section class="journal-filters-bar" aria-label="Filter cook journal">
+    <div class="search-wrap">
+      <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+      <input
+        type="search"
+        class="journal-search-input"
+        data-testid="journal-search-input"
+        [value]="searchQuery()"
+        (input)="onSearchInput($any($event.target).value)"
+        placeholder="Search recipe title or cook notes..."
+        aria-label="Search cook journal"
+      />
+    </div>
+
+    <div class="filter-controls">
+      <label class="rating-filter-label" for="journal-rating-select">Rating:</label>
+      <select
+        id="journal-rating-select"
+        class="journal-select"
+        data-testid="journal-rating-select"
+        [value]="minRating() ?? ''"
+        (change)="onMinRatingChange($any($event.target).value)"
+      >
+        <option value="">All ratings</option>
+        <option value="4">4+ stars</option>
+        <option value="5">5 stars</option>
+      </select>
+
+      <button
+        type="button"
+        class="filter-pill"
+        [class.is-active]="withNotesOnly()"
+        data-testid="journal-notes-only-toggle"
+        (click)="toggleNotesOnly()"
+      >
+        <mat-icon>notes</mat-icon>
+        <span>Has Notes</span>
+      </button>
+
+      <button
+        type="button"
+        class="filter-pill"
+        [class.is-active]="withPhotosOnly()"
+        data-testid="journal-photos-only-toggle"
+        (click)="togglePhotosOnly()"
+      >
+        <mat-icon>photo_camera</mat-icon>
+        <span>Has Photo</span>
+      </button>
+    </div>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="journal-error-banner" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <mat-spinner diameter="38"></mat-spinner>
+      <p>Loading your cook journal...</p>
+    </div>
+  } @else if (entries().length === 0) {
+    <mat-card class="empty-journal-card" appearance="outlined">
+      <mat-icon class="empty-icon">history_edu</mat-icon>
+      <h2>No cook journal entries yet</h2>
+      <p>
+        @if (searchQuery() || minRating() || withNotesOnly() || withPhotosOnly()) {
+          No cook logs match your active filters.
+        } @else {
+          Log your next cook from any recipe or Cook Mode to build your household cooking timeline.
+        }
+      </p>
+      @if (searchQuery() || minRating() || withNotesOnly() || withPhotosOnly()) {
+        <button type="button" mat-stroked-button (click)="clearFilters()">Clear Filters</button>
+      } @else {
+        <a mat-flat-button color="primary" routerLink="/recipes">Browse Cookbook</a>
+      }
+    </mat-card>
+  } @else {
+    <div class="journal-timeline">
+      @for (entry of entries(); track entry.id) {
+        <mat-card class="journal-entry-card" appearance="outlined" data-testid="cook-journal-entry">
+          <div class="entry-inner">
+            @if (
+              entry.photoThumbnailPath || entry.photoImagePath || entry.recipeThumbnailImagePath
+            ) {
+              <a [routerLink]="['/recipes', entry.recipeId]" class="entry-thumb-link">
+                <img
+                  [src]="
+                    entry.photoThumbnailPath ||
+                    entry.photoImagePath ||
+                    entry.recipeThumbnailImagePath!
+                  "
+                  [alt]="entry.recipeTitle"
+                  class="entry-thumb"
+                  loading="lazy"
+                />
+              </a>
+            }
+
+            <div class="entry-body">
+              <div class="entry-header-row">
+                <a [routerLink]="['/recipes', entry.recipeId]" class="entry-recipe-title">
+                  {{ entry.recipeTitle }}
+                </a>
+                @if (entry.rating) {
+                  <span class="entry-rating-badge">★ {{ entry.rating }}</span>
+                }
+              </div>
+
+              <div class="entry-meta-row">
+                <span>{{ entry.cookedByDisplayName }}</span>
+                <span>·</span>
+                <span>{{ entry.cookedAt | date: 'mediumDate' }}</span>
+                @if (entry.servingsMade) {
+                  <span>· Made {{ entry.servingsMade }} srv</span>
+                }
+              </div>
+
+              @if (entry.notes) {
+                <p class="entry-notes">{{ entry.notes }}</p>
+              }
+
+              <div class="entry-actions-row">
+                <a mat-button [routerLink]="['/recipes', entry.recipeId]">
+                  <mat-icon>menu_book</mat-icon>
+                  <span>Open Recipe</span>
+                </a>
+                @if (entry.notes) {
+                  <a
+                    mat-stroked-button
+                    color="primary"
+                    [routerLink]="['/recipes', entry.recipeId, 'edit']"
+                    [queryParams]="{ tweakLogId: entry.id }"
+                    data-testid="journal-apply-tweak-btn"
+                  >
+                    <mat-icon>tune</mat-icon>
+                    <span>Apply Tweak</span>
+                  </a>
+                }
+              </div>
+            </div>
+          </div>
+        </mat-card>
+      }
+    </div>
+
+    @if (entries().length < totalCount()) {
+      <div class="journal-load-more">
+        <button
+          type="button"
+          mat-stroked-button
+          data-testid="journal-load-more-btn"
+          [disabled]="isLoadingMore()"
+          (click)="loadMore()"
+        >
+          {{ isLoadingMore() ? 'Loading...' : 'Load More Entries' }}
+        </button>
+      </div>
+    }
+  }
+</div>

@@ -10,7 +10,10 @@ namespace App.API.Controllers;
 [ApiController]
 [Route("recipes")]
 [Authorize]
-public sealed class RecipesController(IRecipeService recipeService) : ControllerBase
+public sealed class RecipesController(
+    IRecipeService recipeService,
+    IExternalRecipeImportService externalRecipeImportService
+) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(RecipePagedResultDto), StatusCodes.Status200OK)]
@@ -49,6 +52,56 @@ public sealed class RecipesController(IRecipeService recipeService) : Controller
             cancellationToken
         );
         return Ok(results);
+    }
+
+    [HttpGet("source-books")]
+    [ProducesResponseType(typeof(IReadOnlyList<SourceBookOptionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSourceBooks(CancellationToken cancellationToken)
+    {
+        var books = await recipeService.GetSourceBooksAsync(cancellationToken);
+        return Ok(books);
+    }
+
+    [HttpGet("{id:guid}/similar")]
+    [ProducesResponseType(typeof(IReadOnlyList<SimilarRecipeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSimilarRecipes(
+        Guid id,
+        [FromQuery] int limit = 6,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var similar = await recipeService.GetSimilarRecipesAsync(id, limit, cancellationToken);
+        return similar is not null ? Ok(similar) : NotFound();
+    }
+
+    [HttpPost("bulk-organization")]
+    [ProducesResponseType(typeof(BulkRecipeOrganizationResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> BulkUpdateRecipeOrganization(
+        [FromBody] BulkRecipeOrganizationRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var result = await recipeService.BulkUpdateRecipeOrganizationAsync(
+                request,
+                cancellationToken
+            );
+            return Ok(result);
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
     }
 
     [HttpGet("random")]
@@ -378,5 +431,134 @@ public sealed class RecipesController(IRecipeService recipeService) : Controller
     {
         var updated = await recipeService.DismissRefinementFailureAsync(id, cancellationToken);
         return updated is not null ? Ok(updated) : NotFound();
+    }
+
+    [HttpPost("{id:guid}/fork")]
+    [ProducesResponseType(typeof(RecipeDetailDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ForkRecipe(
+        Guid id,
+        [FromBody] ForkRecipeRequest? request,
+        CancellationToken cancellationToken
+    )
+    {
+        var forked = await recipeService.ForkRecipeAsync(id, request, cancellationToken);
+        return forked is not null
+            ? CreatedAtAction(nameof(GetRecipeById), new { id = forked.Id }, forked)
+            : NotFound();
+    }
+
+    [HttpPost("import-external")]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(67_108_864)]
+    [ProducesResponseType(typeof(ExternalRecipeImportResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ImportExternalRecipes(
+        IFormFile? file,
+        [FromForm] ExternalRecipeImportFormat format = ExternalRecipeImportFormat.Auto,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Validation Failed",
+                    Detail = "A non-empty recipe export file is required.",
+                }
+            );
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await externalRecipeImportService.ImportAsync(
+                stream,
+                file.FileName,
+                format,
+                cancellationToken
+            );
+            return Ok(result);
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
+    [HttpGet("export/markdown")]
+    [Produces("text/markdown")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportCookbookMarkdown(
+        [FromQuery] Guid? collectionId = null,
+        [FromQuery] Guid[]? recipeIds = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var details = await LoadRecipesForExportAsync(collectionId, recipeIds, cancellationToken);
+        var markdown = RecipeExportFormatter.FormatMarkdownCookbook(details);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(markdown);
+        return File(bytes, "text/markdown; charset=utf-8", "localroast-cookbook.md");
+    }
+
+    [HttpGet("export/printable")]
+    [Produces("text/html")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportCookbookPrintable(
+        [FromQuery] Guid? collectionId = null,
+        [FromQuery] Guid[]? recipeIds = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var details = await LoadRecipesForExportAsync(collectionId, recipeIds, cancellationToken);
+        var html = RecipeExportFormatter.FormatPrintableCookbookHtml(details);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(html);
+        return File(bytes, "text/html; charset=utf-8", "localroast-cookbook.html");
+    }
+
+    private async Task<IReadOnlyList<RecipeDetailDto>> LoadRecipesForExportAsync(
+        Guid? collectionId,
+        Guid[]? recipeIds,
+        CancellationToken cancellationToken
+    )
+    {
+        IReadOnlyList<Guid> targetIds;
+        if (recipeIds is { Length: > 0 })
+        {
+            targetIds = recipeIds.Distinct().Take(500).ToList();
+        }
+        else
+        {
+            var summaries = await recipeService.GetRecipesAsync(
+                new RecipeQueryParameters(
+                    CollectionId: collectionId,
+                    SortBy: RecipeSortBy.Title,
+                    SortDirection: RecipeSortDirection.Asc
+                ),
+                cancellationToken
+            );
+            targetIds = summaries.Select(s => s.Id).Take(500).ToList();
+        }
+
+        var details = new List<RecipeDetailDto>(targetIds.Count);
+        foreach (var id in targetIds)
+        {
+            var detail = await recipeService.GetRecipeByIdAsync(id, cancellationToken);
+            if (detail is not null)
+            {
+                details.Add(detail);
+            }
+        }
+        return details;
     }
 }

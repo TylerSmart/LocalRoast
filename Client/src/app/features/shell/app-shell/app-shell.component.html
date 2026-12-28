@@ -3,14 +3,9 @@
   <!-- Desktop / Header Top Bar -->
   <header class="top-bar">
     <a class="brand-section" routerLink="/recipes" [attr.aria-label]="appName + ' home'">
-      <span
-        class="brand-badge"
-        [class.has-svg-mark]="!!brandMarkSrc"
-        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
-        aria-hidden="true"
-      >
+      <span class="brand-badge" aria-hidden="true">
         @if (brandMarkSrc) {
-          <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+          <app-brand-mark />
         } @else {
           <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
         }
@@ -234,6 +229,18 @@
           <mat-icon>manage_accounts</mat-icon>
           <span>Account Settings</span>
         </button>
+        <a mat-menu-item routerLink="/matcher" data-testid="nav-matcher-menu-item">
+          <mat-icon>blender</mat-icon>
+          <span>Use Up Ingredients</span>
+        </a>
+        <a mat-menu-item routerLink="/catalog" data-testid="nav-catalog-menu-item">
+          <mat-icon>kitchen</mat-icon>
+          <span>Food Catalog</span>
+        </a>
+        <a mat-menu-item routerLink="/journal" data-testid="nav-cook-journal-menu-item">
+          <mat-icon>history_edu</mat-icon>
+          <span>Cook Journal</span>
+        </a>
         @if (pwaService.canShowInstallOption()) {
           <button
             mat-menu-item
@@ -336,19 +343,6 @@
           {{ ingestionService.reviewInboxCount() }}
         </span>
       }
-    </a>
-    <a routerLink="/matcher" routerLinkActive="active-tab" class="mobile-tab" aria-label="Matcher">
-      <mat-icon>blender</mat-icon>
-      <span>Matcher</span>
-    </a>
-    <a
-      routerLink="/catalog"
-      routerLinkActive="active-tab"
-      class="mobile-tab"
-      aria-label="Food Catalog"
-    >
-      <mat-icon>kitchen</mat-icon>
-      <span>Catalog</span>
     </a>
   </nav>
 </div>

@@ -260,7 +260,9 @@ public record IngestionJobQueryParameters(
     int PageSize = 25,
     bool ActiveWaitingOnly = false,
     IngestionJobSortBy SortBy = IngestionJobSortBy.CreatedAt,
-    IngestionJobSortDirection SortDirection = IngestionJobSortDirection.Desc
+    IngestionJobSortDirection SortDirection = IngestionJobSortDirection.Desc,
+    IngestionChannel? Channel = null,
+    [MaxLength(50)] string? DiagnosticFilter = null
 );
 
 public record IngestionJobSummaryDto(
@@ -391,3 +393,37 @@ public sealed record IngestionJobSourceItemDto(
 public sealed record BulkImportWorkerStateDto(bool Authenticated, bool EnableIngestion);
 
 public sealed record SetBulkImportWorkerRequest(bool EnableIngestion);
+
+public sealed record CheckDuplicateUrlsRequest([Required] IReadOnlyList<string> Urls);
+
+public sealed record DuplicateUrlMatchDto(
+    string Url,
+    string NormalizedUrl,
+    Guid? ExistingRecipeId,
+    string? ExistingRecipeTitle,
+    Guid? ExistingJobId,
+    IngestionJobStatus? ExistingJobStatus,
+    string? ExistingJobTitle
+);
+
+public sealed record RevalidateReviewInboxRequest(bool AutoPublishClean = true);
+
+public sealed record RevalidateReviewInboxResultDto(
+    int ScannedCount,
+    int PromotedCount,
+    int UpdatedCount,
+    int RemainingReviewCount,
+    IReadOnlyList<Guid> PromotedRecipeIds
+);
+
+public sealed record BulkIngestionJobActionRequest(
+    [Required, MinLength(1), MaxLength(200)] IReadOnlyList<Guid> JobIds,
+    [Required, MaxLength(32)] string Action
+);
+
+public sealed record BulkIngestionJobActionResultDto(
+    int SucceededCount,
+    int SkippedCount,
+    IReadOnlyList<string> Errors,
+    IReadOnlyList<Guid> PublishedRecipeIds
+);

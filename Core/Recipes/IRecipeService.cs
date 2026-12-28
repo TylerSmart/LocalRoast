@@ -86,4 +86,25 @@ public interface IRecipeService
         Guid id,
         CancellationToken cancellationToken = default
     );
+
+    Task<IReadOnlyList<SimilarRecipeDto>?> GetSimilarRecipesAsync(
+        Guid recipeId,
+        int limit = 6,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<IReadOnlyList<SourceBookOptionDto>> GetSourceBooksAsync(
+        CancellationToken cancellationToken = default
+    );
+
+    Task<BulkRecipeOrganizationResultDto> BulkUpdateRecipeOrganizationAsync(
+        BulkRecipeOrganizationRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<RecipeDetailDto?> ForkRecipeAsync(
+        Guid sourceRecipeId,
+        ForkRecipeRequest? request = null,
+        CancellationToken cancellationToken = default
+    );
 }

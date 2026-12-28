@@ -158,6 +158,84 @@ public sealed class FoodItemsController(IFoodCatalogService foodCatalogService) 
         }
     }
 
+    [HttpGet("hygiene-summary")]
+    [ProducesResponseType(typeof(FoodCatalogHygieneSummaryDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetHygieneSummary(CancellationToken cancellationToken)
+    {
+        var summary = await foodCatalogService.GetHygieneSummaryAsync(cancellationToken);
+        return Ok(summary);
+    }
+
+    [HttpGet("duplicates")]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<FoodCatalogDuplicateCandidateDto>),
+        StatusCodes.Status200OK
+    )]
+    public async Task<IActionResult> GetDuplicateCandidates(
+        [FromQuery] int limit = 50,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var candidates = await foodCatalogService.GetDuplicateCandidatesAsync(
+            limit,
+            cancellationToken
+        );
+        return Ok(candidates);
+    }
+
+    [HttpPost("bulk-update")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [ProducesResponseType(typeof(BulkUpdateFoodItemsResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BulkUpdateFoodItems(
+        [FromBody] BulkUpdateFoodItemsRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var result = await foodCatalogService.BulkUpdateFoodItemsAsync(
+                request,
+                cancellationToken
+            );
+            return Ok(result);
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
+    [HttpPost("purge-unused")]
+    [Authorize(
+        Policy = App.API
+            .Authentication
+            .AuthenticationServiceCollectionExtensions
+            .AdminAuthorizationPolicy
+    )]
+    [EnableRateLimiting(RateLimitPolicies.SensitiveWrite)]
+    [ProducesResponseType(typeof(BulkDeleteFoodItemsResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> PurgeUnusedFoodItems(CancellationToken cancellationToken)
+    {
+        var result = await foodCatalogService.PurgeUnusedFoodItemsAsync(cancellationToken);
+        return Ok(result);
+    }
+
     [HttpPost("bulk-delete")]
     [Authorize(
         Policy = App.API

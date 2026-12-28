@@ -13,369 +13,101 @@ public sealed class McpCookbookService(
     AppDbContext dbContext,
     IRecipeService recipeService,
     IIngestionService ingestionService,
-    ITaxonomyService taxonomyService,
-    TimeProvider? timeProvider = null
+    ITaxonomyService taxonomyService
 ) : IMcpCookbookService
 {
-    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
-
     public async Task<IReadOnlyList<RecipeSummaryDto>> SearchRecipesAsync(
         McpRecipeSearchRequest request,
         CancellationToken cancellationToken = default
     )
     {
         var limit = Math.Clamp(request.Limit, 1, 100);
-        var q = dbContext.Recipes.AsNoTracking().AsQueryable();
 
-        if (request.IncludeDrafts)
-        {
-            q = q.Where(r => r.Status != RecipeStatus.Archived);
-        }
-        else
-        {
-            q = q.Where(r => r.Status == RecipeStatus.Published);
-        }
-
-        if (request.Difficulty.HasValue)
-        {
-            q = q.Where(r => r.Difficulty == request.Difficulty.Value);
-        }
-
-        if (request.MaxTotalTimeMinutes.HasValue)
-        {
-            q = q.Where(r =>
-                r.TotalTimeMinutes != null
-                && r.TotalTimeMinutes <= request.MaxTotalTimeMinutes.Value
-            );
-        }
-
-        if (request.MinRating.HasValue)
-        {
-            q = q.Where(r => r.AverageRating != null && r.AverageRating >= request.MinRating.Value);
-        }
-
-        if (request.ForgottenFavoritesOnly)
-        {
-            var days = Math.Clamp(request.ForgottenDaysThreshold, 1, 3650);
-            var cutoff = _timeProvider.GetUtcNow().AddDays(-days);
-
-            q = q.Where(r =>
-                ((r.AverageRating != null && r.AverageRating >= 4.0m) || r.TimesCooked >= 2)
-                && (r.LastCookedAt == null || r.LastCookedAt <= cutoff)
-            );
-        }
-
+        Guid[]? tagIds = null;
         if (!string.IsNullOrWhiteSpace(request.Tag))
         {
             var tagStr = request.Tag.Trim();
-            if (Guid.TryParse(tagStr, out var tagId))
+            if (Guid.TryParse(tagStr, out var parsedTagId))
             {
-                q = q.Where(r => r.RecipeTags.Any(rt => rt.TagId == tagId));
+                var exists = await dbContext.Tags.AnyAsync(
+                    t => t.Id == parsedTagId,
+                    cancellationToken
+                );
+                if (!exists)
+                {
+                    return [];
+                }
+                tagIds = [parsedTagId];
             }
             else
             {
                 var normTag = tagStr.ToLowerInvariant();
-                q = q.Where(r =>
-                    r.RecipeTags.Any(rt =>
-                        rt.Tag.Slug == normTag
-                        || rt.Tag.NormalizedName == normTag
-                        || rt.Tag.Slug.EndsWith($"-{normTag}")
+                var matchedTagId = await dbContext
+                    .Tags.AsNoTracking()
+                    .Where(t =>
+                        t.Slug == normTag
+                        || t.NormalizedName == normTag
+                        || t.Slug.EndsWith($"-{normTag}")
                     )
-                );
+                    .OrderByDescending(t => t.Slug == normTag || t.NormalizedName == normTag)
+                    .Select(t => (Guid?)t.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (!matchedTagId.HasValue)
+                {
+                    return [];
+                }
+                tagIds = [matchedTagId.Value];
             }
         }
 
+        Guid? collectionId = null;
         if (!string.IsNullOrWhiteSpace(request.Collection))
         {
             var colStr = request.Collection.Trim();
-            if (Guid.TryParse(colStr, out var colId))
+            if (Guid.TryParse(colStr, out var parsedColId))
             {
-                q = q.Where(r => r.RecipeCollections.Any(rc => rc.CollectionId == colId));
+                var exists = await dbContext.Collections.AnyAsync(
+                    c => c.Id == parsedColId,
+                    cancellationToken
+                );
+                if (!exists)
+                {
+                    return [];
+                }
+                collectionId = parsedColId;
             }
             else
             {
                 var normCol = colStr.ToLowerInvariant();
-                q = q.Where(r =>
-                    r.RecipeCollections.Any(rc =>
-                        rc.Collection.Slug == normCol || rc.Collection.NormalizedName == normCol
-                    )
-                );
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            var trimmed = request.Query.Trim();
-            var norm = trimmed.ToLowerInvariant();
-            var isRelational = dbContext.Database.IsRelational();
-
-            var childMatchedIds = new HashSet<Guid>();
-
-            var matchingCollectionIds = await dbContext
-                .Collections.AsNoTracking()
-                .Where(c => c.NormalizedName.Contains(norm))
-                .Select(c => c.Id)
-                .ToListAsync(cancellationToken);
-            if (matchingCollectionIds.Count > 0)
-            {
-                var ids = await dbContext
-                    .RecipeCollections.AsNoTracking()
-                    .Where(rc => matchingCollectionIds.Contains(rc.CollectionId))
-                    .Select(rc => rc.RecipeId)
-                    .ToListAsync(cancellationToken);
-                childMatchedIds.UnionWith(ids);
-            }
-
-            var matchingTagIds = await dbContext
-                .Tags.AsNoTracking()
-                .Where(t => t.NormalizedName.Contains(norm))
-                .Select(t => t.Id)
-                .ToListAsync(cancellationToken);
-            if (matchingTagIds.Count > 0)
-            {
-                var ids = await dbContext
-                    .RecipeTags.AsNoTracking()
-                    .Where(rt => matchingTagIds.Contains(rt.TagId))
-                    .Select(rt => rt.RecipeId)
-                    .ToListAsync(cancellationToken);
-                childMatchedIds.UnionWith(ids);
-            }
-
-            var matchingFoodIds = await dbContext
-                .FoodItems.AsNoTracking()
-                .Where(f => f.NormalizedName.Contains(norm))
-                .Select(f => f.Id)
-                .ToListAsync(cancellationToken);
-            var aliasFoodIds = await dbContext
-                .FoodItemAliases.AsNoTracking()
-                .Where(a => a.NormalizedAlias.Contains(norm))
-                .Select(a => a.FoodItemId)
-                .ToListAsync(cancellationToken);
-            var combinedFoodIds = matchingFoodIds.Concat(aliasFoodIds).Distinct().ToList();
-
-            var ingIds =
-                combinedFoodIds.Count > 0
-                    ? await dbContext
-                        .RecipeIngredients.AsNoTracking()
-                        .Where(ri =>
-                            (
-                                ri.FoodItemId.HasValue
-                                && combinedFoodIds.Contains(ri.FoodItemId.Value)
-                            )
-                            || (
-                                isRelational
-                                    ? ri.DisplayName.Contains(trimmed)
-                                    : ri.DisplayName.ToLower().Contains(norm)
-                            )
-                        )
-                        .Select(ri => ri.RecipeId)
-                        .Distinct()
-                        .ToListAsync(cancellationToken)
-                    : await dbContext
-                        .RecipeIngredients.AsNoTracking()
-                        .Where(ri =>
-                            isRelational
-                                ? ri.DisplayName.Contains(trimmed)
-                                : ri.DisplayName.ToLower().Contains(norm)
-                        )
-                        .Select(ri => ri.RecipeId)
-                        .Distinct()
-                        .ToListAsync(cancellationToken);
-            childMatchedIds.UnionWith(ingIds);
-
-            var cookLogIds = await dbContext
-                .CookLogs.AsNoTracking()
-                .Where(cl =>
-                    cl.Notes != null
-                    && (
-                        isRelational
-                            ? cl.Notes.Contains(trimmed)
-                            : cl.Notes.ToLower().Contains(norm)
-                    )
-                )
-                .Select(cl => cl.RecipeId)
-                .Distinct()
-                .ToListAsync(cancellationToken);
-            childMatchedIds.UnionWith(cookLogIds);
-
-            var childMatchedArray = childMatchedIds.ToArray();
-            if (isRelational)
-            {
-                q =
-                    childMatchedArray.Length > 0
-                        ? q.Where(r =>
-                            r.Title.Contains(trimmed)
-                            || (r.Description != null && r.Description.Contains(trimmed))
-                            || (r.SourceName != null && r.SourceName.Contains(trimmed))
-                            || (r.SourceAuthor != null && r.SourceAuthor.Contains(trimmed))
-                            || (r.SourceBookTitle != null && r.SourceBookTitle.Contains(trimmed))
-                            || childMatchedArray.Contains(r.Id)
-                        )
-                        : q.Where(r =>
-                            r.Title.Contains(trimmed)
-                            || (r.Description != null && r.Description.Contains(trimmed))
-                            || (r.SourceName != null && r.SourceName.Contains(trimmed))
-                            || (r.SourceAuthor != null && r.SourceAuthor.Contains(trimmed))
-                            || (r.SourceBookTitle != null && r.SourceBookTitle.Contains(trimmed))
-                        );
-            }
-            else
-            {
-                q =
-                    childMatchedArray.Length > 0
-                        ? q.Where(r =>
-                            r.Title.ToLower().Contains(norm)
-                            || (r.Description != null && r.Description.ToLower().Contains(norm))
-                            || (r.SourceName != null && r.SourceName.ToLower().Contains(norm))
-                            || (r.SourceAuthor != null && r.SourceAuthor.ToLower().Contains(norm))
-                            || (
-                                r.SourceBookTitle != null
-                                && r.SourceBookTitle.ToLower().Contains(norm)
-                            )
-                            || childMatchedArray.Contains(r.Id)
-                        )
-                        : q.Where(r =>
-                            r.Title.ToLower().Contains(norm)
-                            || (r.Description != null && r.Description.ToLower().Contains(norm))
-                            || (r.SourceName != null && r.SourceName.ToLower().Contains(norm))
-                            || (r.SourceAuthor != null && r.SourceAuthor.ToLower().Contains(norm))
-                            || (
-                                r.SourceBookTitle != null
-                                && r.SourceBookTitle.ToLower().Contains(norm)
-                            )
-                        );
-            }
-        }
-
-        var orderedQuery = request.ForgottenFavoritesOnly
-            ? q.OrderBy(r => r.LastCookedAt)
-                .ThenByDescending(r => r.AverageRating)
-                .ThenByDescending(r => r.TimesCooked)
-                .ThenByDescending(r => r.ModifiedAt)
-            : q.OrderByDescending(r => r.ModifiedAt);
-
-        var selectedIds = await orderedQuery
-            .Select(r => r.Id)
-            .Take(limit)
-            .ToListAsync(cancellationToken);
-
-        if (selectedIds.Count == 0)
-        {
-            return [];
-        }
-
-        var rows = await dbContext
-            .Recipes.AsNoTracking()
-            .Where(r => selectedIds.Contains(r.Id))
-            .Select(r => new
-            {
-                r.Id,
-                r.Title,
-                r.Slug,
-                r.Description,
-                r.Status,
-                r.BaseServings,
-                r.YieldDisplay,
-                r.PrepTimeMinutes,
-                r.CookTimeMinutes,
-                r.TotalTimeMinutes,
-                r.Difficulty,
-                r.SourceName,
-                r.ThumbnailImagePath,
-                IngredientCount = r.Ingredients.Count,
-                StepCount = r.Steps.Count,
-                r.TimesCooked,
-                r.AverageRating,
-                r.CreatedAt,
-                r.ModifiedAt,
-                r.LastCookedAt,
-                r.RatingCount,
-                LastCookNote = r
-                    .CookLogs.OrderByDescending(cl => cl.CookedAt)
-                    .ThenByDescending(cl => cl.CreatedAt)
-                    .Where(cl => cl.Notes != null && cl.Notes.Trim() != "")
-                    .Select(cl => cl.Notes)
-                    .FirstOrDefault(),
-            })
-            .ToDictionaryAsync(r => r.Id, cancellationToken);
-
-        var collectionBadges = (
-            await dbContext
-                .RecipeCollections.AsNoTracking()
-                .Where(rc => selectedIds.Contains(rc.RecipeId))
-                .OrderBy(rc => rc.Collection.SortOrder)
-                .ThenBy(rc => rc.Collection.Name)
-                .Select(rc => new
+                collectionId = await dbContext
+                    .Collections.AsNoTracking()
+                    .Where(c => c.Slug == normCol || c.NormalizedName == normCol)
+                    .Select(c => (Guid?)c.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (!collectionId.HasValue)
                 {
-                    rc.RecipeId,
-                    Badge = new RecipeCollectionBadgeDto(
-                        rc.Collection.Id,
-                        rc.Collection.Name,
-                        rc.Collection.Slug
-                    ),
-                })
-                .ToListAsync(cancellationToken)
-        ).ToLookup(x => x.RecipeId, x => x.Badge);
-
-        var tagBadges = (
-            await dbContext
-                .RecipeTags.AsNoTracking()
-                .Where(rt => selectedIds.Contains(rt.RecipeId))
-                .OrderBy(rt => rt.Tag.Category)
-                .ThenBy(rt => rt.Tag.SortOrder)
-                .ThenBy(rt => rt.Tag.Name)
-                .Select(rt => new
-                {
-                    rt.RecipeId,
-                    Badge = new RecipeTagBadgeDto(
-                        rt.Tag.Id,
-                        rt.Tag.Name,
-                        rt.Tag.Slug,
-                        rt.Tag.Category
-                    ),
-                })
-                .ToListAsync(cancellationToken)
-        ).ToLookup(x => x.RecipeId, x => x.Badge);
-
-        var summaries = new List<RecipeSummaryDto>(selectedIds.Count);
-        foreach (var id in selectedIds)
-        {
-            if (!rows.TryGetValue(id, out var r))
-            {
-                continue;
+                    return [];
+                }
             }
-
-            summaries.Add(
-                new RecipeSummaryDto(
-                    r.Id,
-                    r.Title,
-                    r.Slug,
-                    r.Description,
-                    r.Status,
-                    r.BaseServings,
-                    r.YieldDisplay,
-                    r.PrepTimeMinutes,
-                    r.CookTimeMinutes,
-                    r.TotalTimeMinutes,
-                    r.Difficulty,
-                    r.SourceName,
-                    r.ThumbnailImagePath,
-                    r.IngredientCount,
-                    r.StepCount,
-                    r.TimesCooked,
-                    r.AverageRating,
-                    r.CreatedAt,
-                    r.ModifiedAt,
-                    collectionBadges[id].ToList(),
-                    tagBadges[id].ToList(),
-                    r.LastCookedAt,
-                    r.RatingCount,
-                    r.LastCookNote
-                )
-            );
         }
 
-        return summaries;
+        var query = new RecipeQueryParameters(
+            Search: request.Query,
+            Status: request.IncludeDrafts ? null : RecipeStatus.Published,
+            Difficulty: request.Difficulty,
+            MaxTotalTimeMinutes: request.MaxTotalTimeMinutes,
+            CollectionId: collectionId,
+            TagIds: tagIds,
+            MinRating: request.MinRating,
+            ForgottenFavoritesOnly: request.ForgottenFavoritesOnly,
+            ForgottenDaysThreshold: request.ForgottenDaysThreshold,
+            Page: 1,
+            PageSize: limit,
+            IncludeTotalCount: false
+        );
+
+        var paged = await recipeService.GetRecipesPagedAsync(query, cancellationToken);
+        return paged.Items;
     }
 
     public async Task<McpRecipeDetailDto?> GetRecipeAsync(

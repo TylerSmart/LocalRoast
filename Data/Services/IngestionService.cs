@@ -108,6 +108,11 @@ public sealed class IngestionService(
             query = query.Where(j => j.Status != IngestionJobStatus.Discarded);
         }
 
+        if (parameters.Channel.HasValue)
+        {
+            query = query.Where(j => j.Channel == parameters.Channel.Value);
+        }
+
         if (!string.IsNullOrWhiteSpace(parameters.Search))
         {
             var term = parameters.Search.Trim();
@@ -121,15 +126,36 @@ public sealed class IngestionService(
             );
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
         var page = Math.Max(1, parameters.PageNumber);
         var pageSize = Math.Clamp(parameters.PageSize, 1, 200);
+        var diagFilter = parameters.DiagnosticFilter?.Trim().ToLowerInvariant();
+        if (diagFilter is "with-issues" or "clean" or "unresolved-refs")
+        {
+            var candidates = await query
+                .Select(j => new { j.Id, j.ExtractedDraftJson })
+                .ToListAsync(cancellationToken);
+            var matchedIds = candidates
+                .Where(c => MatchesDiagnosticFilter(c.ExtractedDraftJson, diagFilter))
+                .Select(c => c.Id)
+                .ToList();
+            query = query.Where(j => matchedIds.Contains(j.Id));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
 
         IOrderedQueryable<IngestionJob> orderedQuery = (
             parameters.SortBy,
             parameters.SortDirection
         ) switch
         {
+            (IngestionJobSortBy.Confidence, IngestionJobSortDirection.Asc) => query
+                .OrderBy(j => j.ConfidenceScore ?? -1m)
+                .ThenByDescending(j => j.CreatedAt)
+                .ThenBy(j => j.Id),
+            (IngestionJobSortBy.Confidence, IngestionJobSortDirection.Desc) => query
+                .OrderByDescending(j => j.ConfidenceScore ?? -1m)
+                .ThenByDescending(j => j.CreatedAt)
+                .ThenBy(j => j.Id),
             (IngestionJobSortBy.Name, IngestionJobSortDirection.Asc) => query
                 .OrderBy(j => j.DisplayTitle)
                 .ThenByDescending(j => j.CreatedAt)
@@ -1488,6 +1514,15 @@ public sealed class IngestionService(
             cancellationToken
         );
 
+        var (activeTimeMinutes, passiveTimeMinutes, totalTimeMinutes) =
+            IngestionCatalogMaterializer.EstimateTimesFromDraft(
+                ingredientsInput.Count,
+                stepsInput,
+                draft.PrepTimeMinutes,
+                draft.CookTimeMinutes,
+                draft.TotalTimeMinutes
+            );
+
         // 4. Create published recipe
 
         var upsertRequest = new UpsertRecipeRequest(
@@ -1498,7 +1533,7 @@ public sealed class IngestionService(
             YieldDisplay: draft.YieldDisplay,
             PrepTimeMinutes: draft.PrepTimeMinutes,
             CookTimeMinutes: draft.CookTimeMinutes,
-            TotalTimeMinutes: draft.TotalTimeMinutes,
+            TotalTimeMinutes: totalTimeMinutes,
             Difficulty: draft.Difficulty,
             SourceUrl: draft.SourceUrl,
             SourceName: draft.SourceName,
@@ -1512,7 +1547,9 @@ public sealed class IngestionService(
             CollectionIds: draft.SuggestedCollectionIds,
             TagIds: resolvedTagIds,
             ExtractedModel: job.ExtractedModel,
-            RefinedModel: job.RefinedModel ?? draft.RefinedModel ?? string.Empty
+            RefinedModel: job.RefinedModel ?? draft.RefinedModel ?? string.Empty,
+            ActiveTimeMinutes: activeTimeMinutes,
+            PassiveTimeMinutes: passiveTimeMinutes
         );
 
         RecipeDetailDto createdRecipe;
@@ -2742,5 +2779,480 @@ public sealed class IngestionService(
         {
             // Non-fatal realtime notification error
         }
+    }
+
+    public async Task<IReadOnlyList<DuplicateUrlMatchDto>> CheckDuplicateUrlsAsync(
+        CheckDuplicateUrlsRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rawUrls = (request.Urls ?? [])
+            .Select(u => u?.Trim())
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Cast<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(25)
+            .ToList();
+
+        if (rawUrls.Count == 0)
+        {
+            return [];
+        }
+
+        var recipeMatches = await dbContext
+            .Recipes.AsNoTracking()
+            .Where(r => r.SourceUrl != null && r.SourceUrl != "")
+            .Select(r => new
+            {
+                r.Id,
+                r.Title,
+                r.SourceUrl,
+            })
+            .ToListAsync(cancellationToken);
+
+        var jobMatches = await dbContext
+            .IngestionJobs.AsNoTracking()
+            .Where(j =>
+                j.SourceUrl != null && j.SourceUrl != "" && j.Status != IngestionJobStatus.Discarded
+            )
+            .OrderByDescending(j => j.CreatedAt)
+            .Select(j => new
+            {
+                j.Id,
+                j.DisplayTitle,
+                j.Status,
+                j.SourceUrl,
+            })
+            .ToListAsync(cancellationToken);
+
+        var recipeByNorm = new Dictionary<string, (Guid Id, string Title)>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        foreach (var r in recipeMatches)
+        {
+            var norm = NormalizeUrlForDedupe(r.SourceUrl);
+            if (!string.IsNullOrEmpty(norm))
+            {
+                recipeByNorm.TryAdd(norm, (r.Id, r.Title));
+            }
+        }
+
+        var jobByNorm = new Dictionary<string, (Guid Id, string Title, IngestionJobStatus Status)>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        foreach (var j in jobMatches)
+        {
+            var norm = NormalizeUrlForDedupe(j.SourceUrl);
+            if (!string.IsNullOrEmpty(norm))
+            {
+                jobByNorm.TryAdd(norm, (j.Id, j.DisplayTitle, j.Status));
+            }
+        }
+
+        var results = new List<DuplicateUrlMatchDto>();
+        foreach (var url in rawUrls)
+        {
+            var norm = NormalizeUrlForDedupe(url);
+            if (string.IsNullOrEmpty(norm))
+            {
+                continue;
+            }
+
+            var hasRecipe = recipeByNorm.TryGetValue(norm, out var rec);
+            var hasJob = jobByNorm.TryGetValue(norm, out var job);
+            if (hasRecipe || hasJob)
+            {
+                results.Add(
+                    new DuplicateUrlMatchDto(
+                        Url: url,
+                        NormalizedUrl: norm,
+                        ExistingRecipeId: hasRecipe ? rec.Id : null,
+                        ExistingRecipeTitle: hasRecipe ? rec.Title : null,
+                        ExistingJobId: hasJob ? job.Id : null,
+                        ExistingJobStatus: hasJob ? job.Status : null,
+                        ExistingJobTitle: hasJob ? job.Title : null
+                    )
+                );
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<RevalidateReviewInboxResultDto> RevalidateReviewInboxAsync(
+        RevalidateReviewInboxRequest? request = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var autoPublishClean = request?.AutoPublishClean ?? true;
+        var promotedRecipeIds = new List<Guid>();
+
+        await IngestionCatalogMaterializer.RepairAllUnresolvedRecipeReferencesAsync(
+            dbContext,
+            cancellationToken
+        );
+
+        var foodLookup = await BuildFoodItemLookupAsync(cancellationToken);
+        var updatedCount = 0;
+        var scannedIds = new HashSet<Guid>();
+
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var reviewJobs = await dbContext
+                .IngestionJobs.Where(j =>
+                    j.Status == IngestionJobStatus.ReadyForReview && j.ExtractedDraftJson != null
+                )
+                .OrderBy(j => j.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            var promotedThisPass = 0;
+            foreach (var job in reviewJobs)
+            {
+                scannedIds.Add(job.Id);
+                IngestionExtractedDraftDto? draft;
+                try
+                {
+                    draft = JsonSerializer.Deserialize<IngestionExtractedDraftDto>(
+                        job.ExtractedDraftJson!,
+                        JsonOptions
+                    );
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (draft is null)
+                {
+                    continue;
+                }
+
+                // Re-match food items against latest catalog (0-LLM)
+                var updatedIngredients = (draft.Ingredients ?? [])
+                    .Select(ing =>
+                    {
+                        if (ing.IsRecipeReference || ing.MatchedFoodItemId.HasValue)
+                        {
+                            return ing;
+                        }
+
+                        var candidateName = (
+                            !string.IsNullOrWhiteSpace(ing.ProposedFoodItemName)
+                                ? ing.ProposedFoodItemName
+                                : ing.DisplayName
+                        )?.Trim();
+
+                        if (
+                            !string.IsNullOrWhiteSpace(candidateName)
+                            && foodLookup.TryGetValue(
+                                candidateName.ToLowerInvariant(),
+                                out var matched
+                            )
+                        )
+                        {
+                            return ing with
+                            {
+                                MatchedFoodItemId = matched.Id,
+                                MatchedFoodItemName = matched.Name,
+                                IsNewFoodItem = false,
+                                CreateNewFoodItem = false,
+                            };
+                        }
+
+                        return ing;
+                    })
+                    .ToList();
+
+                var rematchedDraft = draft with { Ingredients = updatedIngredients };
+                var (resolvedDraft, refIssues) =
+                    await IngestionCatalogMaterializer.ResolveDraftRecipeReferencesAsync(
+                        dbContext,
+                        rematchedDraft,
+                        job.ResultingRecipeId,
+                        cancellationToken
+                    );
+
+                var cleanedExistingIssues = (resolvedDraft.ValidationIssues ?? [])
+                    .Where(i =>
+                        !i.Contains(
+                            "is not published yet and could not be linked.",
+                            StringComparison.Ordinal
+                        )
+                        && !i.Contains(
+                            "is missing a referenced recipe title.",
+                            StringComparison.Ordinal
+                        )
+                    )
+                    .ToList();
+                var allIssues = cleanedExistingIssues
+                    .Concat(refIssues)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                var qualityWarnings = resolvedDraft.QualityWarnings ?? [];
+                var hasUnresolvedRefs =
+                    resolvedDraft.Ingredients?.Any(i =>
+                        i.IsRecipeReference && !i.MatchedRecipeId.HasValue
+                    ) == true;
+
+                var draftWithIssues = resolvedDraft with { ValidationIssues = allIssues };
+                var newScore = IngestionConfidenceScorer.Compute(
+                    draftWithIssues,
+                    draftWithIssues.PipelineRepairCount
+                );
+                var finalDraft = draftWithIssues with { ConfidenceScore = newScore };
+
+                var changed =
+                    !string.Equals(
+                        job.ExtractedDraftJson,
+                        JsonSerializer.Serialize(finalDraft, JsonOptions),
+                        StringComparison.Ordinal
+                    )
+                    || job.ConfidenceScore != newScore;
+
+                var canPublish =
+                    autoPublishClean
+                    && allIssues.Count == 0
+                    && qualityWarnings.Count == 0
+                    && !hasUnresolvedRefs
+                    && !string.IsNullOrWhiteSpace(finalDraft.Title)
+                    && (finalDraft.Ingredients?.Count ?? 0) >= 1
+                    && (finalDraft.Steps?.Count ?? 0) >= 1
+                    && newScore >= 0.85m;
+
+                if (canPublish)
+                {
+                    job.ExtractedDraftJson = JsonSerializer.Serialize(finalDraft, JsonOptions);
+                    job.ConfidenceScore = newScore;
+                    await dbContext.SaveChangesAsync(cancellationToken);
+
+                    var created = await ApproveAndPublishAsync(
+                        job.Id,
+                        finalDraft,
+                        cancellationToken
+                    );
+                    promotedRecipeIds.Add(created.Id);
+                    promotedThisPass++;
+                }
+                else if (changed)
+                {
+                    job.ExtractedDraftJson = JsonSerializer.Serialize(finalDraft, JsonOptions);
+                    job.ConfidenceScore = newScore;
+                    job.StatusDetail = BuildExternalReviewStatusDetail(
+                        job.RefinedModel ?? job.ExtractedModel ?? "re-validated",
+                        allIssues,
+                        qualityWarnings,
+                        finalDraft.MeasurementWarnings
+                    );
+                    updatedCount++;
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                }
+            }
+
+            if (promotedThisPass == 0)
+            {
+                break;
+            }
+        }
+
+        var remainingCount = await dbContext.IngestionJobs.CountAsync(
+            j => j.Status == IngestionJobStatus.ReadyForReview,
+            cancellationToken
+        );
+
+        await NotifyQueueChangedSafeAsync("revalidated", null, cancellationToken);
+
+        return new RevalidateReviewInboxResultDto(
+            ScannedCount: scannedIds.Count,
+            PromotedCount: promotedRecipeIds.Count,
+            UpdatedCount: updatedCount,
+            RemainingReviewCount: remainingCount,
+            PromotedRecipeIds: promotedRecipeIds
+        );
+    }
+
+    public async Task<BulkIngestionJobActionResultDto> ExecuteBulkJobActionAsync(
+        BulkIngestionJobActionRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var action = request.Action?.Trim().ToLowerInvariant();
+        if (action is not ("publish" or "discard"))
+        {
+            throw new DomainValidationException(
+                "Bulk action must be either 'publish' or 'discard'."
+            );
+        }
+
+        var distinctIds = (request.JobIds ?? []).Distinct().Take(200).ToList();
+        if (distinctIds.Count == 0)
+        {
+            throw new DomainValidationException("At least one job ID is required.");
+        }
+
+        var succeeded = 0;
+        var skipped = 0;
+        var errors = new List<string>();
+        var publishedIds = new List<Guid>();
+
+        foreach (var id in distinctIds)
+        {
+            try
+            {
+                if (action == "discard")
+                {
+                    var discarded = await DiscardJobAsync(id, cancellationToken);
+                    if (discarded)
+                    {
+                        succeeded++;
+                    }
+                    else
+                    {
+                        skipped++;
+                    }
+                    continue;
+                }
+
+                var job = await dbContext
+                    .IngestionJobs.AsNoTracking()
+                    .FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
+                if (
+                    job is null
+                    || job.Status != IngestionJobStatus.ReadyForReview
+                    || string.IsNullOrWhiteSpace(job.ExtractedDraftJson)
+                )
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var draft = JsonSerializer.Deserialize<IngestionExtractedDraftDto>(
+                    job.ExtractedDraftJson,
+                    JsonOptions
+                );
+                if (draft is null)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var published = await ApproveAndPublishAsync(id, draft, cancellationToken);
+                publishedIds.Add(published.Id);
+                succeeded++;
+            }
+            catch (Exception ex) when (ex is DomainValidationException or ConflictException)
+            {
+                errors.Add($"{id}: {ex.Message}");
+            }
+        }
+
+        return new BulkIngestionJobActionResultDto(
+            SucceededCount: succeeded,
+            SkippedCount: skipped,
+            Errors: errors,
+            PublishedRecipeIds: publishedIds
+        );
+    }
+
+    private async Task<Dictionary<string, (Guid Id, string Name)>> BuildFoodItemLookupAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var items = await dbContext
+            .FoodItems.AsNoTracking()
+            .Include(f => f.Aliases)
+            .ToListAsync(cancellationToken);
+        var map = new Dictionary<string, (Guid Id, string Name)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in items)
+        {
+            map.TryAdd(f.NormalizedName, (f.Id, f.Name));
+            foreach (var alias in f.Aliases)
+            {
+                map.TryAdd(alias.NormalizedAlias, (f.Id, f.Name));
+            }
+        }
+        return map;
+    }
+
+    private static bool MatchesDiagnosticFilter(string? draftJson, string filter)
+    {
+        if (string.IsNullOrWhiteSpace(draftJson))
+        {
+            return filter == "clean";
+        }
+
+        try
+        {
+            var draft = JsonSerializer.Deserialize<IngestionExtractedDraftDto>(
+                draftJson,
+                JsonOptions
+            );
+            if (draft is null)
+            {
+                return filter == "clean";
+            }
+
+            var hasIssues =
+                (draft.ValidationIssues?.Count ?? 0) > 0
+                || (draft.QualityWarnings?.Count ?? 0) > 0
+                || (draft.MeasurementWarnings?.Count ?? 0) > 0;
+            var hasUnresolvedRefs =
+                draft.Ingredients?.Any(i => i.IsRecipeReference && !i.MatchedRecipeId.HasValue)
+                == true;
+
+            return filter switch
+            {
+                "with-issues" => hasIssues || hasUnresolvedRefs,
+                "unresolved-refs" => hasUnresolvedRefs,
+                "clean" => !hasIssues && !hasUnresolvedRefs,
+                _ => true,
+            };
+        }
+        catch
+        {
+            return filter == "with-issues";
+        }
+    }
+
+    private static string NormalizeUrlForDedupe(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return string.Empty;
+        }
+
+        if (!Uri.TryCreate(rawUrl.Trim(), UriKind.Absolute, out var uri))
+        {
+            return rawUrl.Trim().TrimEnd('/').ToLowerInvariant();
+        }
+
+        var path = uri.AbsolutePath.TrimEnd('/');
+        var query = string.Empty;
+        if (!string.IsNullOrEmpty(uri.Query))
+        {
+            var pairs = uri
+                .Query.TrimStart('?')
+                .Split('&', StringSplitOptions.RemoveEmptyEntries)
+                .Where(p =>
+                {
+                    var key = p.Split('=', 2)[0];
+                    return !key.StartsWith("utm_", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(key, "fbclid", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(key, "gclid", StringComparison.OrdinalIgnoreCase);
+                })
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (pairs.Count > 0)
+            {
+                query = "?" + string.Join("&", pairs);
+            }
+        }
+
+        var host = uri.Host.ToLowerInvariant();
+        if (host.StartsWith("www.", StringComparison.Ordinal))
+        {
+            host = host[4..];
+        }
+        var portPart = uri.IsDefaultPort ? string.Empty : $":{uri.Port}";
+        return $"{host}{portPart}{path}{query}";
     }
 }

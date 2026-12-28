@@ -55,6 +55,7 @@ export interface SearchableSelectGroup<T = string> {
   styleUrl: './searchable-select.component.scss',
   host: {
     '(click)': 'onHostClick($event)',
+    '(keydown.escape)': 'onEscape($event)',
   },
   providers: [
     {
@@ -96,6 +97,7 @@ export class SearchableSelectComponent implements OnInit, OnDestroy, ControlValu
   readonly panelClass = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly disabledInput = input<boolean>(false);
+  readonly maxOptions = input<number | null>(null);
 
   // Outputs
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -153,27 +155,30 @@ export class SearchableSelectComponent implements OnInit, OnDestroy, ControlValu
   readonly displayedOptions = computed(() => {
     const fn = this.searchFn();
     const query = this.searchTerm().trim().toLowerCase();
+    const cap = this.maxOptions();
 
+    let matches: SearchableSelectOption<unknown>[];
     if (fn) {
       // Async mode
-      if (!query) {
-        return this.initialOptions();
-      }
-      return this.asyncResults();
+      matches = !query ? this.initialOptions() : this.asyncResults();
+    } else {
+      // Local mode
+      const source = this.options();
+      matches = !query
+        ? source
+        : source.filter((opt) => {
+            const matchLabel = opt.label.toLowerCase().includes(query);
+            const matchSub = opt.sublabel?.toLowerCase().includes(query) ?? false;
+            const matchGroup = opt.group?.toLowerCase().includes(query) ?? false;
+            return matchLabel || matchSub || matchGroup;
+          });
     }
 
-    // Local mode
-    const source = this.options();
-    if (!query) {
-      return source;
+    if (cap !== null && cap > 0 && matches.length > cap) {
+      return matches.slice(0, cap);
     }
 
-    return source.filter((opt) => {
-      const matchLabel = opt.label.toLowerCase().includes(query);
-      const matchSub = opt.sublabel?.toLowerCase().includes(query) ?? false;
-      const matchGroup = opt.group?.toLowerCase().includes(query) ?? false;
-      return matchLabel || matchSub || matchGroup;
-    });
+    return matches;
   });
 
   readonly hasGroups = computed(() => {
@@ -335,6 +340,19 @@ export class SearchableSelectComponent implements OnInit, OnDestroy, ControlValu
     const trig = this.trigger();
     if (trig && !trig.panelOpen) {
       trig.openPanel();
+    }
+  }
+
+  onEscape(event: Event): void {
+    const trig = this.trigger();
+    const hadPendingReopen = Boolean(this.reopenTimeoutId);
+    if (this.reopenTimeoutId) {
+      clearTimeout(this.reopenTimeoutId);
+      this.reopenTimeoutId = undefined;
+    }
+    if (trig?.panelOpen || hadPendingReopen) {
+      event.stopPropagation();
+      trig?.closePanel();
     }
   }
 

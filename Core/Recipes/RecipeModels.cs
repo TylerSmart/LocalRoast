@@ -7,7 +7,7 @@ public static class RecipeFieldLimits
     public const int MaxDescriptionLength = 4000;
 }
 
-public record RecipeCollectionBadgeDto(Guid Id, string Name, string Slug);
+public record RecipeCollectionBadgeDto(Guid Id, string Name, string Slug, bool IsPinned = false);
 
 public record RecipeTagBadgeDto(Guid Id, string Name, string Slug, TagCategory Category);
 
@@ -44,7 +44,9 @@ public record RecipeSummaryDto(
     IReadOnlyList<RecipeTagBadgeDto>? Tags = null,
     DateTimeOffset? LastCookedAt = null,
     int RatingCount = 0,
-    string? LatestCookNote = null
+    string? LatestCookNote = null,
+    int? ActiveTimeMinutes = null,
+    int? PassiveTimeMinutes = null
 )
 {
     public IReadOnlyList<RecipeCollectionBadgeDto> Collections { get; init; } = Collections ?? [];
@@ -131,6 +133,19 @@ public record RecipeAttachmentDto(
     DateTimeOffset CreatedAt
 );
 
+public record RecipeVariationBadgeDto(
+    Guid Id,
+    string Title,
+    string Slug,
+    string? ThumbnailImagePath,
+    DateTimeOffset CreatedAt
+);
+
+public record ForkRecipeRequest(
+    [MaxLength(200)] string? Title = null,
+    [MaxLength(1000)] string? VariationNote = null
+);
+
 public record RecipeDetailDto(
     Guid Id,
     string Title,
@@ -169,13 +184,20 @@ public record RecipeDetailDto(
     Guid? IngestionJobId = null,
     string? RefinedModel = null,
     RecipeRefinementStatus RefinementStatus = RecipeRefinementStatus.None,
-    string? RefinementStatusDetail = null
+    string? RefinementStatusDetail = null,
+    int? ActiveTimeMinutes = null,
+    int? PassiveTimeMinutes = null,
+    string? StorageReheatNotes = null,
+    Guid? ParentRecipeId = null,
+    RecipeVariationBadgeDto? ParentRecipe = null,
+    IReadOnlyList<RecipeVariationBadgeDto>? Variations = null
 )
 {
     public IReadOnlyList<RecipeCollectionBadgeDto> Collections { get; init; } = Collections ?? [];
     public IReadOnlyList<RecipeTagBadgeDto> Tags { get; init; } = Tags ?? [];
     public IReadOnlyList<RecipeAttachmentDto> Attachments { get; init; } = Attachments ?? [];
     public IReadOnlyList<CookLogDto> CookLogs { get; init; } = CookLogs ?? [];
+    public IReadOnlyList<RecipeVariationBadgeDto> Variations { get; init; } = Variations ?? [];
 }
 
 public record RecipeQueryParameters(
@@ -192,13 +214,26 @@ public record RecipeQueryParameters(
     int? Page = null,
     int? PageSize = null,
     bool IncludeTotalCount = true,
-    bool FuzzySearch = false
+    bool FuzzySearch = false,
+    int? MaxActiveTimeMinutes = null,
+    bool NeverCookedOnly = false,
+    string? SourceBookTitle = null,
+    RecipeSortBy? SortBy = null,
+    RecipeSortDirection? SortDirection = null,
+    bool SemanticSearch = true
 );
 
 public record RandomRecipeQueryParameters(
     int Count = 10,
     RecipeStatus? Status = RecipeStatus.Published,
-    Guid[]? ExcludeIds = null
+    Guid[]? ExcludeIds = null,
+    Guid? CollectionId = null,
+    Guid[]? TagIds = null,
+    int? MaxTotalTimeMinutes = null,
+    int? MaxActiveTimeMinutes = null,
+    RecipeDifficulty? Difficulty = null,
+    bool ForgottenFavoritesOnly = false,
+    bool NeverCookedOnly = false
 );
 
 public record RecipePagedResultDto(
@@ -282,15 +317,48 @@ public record UpsertRecipeRequest(
     IReadOnlyList<Guid>? CollectionIds = null,
     IReadOnlyList<Guid>? TagIds = null,
     [MaxLength(200)] string? ExtractedModel = null,
-    [MaxLength(200)] string? RefinedModel = null
+    [MaxLength(200)] string? RefinedModel = null,
+    [Range(0, 10080)] int? ActiveTimeMinutes = null,
+    [Range(0, 10080)] int? PassiveTimeMinutes = null,
+    [MaxLength(2000)] string? StorageReheatNotes = null
 );
+
+public record SimilarRecipeDto(RecipeSummaryDto Recipe, double SimilarityScore, string MatchReason);
+
+public record SourceBookOptionDto(string Title, int RecipeCount);
+
+public record BulkRecipeOrganizationRequest(
+    [Required, MinLength(1), MaxLength(200)] IReadOnlyList<Guid> RecipeIds,
+    IReadOnlyList<Guid>? AddCollectionIds = null,
+    IReadOnlyList<Guid>? RemoveCollectionIds = null,
+    IReadOnlyList<Guid>? AddTagIds = null,
+    IReadOnlyList<Guid>? RemoveTagIds = null
+);
+
+public record BulkRecipeOrganizationResultDto(int UpdatedCount);
 
 public record UpdateRecipeOrganizationRequest(
     IReadOnlyList<Guid>? CollectionIds = null,
     IReadOnlyList<Guid>? TagIds = null
 );
 
-public record IngredientMatchRequest([Required] IReadOnlyList<Guid> FoodItemIds);
+public record MissingMatchIngredientDto(
+    Guid? FoodItemId,
+    string DisplayName,
+    decimal? Quantity = null,
+    MeasurementUnit? Unit = null,
+    string? CustomUnitName = null
+);
+
+public record IngredientMatchRequest(
+    [Required] IReadOnlyList<Guid> FoodItemIds,
+    IReadOnlyList<Guid>? ExcludeFoodItemIds = null,
+    int? MaxTotalTimeMinutes = null,
+    int? MaxActiveTimeMinutes = null,
+    Guid? CollectionId = null,
+    IReadOnlyList<Guid>? TagIds = null,
+    IngredientMatchSortBy SortBy = IngredientMatchSortBy.MatchedCount
+);
 
 public record IngredientMatchResultDto(
     RecipeSummaryDto Recipe,
@@ -299,5 +367,6 @@ public record IngredientMatchResultDto(
     int AdditionalNonStapleCount,
     int PantryStaplesUsedCount,
     IReadOnlyList<string> MatchedIngredientNames,
-    IReadOnlyList<string> MissingNonStapleNames
+    IReadOnlyList<string> MissingNonStapleNames,
+    IReadOnlyList<MissingMatchIngredientDto>? MissingNonStapleItems = null
 );

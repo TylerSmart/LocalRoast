@@ -18,7 +18,8 @@ public sealed class TaxonomyService(
     {
         return await dbContext
             .Collections.AsNoTracking()
-            .OrderBy(c => c.SortOrder)
+            .OrderByDescending(c => c.IsPinned)
+            .ThenBy(c => c.SortOrder)
             .ThenBy(c => c.Name)
             .Select(c => new CollectionDto(
                 c.Id,
@@ -27,7 +28,8 @@ public sealed class TaxonomyService(
                 c.Description,
                 c.SortOrder,
                 c.IsSystemSeeded,
-                c.RecipeCollections.Count(rc => rc.Recipe.Status != RecipeStatus.Archived)
+                c.RecipeCollections.Count(rc => rc.Recipe.Status != RecipeStatus.Archived),
+                c.IsPinned
             ))
             .ToListAsync(cancellationToken);
     }
@@ -64,6 +66,7 @@ public sealed class TaxonomyService(
             Slug = slug,
             Description = request.Description?.Trim(),
             SortOrder = request.SortOrder,
+            IsPinned = request.IsPinned,
             IsSystemSeeded = false,
         };
 
@@ -77,7 +80,8 @@ public sealed class TaxonomyService(
             collection.Description,
             collection.SortOrder,
             collection.IsSystemSeeded,
-            0
+            0,
+            collection.IsPinned
         );
     }
 
@@ -127,6 +131,7 @@ public sealed class TaxonomyService(
         collection.Slug = slug;
         collection.Description = request.Description?.Trim();
         collection.SortOrder = request.SortOrder;
+        collection.IsPinned = request.IsPinned;
 
         await dbContext.SaveChangesAsync(cancellationToken);
         queueSignal?.NotifyBackgroundWorkAvailable();
@@ -143,7 +148,8 @@ public sealed class TaxonomyService(
             collection.Description,
             collection.SortOrder,
             collection.IsSystemSeeded,
-            recipeCount
+            recipeCount,
+            collection.IsPinned
         );
     }
 

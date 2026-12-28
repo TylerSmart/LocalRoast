@@ -16,6 +16,58 @@
     </div>
     <div class="header-actions">
       <a
+        mat-stroked-button
+        routerLink="/journal"
+        class="cook-journal-link-btn"
+        data-testid="cookbook-journal-link"
+        aria-label="Open Cook Journal"
+      >
+        <mat-icon>history_edu</mat-icon>
+        <span>Cook Journal</span>
+      </a>
+      <button
+        mat-stroked-button
+        type="button"
+        class="surprise-me-btn"
+        data-testid="cookbook-surprise-me-btn"
+        (click)="openSurpriseMeDialog()"
+        aria-label="Surprise me with a random recipe"
+      >
+        <mat-icon>casino</mat-icon>
+        <span>Surprise Me</span>
+      </button>
+      <button
+        mat-stroked-button
+        type="button"
+        class="cookbook-export-menu-btn"
+        data-testid="cookbook-export-menu-btn"
+        [matMenuTriggerFor]="cookbookExportMenu"
+        aria-label="Export cookbook"
+      >
+        <mat-icon>download</mat-icon>
+        <span>Export</span>
+      </button>
+      <mat-menu #cookbookExportMenu="matMenu" xPosition="before">
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="export-markdown-btn"
+          (click)="exportCookbook('markdown')"
+        >
+          <mat-icon>description</mat-icon>
+          <span>Download Markdown (.md)</span>
+        </button>
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="export-printable-btn"
+          (click)="exportCookbook('printable')"
+        >
+          <mat-icon>print</mat-icon>
+          <span>Download Printable Cookbook (.html)</span>
+        </button>
+      </mat-menu>
+      <a
         mat-flat-button
         color="primary"
         routerLink="/recipes/new"
@@ -44,8 +96,12 @@
           type="button"
           class="collection-pill"
           [class.active]="selectedCollectionId() === c.id"
+          [class.is-pinned]="c.isPinned"
           (click)="selectCollection(c.id)"
         >
+          @if (c.isPinned) {
+            <mat-icon class="collection-pin-icon" aria-hidden="true">push_pin</mat-icon>
+          }
           <span>{{ c.name }}</span>
           <span class="count-badge">{{ c.recipeCount }}</span>
         </button>
@@ -60,6 +116,16 @@
           <mat-icon>more_vert</mat-icon>
         </button>
         <mat-menu #collectionMenu="matMenu" xPosition="before">
+          <button
+            mat-menu-item
+            type="button"
+            class="pin-collection-btn"
+            (click)="togglePinCollection(c, $event)"
+            [attr.aria-label]="(c.isPinned ? 'Unpin collection ' : 'Pin collection ') + c.name"
+          >
+            <mat-icon>{{ c.isPinned ? 'keep_off' : 'push_pin' }}</mat-icon>
+            <span>{{ c.isPinned ? 'Unpin Collection' : 'Pin Collection' }}</span>
+          </button>
           <button
             mat-menu-item
             type="button"
@@ -128,6 +194,47 @@
       </mat-form-field>
 
       <div class="filter-bar-actions">
+        <div class="cookbook-sort-controls">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="cookbook-sort-field compact-mat-field"
+          >
+            <mat-label>Sort</mat-label>
+            <mat-icon matPrefix>sort</mat-icon>
+            <mat-select
+              [ngModel]="sortBy()"
+              (ngModelChange)="onSortByChange($event)"
+              aria-label="Sort recipes by"
+              data-testid="cookbook-sort-select"
+            >
+              @for (opt of sortOptions; track opt.value) {
+                <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          @if (sortBy() !== 'Relevance') {
+            <button
+              type="button"
+              mat-stroked-button
+              class="sort-direction-btn"
+              (click)="toggleSortDirection()"
+              data-testid="cookbook-sort-direction-btn"
+              [matTooltip]="
+                sortDirection() === 'Asc'
+                  ? 'Ascending (click for descending)'
+                  : 'Descending (click for ascending)'
+              "
+              [attr.aria-label]="sortDirection() === 'Asc' ? 'Sort Ascending' : 'Sort Descending'"
+            >
+              <mat-icon>{{
+                sortDirection() === 'Asc' ? 'arrow_upward' : 'arrow_downward'
+              }}</mat-icon>
+            </button>
+          }
+        </div>
+
         <button
           type="button"
           mat-stroked-button
@@ -156,6 +263,48 @@
         >
           <mat-icon>label</mat-icon>
           <span>Manage Tags</span>
+        </button>
+
+        <div class="view-mode-toggle" role="group" aria-label="Cookbook layout view">
+          <button
+            type="button"
+            mat-icon-button
+            class="view-mode-btn"
+            [class.is-active]="viewMode() === 'grid'"
+            data-testid="cookbook-view-grid-btn"
+            (click)="setViewMode('grid')"
+            aria-label="Grid card view"
+            [attr.aria-pressed]="viewMode() === 'grid'"
+            matTooltip="Card grid view"
+          >
+            <mat-icon>grid_view</mat-icon>
+          </button>
+          <button
+            type="button"
+            mat-icon-button
+            class="view-mode-btn"
+            [class.is-active]="viewMode() === 'compact'"
+            data-testid="cookbook-view-compact-btn"
+            (click)="setViewMode('compact')"
+            aria-label="Compact list view"
+            [attr.aria-pressed]="viewMode() === 'compact'"
+            matTooltip="Compact list view"
+          >
+            <mat-icon>view_list</mat-icon>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          mat-stroked-button
+          class="bulk-select-toggle-btn"
+          data-testid="cookbook-bulk-select-toggle"
+          [class.is-open]="bulkSelectionMode()"
+          (click)="toggleBulkSelectionMode()"
+          [attr.aria-pressed]="bulkSelectionMode()"
+        >
+          <mat-icon>checklist</mat-icon>
+          <span>Select</span>
         </button>
 
         @if (hasActiveFilters()) {
@@ -359,6 +508,24 @@
             class="filter-field compact-mat-field"
             subscriptSizing="dynamic"
           >
+            <mat-label>Max Active Time</mat-label>
+            <mat-select
+              [ngModel]="maxActiveTimeMinutes()"
+              (ngModelChange)="onMaxActiveTimeChange($event)"
+              data-testid="cookbook-max-active-time-select"
+            >
+              <mat-option [value]="null">Any Hands-On</mat-option>
+              <mat-option [value]="15">Under 15 min active</mat-option>
+              <mat-option [value]="30">Under 30 min active</mat-option>
+              <mat-option [value]="45">Under 45 min active</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field
+            appearance="outline"
+            class="filter-field compact-mat-field"
+            subscriptSizing="dynamic"
+          >
             <mat-label>Rating</mat-label>
             <mat-select [ngModel]="minRating()" (ngModelChange)="onMinRatingChange($event)">
               <mat-option [value]="null">Any Rating</mat-option>
@@ -367,6 +534,28 @@
               <mat-option [value]="5">★ 5 Stars</mat-option>
             </mat-select>
           </mat-form-field>
+
+          @if (sourceBooks().length > 0) {
+            <mat-form-field
+              appearance="outline"
+              class="filter-field compact-mat-field"
+              subscriptSizing="dynamic"
+            >
+              <mat-label>Cookbook / Book</mat-label>
+              <mat-select
+                [ngModel]="selectedSourceBook()"
+                (ngModelChange)="onSourceBookChange($event)"
+                data-testid="cookbook-source-book-select"
+              >
+                <mat-option [value]="null">All Books</mat-option>
+                @for (book of sourceBooks(); track book.title) {
+                  <mat-option [value]="book.title">
+                    {{ book.title }} ({{ book.recipeCount }})
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
         </div>
 
         <div class="filters-grid-secondary">
@@ -379,6 +568,21 @@
             [ngModel]="selectedTagIds()"
             (selectionChange)="onTagSelectionChange($event)"
           />
+
+          <button
+            type="button"
+            class="forgotten-favorites-pill"
+            [class.is-active]="neverCookedOnly()"
+            (click)="toggleNeverCooked()"
+            data-testid="cookbook-never-cooked-toggle"
+            aria-label="Filter by never cooked recipes"
+          >
+            <mat-icon aria-hidden="true">fiber_new</mat-icon>
+            <span class="forgotten-label-group">
+              <span class="forgotten-title">Never Cooked</span>
+              <span class="forgotten-subtitle">Recipes waiting for their first trial run</span>
+            </span>
+          </button>
 
           <button
             type="button"
@@ -418,20 +622,14 @@
   } @else {
     <!-- Empty State -->
     @if (filteredRecipes().length === 0) {
-      <div class="empty-state">
-        <div class="empty-icon-wrap" aria-hidden="true">
-          <mat-icon class="empty-icon">menu_book</mat-icon>
-        </div>
-        <h3>No recipes found</h3>
-        <p>
-          @if (hasActiveFilters()) {
-            Try adjusting or clearing your active search query and filters.
-          } @else {
-            Start creating delicious meals by adding your first structured recipe!
-          }
-        </p>
-        <div class="empty-state-actions">
-          @if (hasActiveFilters()) {
+      @if (hasActiveFilters()) {
+        <div class="empty-state">
+          <div class="empty-icon-wrap" aria-hidden="true">
+            <mat-icon class="empty-icon">menu_book</mat-icon>
+          </div>
+          <h3>No recipes found</h3>
+          <p>Try adjusting or clearing your active search query and filters.</p>
+          <div class="empty-state-actions">
             <button mat-flat-button color="primary" type="button" (click)="clearFilters()">
               <mat-icon>clear_all</mat-icon>
               <span>Clear Filters</span>
@@ -440,145 +638,334 @@
               <mat-icon>add</mat-icon>
               <span>Create New Recipe</span>
             </a>
-          } @else {
-            <a mat-flat-button color="primary" routerLink="/recipes/new">
-              <mat-icon>add</mat-icon>
-              <span>Create New Recipe</span>
-            </a>
-          }
+          </div>
         </div>
-      </div>
+      } @else {
+        <div class="cookbook-quickstart-empty" data-testid="cookbook-quickstart-empty">
+          <div class="quickstart-header">
+            <mat-icon class="empty-icon" aria-hidden="true">menu_book</mat-icon>
+            <h3>Start your household cookbook</h3>
+            <p>Choose how you'd like to bring your first recipes into LocalRoast.</p>
+          </div>
+          <div class="quickstart-grid">
+            <a class="quickstart-card" routerLink="/ingest">
+              <mat-icon aria-hidden="true">add_link</mat-icon>
+              <strong>Ingest a Recipe</strong>
+              <span>Paste a URL, text, photo, or PDF for structured extraction.</span>
+            </a>
+            <a class="quickstart-card" routerLink="/ingest" [queryParams]="{ tab: 'import' }">
+              <mat-icon aria-hidden="true">upload_file</mat-icon>
+              <strong>Import Paprika / Mealie / Tandoor</strong>
+              <span>Bring an existing recipe export directly with zero LLM calls.</span>
+            </a>
+            <a class="quickstart-card" routerLink="/recipes/new">
+              <mat-icon aria-hidden="true">edit_note</mat-icon>
+              <strong>Create First Recipe</strong>
+              <span>Author a structured recipe card with scaling and timers.</span>
+            </a>
+          </div>
+        </div>
+      }
     } @else {
-      <!-- Recipe Grid -->
-      <div class="recipes-grid">
-        @for (recipe of filteredRecipes(); track recipe.id) {
-          <mat-card class="recipe-card">
-            @if (recipe.thumbnailImagePath) {
-              <div class="recipe-card-media">
+      @if (bulkSelectionMode()) {
+        <div
+          class="bulk-org-bar"
+          role="region"
+          aria-label="Bulk organize recipes"
+          data-testid="cookbook-bulk-org-bar"
+        >
+          <div class="bulk-org-left">
+            <span class="bulk-org-count">{{ selectedRecipeCount() }} selected</span>
+            <button mat-button type="button" (click)="selectAllLoadedRecipes()">
+              Select all loaded ({{ recipes().length }})
+            </button>
+            @if (selectedRecipeCount() > 0) {
+              <button mat-button type="button" (click)="clearBulkSelection()">Clear</button>
+            }
+          </div>
+          <div class="bulk-org-actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="cookbook-bulk-organize-btn"
+              [disabled]="selectedRecipeCount() === 0"
+              (click)="openBulkOrganizeDialog()"
+            >
+              <mat-icon>drive_file_move</mat-icon>
+              <span>Organize Collections &amp; Tags</span>
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (viewMode() === 'compact') {
+        <div class="recipes-compact-list" data-testid="recipes-compact-list" role="list">
+          @for (recipe of filteredRecipes(); track recipe.id) {
+            <article
+              class="compact-recipe-row"
+              role="listitem"
+              [class.is-selected]="isRecipeSelected(recipe.id)"
+            >
+              @if (bulkSelectionMode()) {
+                <mat-checkbox
+                  [checked]="isRecipeSelected(recipe.id)"
+                  (click)="$event.stopPropagation()"
+                  (change)="toggleRecipeSelected(recipe.id, $event.checked)"
+                  [attr.aria-label]="'Select ' + recipe.title"
+                  data-testid="recipe-card-select-checkbox"
+                ></mat-checkbox>
+              }
+              @if (recipe.thumbnailImagePath) {
                 <img
                   [src]="recipe.thumbnailImagePath"
                   [alt]="recipe.title"
-                  class="recipe-card-thumb"
+                  class="compact-thumb"
                   loading="lazy"
                 />
-              </div>
-            }
-
-            <div class="recipe-card-body">
-              @if (recipe.difficulty || recipe.status !== 'Published') {
-                <div class="card-top-row">
-                  <div class="status-and-diff">
-                    @if (recipe.difficulty) {
-                      <span class="diff-badge" [attr.data-diff]="recipe.difficulty">
-                        {{ recipe.difficulty }}
-                      </span>
-                    }
-                    @if (recipe.status !== 'Published') {
-                      <span class="status-badge" [attr.data-status]="recipe.status">
-                        {{ recipe.status === 'DraftReview' ? 'Draft' : 'Archived' }}
-                      </span>
-                    }
-                  </div>
+              } @else {
+                <div
+                  class="compact-thumb compact-thumb-placeholder"
+                  [attr.data-tint]="getRecipeTintIndex(recipe)"
+                  data-testid="recipe-card-tinted-header"
+                  aria-hidden="true"
+                >
+                  <mat-icon>{{ getRecipePlaceholderIcon(recipe) }}</mat-icon>
                 </div>
               }
-
-              <h2 class="recipe-card-title">
-                <a class="recipe-card-link" [routerLink]="['/recipes', recipe.id]">
-                  {{ recipe.title }}
-                </a>
-              </h2>
-
-              @if (recipe.description) {
-                <p class="recipe-card-desc">{{ recipe.description }}</p>
-              }
-
-              <!-- Collections and Tags Badges -->
-              @if (recipe.collections.length > 0 || recipe.tags.length > 0) {
-                <div class="card-badges-row">
-                  @for (c of recipe.collections; track c.id) {
-                    <span class="collection-badge-chip">
-                      <mat-icon aria-hidden="true">collections_bookmark</mat-icon>
-                      <span>{{ c.name }}</span>
-                    </span>
-                  }
-                  @for (t of recipe.tags.slice(0, maxVisibleCardTags); track t.id) {
-                    <span class="tag-badge-chip" [class]="'cat-' + t.category.toLowerCase()">
-                      {{ t.name }}
-                    </span>
-                  }
-                  @if (recipe.tags.length > maxVisibleCardTags) {
-                    <span
-                      class="tag-overflow-chip"
-                      [matTooltip]="hiddenTagsTooltip(recipe)"
-                      [attr.aria-label]="
-                        recipe.tags.length -
-                        maxVisibleCardTags +
-                        ' more tags: ' +
-                        hiddenTagsTooltip(recipe)
-                      "
-                    >
-                      +{{ recipe.tags.length - maxVisibleCardTags }}
-                    </span>
-                  }
-                </div>
-              }
-
-              <!-- Meta specs row (pinned toward bottom so cards stay balanced) -->
-              <div class="card-meta-row">
-                @if (recipe.totalTimeMinutes) {
-                  <span class="meta-item">
-                    <mat-icon class="meta-icon" aria-hidden="true">schedule</mat-icon>
-                    <span>{{ formatMinutes(recipe.totalTimeMinutes) }}</span>
-                  </span>
-                }
-                <span class="meta-item">
-                  <mat-icon class="meta-icon" aria-hidden="true">restaurant</mat-icon>
-                  <span>
-                    {{ recipe.baseServings }}
-                    {{ recipe.baseServings === 1 ? 'serving' : 'servings' }}
-                  </span>
-                </span>
-                <span class="meta-item">
-                  <mat-icon class="meta-icon" aria-hidden="true">format_list_bulleted</mat-icon>
-                  <span>
-                    {{ recipe.ingredientCount }} ing · {{ recipe.stepCount }}
-                    {{ recipe.stepCount === 1 ? 'step' : 'steps' }}
-                  </span>
-                </span>
-              </div>
-
-              <!-- Footer with Cooked count & Source -->
-              @if (recipe.sourceName || recipe.averageRating || recipe.timesCooked > 0) {
-                <div class="card-footer-row">
-                  @if (recipe.sourceName) {
-                    <span class="source-tag">
-                      <mat-icon class="source-icon" aria-hidden="true">auto_stories</mat-icon>
-                      <span class="source-name">{{ recipe.sourceName }}</span>
-                    </span>
-                  } @else {
-                    <span></span>
-                  }
-
-                  <div class="card-badges-footer">
+              <div class="compact-row-body">
+                <div class="compact-title-line">
+                  <a class="recipe-card-link compact-title" [routerLink]="['/recipes', recipe.id]">
+                    {{ recipe.title }}
+                  </a>
+                  <span class="compact-meta">
+                    @if (recipe.totalTimeMinutes) {
+                      <span>{{ formatMinutes(recipe.totalTimeMinutes) }}</span>
+                    }
                     @if (recipe.averageRating) {
-                      <span class="rating-badge">
-                        <mat-icon class="rating-icon" aria-hidden="true">star</mat-icon>
-                        <span>{{ recipe.averageRating }}</span>
-                      </span>
+                      <span>★ {{ recipe.averageRating }}</span>
                     }
                     @if (recipe.timesCooked > 0) {
-                      <span class="cooked-badge">
-                        <mat-icon class="cooked-icon" aria-hidden="true">skillet</mat-icon>
-                        <span>Cooked {{ recipe.timesCooked }}x</span>
+                      <span>{{ recipe.timesCooked }}x</span>
+                    }
+                  </span>
+                </div>
+                @if (recipe.latestCookNote) {
+                  <p class="recipe-card-cook-note" data-testid="recipe-card-cook-note">
+                    “{{ recipe.latestCookNote }}”
+                  </p>
+                }
+                @if (recipe.collections.length > 0 || recipe.tags.length > 0) {
+                  <div class="card-badges-row compact-badges-row">
+                    @for (c of recipe.collections.slice(0, 2); track c.id) {
+                      <button
+                        type="button"
+                        class="collection-badge-chip clickable-badge-chip"
+                        (click)="onCardCollectionClick(c.id, $event)"
+                        [attr.aria-label]="'Filter by collection ' + c.name"
+                      >
+                        <span>{{ c.name }}</span>
+                      </button>
+                    }
+                    @for (t of recipe.tags.slice(0, 3); track t.id) {
+                      <button
+                        type="button"
+                        class="tag-badge-chip clickable-badge-chip"
+                        [class]="'cat-' + t.category.toLowerCase()"
+                        (click)="onCardTagClick(t.id, $event)"
+                        [attr.aria-label]="'Filter by tag ' + t.name"
+                      >
+                        {{ t.name }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <!-- Recipe Grid -->
+        <div class="recipes-grid">
+          @for (recipe of filteredRecipes(); track recipe.id) {
+            <mat-card class="recipe-card" [class.is-selected]="isRecipeSelected(recipe.id)">
+              @if (bulkSelectionMode()) {
+                <div class="card-select-overlay">
+                  <mat-checkbox
+                    [checked]="isRecipeSelected(recipe.id)"
+                    (click)="$event.stopPropagation()"
+                    (change)="toggleRecipeSelected(recipe.id, $event.checked)"
+                    [attr.aria-label]="'Select ' + recipe.title"
+                    data-testid="recipe-card-select-checkbox"
+                  ></mat-checkbox>
+                </div>
+              }
+              @if (recipe.thumbnailImagePath) {
+                <div class="recipe-card-media">
+                  <img
+                    [src]="recipe.thumbnailImagePath"
+                    [alt]="recipe.title"
+                    class="recipe-card-thumb"
+                    loading="lazy"
+                  />
+                </div>
+              } @else {
+                <div
+                  class="recipe-card-tinted-header"
+                  [attr.data-tint]="getRecipeTintIndex(recipe)"
+                  data-testid="recipe-card-tinted-header"
+                  aria-hidden="true"
+                >
+                  <mat-icon>{{ getRecipePlaceholderIcon(recipe) }}</mat-icon>
+                  @if (recipe.tags[0]; as primaryTag) {
+                    <span>{{ primaryTag.name }}</span>
+                  }
+                </div>
+              }
+
+              <div class="recipe-card-body">
+                @if (recipe.difficulty || recipe.status !== 'Published') {
+                  <div class="card-top-row">
+                    <div class="status-and-diff">
+                      @if (recipe.difficulty) {
+                        <span class="diff-badge" [attr.data-diff]="recipe.difficulty">
+                          {{ recipe.difficulty }}
+                        </span>
+                      }
+                      @if (recipe.status !== 'Published') {
+                        <span class="status-badge" [attr.data-status]="recipe.status">
+                          {{ recipe.status === 'DraftReview' ? 'Draft' : 'Archived' }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <h2 class="recipe-card-title">
+                  <a class="recipe-card-link" [routerLink]="['/recipes', recipe.id]">
+                    {{ recipe.title }}
+                  </a>
+                </h2>
+
+                @if (recipe.description) {
+                  <p class="recipe-card-desc">{{ recipe.description }}</p>
+                }
+
+                @if (recipe.latestCookNote) {
+                  <p class="recipe-card-cook-note" data-testid="recipe-card-cook-note">
+                    “{{ recipe.latestCookNote }}”
+                  </p>
+                }
+
+                <!-- Collections and Tags Badges -->
+                @if (recipe.collections.length > 0 || recipe.tags.length > 0) {
+                  <div class="card-badges-row">
+                    @for (c of recipe.collections; track c.id) {
+                      <button
+                        type="button"
+                        class="collection-badge-chip clickable-badge-chip"
+                        (click)="onCardCollectionClick(c.id, $event)"
+                        [attr.aria-label]="'Filter by collection ' + c.name"
+                      >
+                        <mat-icon aria-hidden="true">{{
+                          c.isPinned ? 'push_pin' : 'collections_bookmark'
+                        }}</mat-icon>
+                        <span>{{ c.name }}</span>
+                      </button>
+                    }
+                    @for (t of recipe.tags.slice(0, maxVisibleCardTags); track t.id) {
+                      <button
+                        type="button"
+                        class="tag-badge-chip clickable-badge-chip"
+                        [class]="'cat-' + t.category.toLowerCase()"
+                        (click)="onCardTagClick(t.id, $event)"
+                        [attr.aria-label]="'Filter by tag ' + t.name"
+                      >
+                        {{ t.name }}
+                      </button>
+                    }
+                    @if (recipe.tags.length > maxVisibleCardTags) {
+                      <span
+                        class="tag-overflow-chip"
+                        [matTooltip]="hiddenTagsTooltip(recipe)"
+                        [attr.aria-label]="
+                          recipe.tags.length -
+                          maxVisibleCardTags +
+                          ' more tags: ' +
+                          hiddenTagsTooltip(recipe)
+                        "
+                      >
+                        +{{ recipe.tags.length - maxVisibleCardTags }}
                       </span>
                     }
                   </div>
+                }
+
+                <!-- Meta specs row (pinned toward bottom so cards stay balanced) -->
+                <div class="card-meta-row">
+                  @if (recipe.totalTimeMinutes) {
+                    <span class="meta-item">
+                      <mat-icon class="meta-icon" aria-hidden="true">schedule</mat-icon>
+                      <span>
+                        {{ formatMinutes(recipe.totalTimeMinutes) }}
+                        @if (
+                          recipe.activeTimeMinutes &&
+                          recipe.activeTimeMinutes < recipe.totalTimeMinutes
+                        ) {
+                          ({{ formatMinutes(recipe.activeTimeMinutes) }} active)
+                        }
+                      </span>
+                    </span>
+                  }
+                  <span class="meta-item">
+                    <mat-icon class="meta-icon" aria-hidden="true">restaurant</mat-icon>
+                    <span>
+                      {{ recipe.baseServings }}
+                      {{ recipe.baseServings === 1 ? 'serving' : 'servings' }}
+                    </span>
+                  </span>
+                  <span class="meta-item">
+                    <mat-icon class="meta-icon" aria-hidden="true">format_list_bulleted</mat-icon>
+                    <span>
+                      {{ recipe.ingredientCount }} ing · {{ recipe.stepCount }}
+                      {{ recipe.stepCount === 1 ? 'step' : 'steps' }}
+                    </span>
+                  </span>
                 </div>
-              }
-            </div>
-          </mat-card>
-        }
-      </div>
+
+                <!-- Footer with Cooked count & Source -->
+                @if (recipe.sourceName || recipe.averageRating || recipe.timesCooked > 0) {
+                  <div class="card-footer-row">
+                    @if (recipe.sourceName) {
+                      <span class="source-tag">
+                        <mat-icon class="source-icon" aria-hidden="true">auto_stories</mat-icon>
+                        <span class="source-name">{{ recipe.sourceName }}</span>
+                      </span>
+                    } @else {
+                      <span></span>
+                    }
+
+                    <div class="card-badges-footer">
+                      @if (recipe.averageRating) {
+                        <span class="rating-badge">
+                          <mat-icon class="rating-icon" aria-hidden="true">star</mat-icon>
+                          <span>{{ recipe.averageRating }}</span>
+                        </span>
+                      }
+                      @if (recipe.timesCooked > 0) {
+                        <span class="cooked-badge">
+                          <mat-icon class="cooked-icon" aria-hidden="true">skillet</mat-icon>
+                          <span>Cooked {{ recipe.timesCooked }}x</span>
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            </mat-card>
+          }
+        </div>
+      }
 
       @if (hasMore()) {
         <div class="load-more-container">

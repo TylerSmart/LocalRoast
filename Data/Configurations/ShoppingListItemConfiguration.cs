@@ -1,3 +1,4 @@
+using App.Core.FoodCatalog;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,6 +25,8 @@ public sealed class ShoppingListItemConfiguration : IEntityTypeConfiguration<Sho
         builder.Property(i => i.Dimension).HasConversion<string>().HasMaxLength(32);
 
         builder.Property(i => i.Notes).HasMaxLength(300);
+
+        builder.Property(i => i.CategoryOverride).HasConversion<string>().HasMaxLength(40);
 
         builder.Property(i => i.CheckedByDisplayName).HasMaxLength(150);
 

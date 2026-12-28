@@ -1,10 +1,11 @@
 import { Service, inject, signal } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { APP_STORAGE_PREFIX } from '../../../app.branding';
-import { KitchenReferenceTab } from '../../utils/kitchen-reference-data';
-import { KitchenReferenceDialogComponent } from '../../../features/kitchen-reference-dialog/kitchen-reference-dialog.component';
+import type { KitchenReferenceTab } from '../../utils/kitchen-reference-data';
+import type { KitchenReferenceDialogComponent } from '../../../features/kitchen-reference-dialog/kitchen-reference-dialog.component';
 
 const TAB_STORAGE_KEY = `${APP_STORAGE_PREFIX}-kitchen-ref-tab`;
+const KITCHEN_REFERENCE_DIALOG_ID = 'kitchen-reference-dialog';
 const VALID_TABS: readonly KitchenReferenceTab[] = [
   'convert',
   'temps',
@@ -36,18 +37,21 @@ export class KitchenReferenceService {
     this.searchQuery.set(query);
   }
 
-  isOpen(): boolean {
+  private findOpenDialog(): MatDialogRef<KitchenReferenceDialogComponent> | undefined {
     if (!this.dialog) {
-      return false;
+      return undefined;
     }
-    return this.dialog.openDialogs.some(
-      (d) => d.componentInstance instanceof KitchenReferenceDialogComponent,
-    );
+    return this.dialog.openDialogs.find((d) => d.id === KITCHEN_REFERENCE_DIALOG_ID) as
+      MatDialogRef<KitchenReferenceDialogComponent> | undefined;
   }
 
-  openDialog(
+  isOpen(): boolean {
+    return Boolean(this.findOpenDialog());
+  }
+
+  async openDialog(
     options?: OpenKitchenReferenceOptions,
-  ): MatDialogRef<KitchenReferenceDialogComponent> | undefined {
+  ): Promise<MatDialogRef<KitchenReferenceDialogComponent> | undefined> {
     if (!this.dialog) {
       return undefined;
     }
@@ -59,14 +63,21 @@ export class KitchenReferenceService {
       this.searchQuery.set(options.query);
     }
 
-    const existing = this.dialog.openDialogs.find(
-      (d) => d.componentInstance instanceof KitchenReferenceDialogComponent,
-    );
+    const existing = this.findOpenDialog();
     if (existing) {
-      return existing as MatDialogRef<KitchenReferenceDialogComponent>;
+      return existing;
+    }
+
+    const { KitchenReferenceDialogComponent } =
+      await import('../../../features/kitchen-reference-dialog/kitchen-reference-dialog.component');
+
+    const alreadyOpen = this.findOpenDialog();
+    if (alreadyOpen) {
+      return alreadyOpen;
     }
 
     return this.dialog.open(KitchenReferenceDialogComponent, {
+      id: KITCHEN_REFERENCE_DIALOG_ID,
       width: '780px',
       maxWidth: '95vw',
       panelClass: 'kitchen-reference-dialog-panel',
@@ -74,18 +85,16 @@ export class KitchenReferenceService {
     });
   }
 
-  toggleDialog(): void {
+  async toggleDialog(): Promise<void> {
     if (!this.dialog) {
       return;
     }
-    const existing = this.dialog.openDialogs.find(
-      (d) => d.componentInstance instanceof KitchenReferenceDialogComponent,
-    );
+    const existing = this.findOpenDialog();
     if (existing) {
       existing.close();
       return;
     }
-    this.openDialog();
+    await this.openDialog();
   }
 
   private readStoredTab(): KitchenReferenceTab {

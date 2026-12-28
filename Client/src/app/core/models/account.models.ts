@@ -55,3 +55,46 @@ export interface ImportAppDataBackupResultDto {
   importedMediaFilesCount: number;
   importedAt: string;
 }
+
+export interface BackfillRecipeTimesResultDto {
+  scannedCount: number;
+  updatedCount: number;
+  skippedAlreadyTimedCount: number;
+  skippedNoTimersCount: number;
+}
+
+export interface BackupArchivePreviewDto {
+  formatVersion: string;
+  appName: string;
+  exportedAtUtc: string;
+  includeMedia: boolean;
+  recipesCount: number;
+  foodItemsCount: number;
+  tagsCount: number;
+  collectionsCount: number;
+  mealPlanEntriesCount: number;
+  shoppingListsCount: number;
+  ingestionJobsCount: number;
+  cookLogsCount: number;
+  mediaFilesCount: number;
+  totalArchiveBytes: number;
+  currentRecipesCount: number;
+  currentCookLogsCount: number;
+  currentMealPlanEntriesCount: number;
+  warnings: string[];
+}
+
+export interface ScheduledBackupFileDto {
+  fileName: string;
+  sizeBytes: number;
+  createdAtUtc: string;
+}
+
+export interface ScheduledBackupStatusDto {
+  enabled: boolean;
+  intervalHours: number;
+  retentionCount: number;
+  includeMedia: boolean;
+  directoryPath: string;
+  backups: ScheduledBackupFileDto[];
+}

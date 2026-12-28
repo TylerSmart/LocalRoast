@@ -982,6 +982,14 @@ public static partial class IngestionCatalogMaterializer
             allowNewCustomTags: false
         );
 
+        var (activeTimeMinutes, passiveTimeMinutes, totalTimeMinutes) = EstimateTimesFromDraft(
+            ingredientsInput.Count,
+            stepsInput,
+            draft.PrepTimeMinutes,
+            draft.CookTimeMinutes,
+            draft.TotalTimeMinutes
+        );
+
         return new UpsertRecipeRequest(
             Title: draft.Title,
             Description: draft.Description != null
@@ -993,7 +1001,7 @@ public static partial class IngestionCatalogMaterializer
             YieldDisplay: draft.YieldDisplay,
             PrepTimeMinutes: draft.PrepTimeMinutes,
             CookTimeMinutes: draft.CookTimeMinutes,
-            TotalTimeMinutes: draft.TotalTimeMinutes,
+            TotalTimeMinutes: totalTimeMinutes,
             Difficulty: draft.Difficulty,
             SourceUrl: draft.SourceUrl,
             SourceName: draft.SourceName,
@@ -1007,7 +1015,40 @@ public static partial class IngestionCatalogMaterializer
             CollectionIds: draft.SuggestedCollectionIds,
             TagIds: resolvedTagIds,
             ExtractedModel: extractedModel,
-            RefinedModel: refinedModel
+            RefinedModel: refinedModel,
+            ActiveTimeMinutes: activeTimeMinutes,
+            PassiveTimeMinutes: passiveTimeMinutes
+        );
+    }
+
+    internal static (int? Active, int? Passive, int? Total) EstimateTimesFromDraft(
+        int ingredientCount,
+        IReadOnlyList<RecipeStepInput> steps,
+        int? prepTimeMinutes,
+        int? cookTimeMinutes,
+        int? totalTimeMinutes
+    )
+    {
+        var stepInputs = steps
+            .Select(s => new RecipeDurationStepInput(
+                s.Instruction,
+                s.Timers?.Select(t => new RecipeDurationTimerInput(t.DurationSeconds, t.Label))
+                    .ToList()
+            ))
+            .ToList();
+
+        var estimate = RecipeDurationEstimator.Estimate(
+            stepInputs,
+            ingredientCount,
+            prepTimeMinutes,
+            cookTimeMinutes,
+            totalTimeMinutes
+        );
+
+        return (
+            estimate.ActiveTimeMinutes,
+            estimate.PassiveTimeMinutes,
+            totalTimeMinutes ?? estimate.TotalTimeMinutes
         );
     }
 
@@ -1190,6 +1231,10 @@ public static partial class IngestionCatalogMaterializer
         return orphans.Count;
     }
 
+    private static readonly AsyncLocal<bool> _isPromotingWaitingJobs = new();
+
+    public static bool IsPromotingWaitingJobs => _isPromotingWaitingJobs.Value;
+
     public static async Task<int> PromoteWaitingRecipeReferenceJobsAsync(
         AppDbContext dbContext,
         IRecipeService recipeService,
@@ -1199,168 +1244,181 @@ public static partial class IngestionCatalogMaterializer
         ICollection<Guid>? promotedRecipeIds = null
     )
     {
-        var totalPromoted = 0;
-        var visitedJobIds = new HashSet<Guid>();
-
-        for (var pass = 0; pass < 3; pass++)
+        if (_isPromotingWaitingJobs.Value)
         {
-            var waitingJobIds = await dbContext
-                .IngestionJobs.AsNoTracking()
-                .Where(j =>
-                    j.Status == IngestionJobStatus.ReadyForReview
-                    && j.StatusDetail != null
-                    && j.StatusDetail.Contains("is not published yet")
-                    && j.ExtractedDraftJson != null
-                )
-                .OrderBy(j => j.CreatedAt)
-                .Select(j => j.Id)
-                .ToListAsync(cancellationToken);
-
-            var candidateIds = waitingJobIds.Where(id => !visitedJobIds.Contains(id)).ToList();
-            if (candidateIds.Count == 0)
-            {
-                break;
-            }
-
-            var promotedInPass = 0;
-            foreach (var jobId in candidateIds)
-            {
-                visitedJobIds.Add(jobId);
-
-                var waitingJob = await dbContext.IngestionJobs.FirstOrDefaultAsync(
-                    j => j.Id == jobId,
-                    cancellationToken
-                );
-                if (
-                    waitingJob is null
-                    || waitingJob.Status != IngestionJobStatus.ReadyForReview
-                    || string.IsNullOrWhiteSpace(waitingJob.ExtractedDraftJson)
-                )
-                {
-                    continue;
-                }
-
-                IngestionExtractedDraftDto? draft;
-                try
-                {
-                    draft = JsonSerializer.Deserialize<IngestionExtractedDraftDto>(
-                        waitingJob.ExtractedDraftJson,
-                        JsonOptions
-                    );
-                }
-                catch
-                {
-                    continue;
-                }
-
-                if (draft is null)
-                {
-                    continue;
-                }
-
-                var (resolvedDraft, refIssues) = await ResolveDraftRecipeReferencesAsync(
-                    dbContext,
-                    draft,
-                    waitingJob.ResultingRecipeId,
-                    cancellationToken
-                );
-
-                var existingValidationIssues = (resolvedDraft.ValidationIssues ?? [])
-                    .Where(i =>
-                        !i.Contains(
-                            "is not published yet and could not be linked.",
-                            StringComparison.Ordinal
-                        )
-                        && !i.Contains(
-                            "is missing a referenced recipe title.",
-                            StringComparison.Ordinal
-                        )
-                    )
-                    .ToList();
-                var existingQualityWarnings = resolvedDraft.QualityWarnings ?? [];
-                var allIssues = existingValidationIssues
-                    .Concat(refIssues)
-                    .Distinct(StringComparer.Ordinal)
-                    .ToList();
-
-                var hasUnresolvedRefs =
-                    resolvedDraft.Ingredients?.Any(i =>
-                        i.IsRecipeReference && !i.MatchedRecipeId.HasValue
-                    ) == true;
-
-                var draftWithIssues = resolvedDraft with { ValidationIssues = allIssues };
-                var updatedScore = IngestionConfidenceScorer.Compute(
-                    draftWithIssues,
-                    draftWithIssues.PipelineRepairCount
-                );
-
-                resolvedDraft = draftWithIssues with { ConfidenceScore = updatedScore };
-
-                var canAutoPublish =
-                    allIssues.Count == 0
-                    && existingQualityWarnings.Count == 0
-                    && !hasUnresolvedRefs
-                    && (globalAutoPublish || waitingJob.AutoPublish)
-                    && waitingJob.Channel is IngestionChannel.WebUrl or IngestionChannel.RawText
-                    && !string.IsNullOrWhiteSpace(resolvedDraft.Title)
-                    && (resolvedDraft.Ingredients?.Count ?? 0) >= 1
-                    && (resolvedDraft.Steps?.Count ?? 0) >= 1
-                    && updatedScore >= (waitingJob.AutoPublish ? 0.60m : 0.85m);
-
-                if (canAutoPublish)
-                {
-                    var createdRecipe = await PublishDraftAsync(
-                        dbContext,
-                        recipeService,
-                        mediaStorageService,
-                        waitingJob,
-                        resolvedDraft,
-                        cancellationToken
-                    );
-
-                    waitingJob.Status = IngestionJobStatus.Published;
-                    waitingJob.ResultingRecipeId = createdRecipe.Id;
-                    waitingJob.ExtractedDraftJson = JsonSerializer.Serialize(
-                        resolvedDraft,
-                        JsonOptions
-                    );
-                    waitingJob.ConfidenceScore = updatedScore;
-                    waitingJob.DisplayTitle = resolvedDraft.Title;
-                    waitingJob.ProcessedAt = DateTimeOffset.UtcNow;
-                    waitingJob.StatusDetail =
-                        $"Auto-published after referenced recipe became available ({waitingJob.ExtractedModel ?? "auto-backlink"}).";
-
-                    await dbContext.SaveChangesAsync(cancellationToken);
-
-                    await BacklinkUnresolvedRecipeReferencesAsync(
-                        dbContext,
-                        createdRecipe.Id,
-                        createdRecipe.Title,
-                        cancellationToken
-                    );
-
-                    promotedRecipeIds?.Add(createdRecipe.Id);
-                    promotedInPass++;
-                    totalPromoted++;
-                }
-                else if (resolvedDraft != draft)
-                {
-                    waitingJob.ExtractedDraftJson = JsonSerializer.Serialize(
-                        resolvedDraft,
-                        JsonOptions
-                    );
-                    waitingJob.ConfidenceScore = updatedScore;
-                    await dbContext.SaveChangesAsync(cancellationToken);
-                }
-            }
-
-            if (promotedInPass == 0)
-            {
-                break;
-            }
+            return 0;
         }
 
-        return totalPromoted;
+        _isPromotingWaitingJobs.Value = true;
+        try
+        {
+            var totalPromoted = 0;
+            var visitedJobIds = new HashSet<Guid>();
+
+            for (var pass = 0; pass < 3; pass++)
+            {
+                var waitingJobIds = await dbContext
+                    .IngestionJobs.AsNoTracking()
+                    .Where(j =>
+                        j.Status == IngestionJobStatus.ReadyForReview
+                        && j.StatusDetail != null
+                        && j.StatusDetail.Contains("is not published yet")
+                        && j.ExtractedDraftJson != null
+                    )
+                    .OrderBy(j => j.CreatedAt)
+                    .Select(j => j.Id)
+                    .ToListAsync(cancellationToken);
+
+                var candidateIds = waitingJobIds.Where(id => !visitedJobIds.Contains(id)).ToList();
+                if (candidateIds.Count == 0)
+                {
+                    break;
+                }
+
+                var promotedInPass = 0;
+                foreach (var jobId in candidateIds)
+                {
+                    visitedJobIds.Add(jobId);
+
+                    var waitingJob = await dbContext.IngestionJobs.FirstOrDefaultAsync(
+                        j => j.Id == jobId,
+                        cancellationToken
+                    );
+                    if (
+                        waitingJob is null
+                        || waitingJob.Status != IngestionJobStatus.ReadyForReview
+                        || string.IsNullOrWhiteSpace(waitingJob.ExtractedDraftJson)
+                    )
+                    {
+                        continue;
+                    }
+
+                    IngestionExtractedDraftDto? draft;
+                    try
+                    {
+                        draft = JsonSerializer.Deserialize<IngestionExtractedDraftDto>(
+                            waitingJob.ExtractedDraftJson,
+                            JsonOptions
+                        );
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+
+                    if (draft is null)
+                    {
+                        continue;
+                    }
+
+                    var (resolvedDraft, refIssues) = await ResolveDraftRecipeReferencesAsync(
+                        dbContext,
+                        draft,
+                        waitingJob.ResultingRecipeId,
+                        cancellationToken
+                    );
+
+                    var existingValidationIssues = (resolvedDraft.ValidationIssues ?? [])
+                        .Where(i =>
+                            !i.Contains(
+                                "is not published yet and could not be linked.",
+                                StringComparison.Ordinal
+                            )
+                            && !i.Contains(
+                                "is missing a referenced recipe title.",
+                                StringComparison.Ordinal
+                            )
+                        )
+                        .ToList();
+                    var existingQualityWarnings = resolvedDraft.QualityWarnings ?? [];
+                    var allIssues = existingValidationIssues
+                        .Concat(refIssues)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+
+                    var hasUnresolvedRefs =
+                        resolvedDraft.Ingredients?.Any(i =>
+                            i.IsRecipeReference && !i.MatchedRecipeId.HasValue
+                        ) == true;
+
+                    var draftWithIssues = resolvedDraft with { ValidationIssues = allIssues };
+                    var updatedScore = IngestionConfidenceScorer.Compute(
+                        draftWithIssues,
+                        draftWithIssues.PipelineRepairCount
+                    );
+
+                    resolvedDraft = draftWithIssues with { ConfidenceScore = updatedScore };
+
+                    var canAutoPublish =
+                        allIssues.Count == 0
+                        && existingQualityWarnings.Count == 0
+                        && !hasUnresolvedRefs
+                        && (globalAutoPublish || waitingJob.AutoPublish)
+                        && waitingJob.Channel is IngestionChannel.WebUrl or IngestionChannel.RawText
+                        && !string.IsNullOrWhiteSpace(resolvedDraft.Title)
+                        && (resolvedDraft.Ingredients?.Count ?? 0) >= 1
+                        && (resolvedDraft.Steps?.Count ?? 0) >= 1
+                        && updatedScore >= (waitingJob.AutoPublish ? 0.60m : 0.85m);
+
+                    if (canAutoPublish)
+                    {
+                        var createdRecipe = await PublishDraftAsync(
+                            dbContext,
+                            recipeService,
+                            mediaStorageService,
+                            waitingJob,
+                            resolvedDraft,
+                            cancellationToken
+                        );
+
+                        waitingJob.Status = IngestionJobStatus.Published;
+                        waitingJob.ResultingRecipeId = createdRecipe.Id;
+                        waitingJob.ExtractedDraftJson = JsonSerializer.Serialize(
+                            resolvedDraft,
+                            JsonOptions
+                        );
+                        waitingJob.ConfidenceScore = updatedScore;
+                        waitingJob.DisplayTitle = resolvedDraft.Title;
+                        waitingJob.ProcessedAt = DateTimeOffset.UtcNow;
+                        waitingJob.StatusDetail =
+                            $"Auto-published after referenced recipe became available ({waitingJob.ExtractedModel ?? "auto-backlink"}).";
+
+                        await dbContext.SaveChangesAsync(cancellationToken);
+
+                        await BacklinkUnresolvedRecipeReferencesAsync(
+                            dbContext,
+                            createdRecipe.Id,
+                            createdRecipe.Title,
+                            cancellationToken
+                        );
+
+                        promotedRecipeIds?.Add(createdRecipe.Id);
+                        promotedInPass++;
+                        totalPromoted++;
+                    }
+                    else if (resolvedDraft != draft)
+                    {
+                        waitingJob.ExtractedDraftJson = JsonSerializer.Serialize(
+                            resolvedDraft,
+                            JsonOptions
+                        );
+                        waitingJob.ConfidenceScore = updatedScore;
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                    }
+                }
+
+                if (promotedInPass == 0)
+                {
+                    break;
+                }
+            }
+
+            return totalPromoted;
+        }
+        finally
+        {
+            _isPromotingWaitingJobs.Value = false;
+        }
     }
 
     public static async Task<IReadOnlyList<RecipeIngredientReplacementInput>?> MaterializeReplacementsAsync(

@@ -171,6 +171,8 @@ public sealed class NotificationService(
         prefs.NotifyOnRecipeImportFailed = request.NotifyOnRecipeImportFailed;
         prefs.NotifyOnSystem = request.NotifyOnSystem;
         prefs.EnableWebPush = request.EnableWebPush;
+        prefs.NotifyOnPrepReminder = request.NotifyOnPrepReminder;
+        prefs.PrepReminderLocalHour = request.PrepReminderLocalHour ?? 18;
         prefs.QuietHoursStartUtc = request.QuietHoursStartUtc;
         prefs.QuietHoursEndUtc = request.QuietHoursEndUtc;
         prefs.TimeZoneId = normalizedTimeZoneId;
@@ -433,7 +435,7 @@ public sealed class NotificationService(
     {
         if (prefs is null)
         {
-            return true;
+            return type != NotificationType.PrepReminder;
         }
 
         return type switch
@@ -443,6 +445,7 @@ public sealed class NotificationService(
             NotificationType.RecipeReviewNeeded => prefs.NotifyOnRecipeReviewNeeded,
             NotificationType.RecipeImportFailed => prefs.NotifyOnRecipeImportFailed,
             NotificationType.System => prefs.NotifyOnSystem,
+            NotificationType.PrepReminder => prefs.NotifyOnPrepReminder,
             _ => true,
         };
     }
@@ -484,6 +487,8 @@ public sealed class NotificationService(
             p.EnableWebPush,
             p.QuietHoursStartUtc,
             p.QuietHoursEndUtc,
-            p.TimeZoneId
+            p.TimeZoneId,
+            p.NotifyOnPrepReminder,
+            p.PrepReminderLocalHour
         );
 }

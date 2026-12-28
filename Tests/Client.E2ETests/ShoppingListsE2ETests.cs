@@ -955,4 +955,120 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
             $"Generate Shopping List modal overflows at 360px: scrollWidth={scrollWidth}, innerWidth={innerWidth}"
         );
     }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task ShoppingList_SmartQuickAdd_CategoryOverride_UsualStaples_WakeLock_AndOfflineOutbox()
+    {
+        await Page.AddInitScriptAsync(
+            @"
+            Object.defineProperty(navigator, 'wakeLock', {
+                value: {
+                    request: async () => ({
+                        released: false,
+                        addEventListener: () => {},
+                        removeEventListener: () => {},
+                        release: async function() { this.released = true; }
+                    })
+                },
+                configurable: true,
+                writable: true
+            });
+        "
+        );
+
+        await RegisterAndLoginAsync();
+
+        await Page.Locator("nav.desktop-nav a", new() { HasText = "Shop" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/shopping.*"));
+
+        // 1. Toggle Wake Lock Keep Awake -> Screen Awake
+        var wakeBtn = Page.Locator("[data-testid='shopping-wake-lock-toggle']");
+        await Expect(wakeBtn).ToBeVisibleAsync();
+        await Expect(wakeBtn).ToContainTextAsync("Keep Awake");
+        await wakeBtn.ClickAsync();
+        await Expect(wakeBtn).ToContainTextAsync("Screen Awake");
+
+        // 2. Smart Quick-Add parses "2 lb Chicken Breast" into structured quantity, unit & name
+        var quickInput = Page.Locator(".quick-add-bar input");
+        await quickInput.FillAsync("2 lb Chicken Breast");
+        await Page.Locator("button.quick-add-submit-btn").ClickAsync();
+
+        var activeCard = Page.Locator(".active-items-card");
+        var chickenRow = activeCard.Locator(
+            ".shopping-item-row",
+            new() { HasText = "Chicken Breast" }
+        );
+        await Expect(chickenRow).ToBeVisibleAsync();
+        await Expect(chickenRow.Locator(".item-qty-badge")).ToContainTextAsync("2 lb");
+
+        // 3. Edit item with CategoryOverride -> Produce
+        await chickenRow.Locator(".shopping-item-menu-btn").ClickAsync();
+        await Page.Locator("button[aria-label='Edit Chicken Breast']").ClickAsync();
+        var itemDialog = Page.Locator("mat-dialog-container");
+        await itemDialog.Locator("mat-select[formcontrolname='categoryOverride']").ClickAsync();
+        await Page.Locator("mat-option", new() { HasText = "Produce" }).First.ClickAsync();
+        await itemDialog.Locator("button", new() { HasText = "Save Changes" }).ClickAsync();
+        await Expect(itemDialog).Not.ToBeVisibleAsync();
+
+        var produceGroup = activeCard.Locator("section.category-group[data-category='Produce']");
+        await Expect(
+                produceGroup.Locator(".shopping-item-row", new() { HasText = "Chicken Breast" })
+            )
+            .ToBeVisibleAsync();
+
+        // 4. Add "Greek Yogurt" to primary list, switch to secondary list, and 1-tap add via Usual Staples chip
+        await quickInput.FillAsync("Greek Yogurt");
+        await Page.Locator("button.quick-add-submit-btn").ClickAsync();
+        var yogurtRow = activeCard.Locator(
+            ".shopping-item-row",
+            new() { HasText = "Greek Yogurt" }
+        );
+        await Expect(yogurtRow).ToBeVisibleAsync();
+
+        await Page.Locator("button.new-list-btn").ClickAsync();
+        var listDialog = Page.Locator("mat-dialog-container");
+        await listDialog.Locator("input[formcontrolname='name']").FillAsync("Midweek Top-Up");
+        await listDialog
+            .Locator("button[type='submit']", new() { HasText = "Create" })
+            .ClickAsync();
+        await Expect(listDialog).Not.ToBeVisibleAsync();
+
+        await Expect(Page.Locator(".desktop-list-pills .list-pill.active"))
+            .ToContainTextAsync("Midweek Top-Up");
+
+        var stapleChip = Page.Locator(
+            "[data-testid='usual-staple-chip']",
+            new() { HasText = "Greek Yogurt" }
+        );
+        await Expect(stapleChip).ToBeVisibleAsync();
+        await stapleChip.ClickAsync();
+        await Expect(yogurtRow).ToBeVisibleAsync();
+
+        // Switch back to primary list for offline check-off test
+        await Page.Locator(".desktop-list-pills .list-pill", new() { HasText = "Shopping List" })
+            .ClickAsync();
+        await Expect(chickenRow).ToBeVisibleAsync();
+
+        // 5. Simulate going offline in the supermarket: check off Chicken Breast -> queued offline -> replay on reconnect
+        await Context.SetOfflineAsync(true);
+        await chickenRow.Locator("mat-checkbox").ClickAsync();
+
+        var outboxPill = Page.Locator("[data-testid='shopping-outbox-pill']");
+        await Expect(outboxPill).ToBeVisibleAsync();
+        await Expect(outboxPill).ToContainTextAsync("1 queued offline");
+
+        // Reconnect: automatic window:online flush clears the outbox
+        await Context.SetOfflineAsync(false);
+        await Expect(outboxPill).Not.ToBeVisibleAsync();
+
+        await Page.ReloadAsync();
+        await Expect(
+                Page.Locator(
+                    ".checked-items-section .shopping-item-row",
+                    new() { HasText = "Chicken Breast" }
+                )
+            )
+            .ToBeVisibleAsync();
+    }
 }

@@ -31,9 +31,49 @@
             <span>Offline</span>
           </button>
         }
+        @if (outbox.pendingCount() > 0) {
+          <button
+            type="button"
+            class="sync-status-pill outbox-pending"
+            data-testid="shopping-outbox-pill"
+            (click)="flushOutbox()"
+            role="status"
+            aria-live="polite"
+            aria-label="Sync queued offline changes"
+          >
+            <mat-icon>{{ outbox.isFlushing() ? 'sync' : 'cloud_upload' }}</mat-icon>
+            <span>{{ outbox.pendingCount() }} queued offline</span>
+          </button>
+        } @else if (isOfflineCacheMode()) {
+          <span
+            class="sync-status-pill reconnecting"
+            data-testid="shopping-offline-cache-pill"
+            role="status"
+            aria-live="polite"
+          >
+            <mat-icon>offline_pin</mat-icon>
+            <span>Offline Cache</span>
+          </span>
+        }
       </div>
 
       <div class="header-action-buttons">
+        <button
+          type="button"
+          mat-stroked-button
+          class="wake-lock-toggle-btn"
+          [class.is-active]="wakeLockService.status() === 'active'"
+          data-testid="shopping-wake-lock-toggle"
+          (click)="toggleWakeLock()"
+          [attr.aria-pressed]="wakeLockService.status() === 'active'"
+          aria-label="Keep screen awake while shopping"
+        >
+          <mat-icon>{{
+            wakeLockService.status() === 'active' ? 'screen_lock_portrait' : 'screen_lock_rotation'
+          }}</mat-icon>
+          <span>{{ wakeLockService.status() === 'active' ? 'Screen Awake' : 'Keep Awake' }}</span>
+        </button>
+
         <button
           type="button"
           mat-flat-button
@@ -188,10 +228,21 @@
           <input
             matInput
             [value]="quickAddName()"
-            (input)="quickAddName.set($any($event.target).value)"
-            placeholder="Add item (e.g., Paper Towels, Avocados)..."
+            [matAutocomplete]="quickFoodAuto"
+            (input)="onQuickAddInput($any($event.target).value)"
+            placeholder="Add item(s) (e.g., 2 avocados, milk, eggs)..."
             aria-label="Quick add shopping item"
           />
+          <mat-autocomplete
+            #quickFoodAuto="matAutocomplete"
+            (optionSelected)="onQuickAddFoodSelected($event)"
+          >
+            @for (food of quickAddSuggestions(); track food.id) {
+              <mat-option [value]="food">
+                <span>{{ food.name }}</span>
+              </mat-option>
+            }
+          </mat-autocomplete>
         </mat-form-field>
 
         <button
@@ -214,6 +265,42 @@
           Add
         </button>
       </form>
+
+      <!-- Usual Household Staples Strip -->
+      @if (availableFrequentItems().length > 0) {
+        <section class="usual-staples-strip" aria-label="Usual household staples">
+          <div class="usual-staples-header">
+            <span class="usual-staples-label">
+              <mat-icon>bolt</mat-icon>
+              <span>Usual Staples</span>
+            </span>
+            <button
+              type="button"
+              mat-button
+              class="usual-staples-toggle"
+              (click)="frequentExpanded.set(!frequentExpanded())"
+            >
+              {{ frequentExpanded() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          @if (frequentExpanded()) {
+            <div class="usual-staples-chips">
+              @for (item of availableFrequentItems(); track item.displayName) {
+                <button
+                  type="button"
+                  class="usual-staple-chip"
+                  data-testid="usual-staple-chip"
+                  (click)="addFrequentStaple(item)"
+                  [attr.aria-label]="'Quick add ' + item.displayName"
+                >
+                  <mat-icon>add</mat-icon>
+                  <span>{{ item.displayName }}</span>
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
 
       <!-- Active Items Checklist -->
       <div class="active-items-card">

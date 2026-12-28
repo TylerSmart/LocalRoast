@@ -402,6 +402,94 @@ public sealed class ShoppingListsController(IShoppingListService shoppingListSer
         }
     }
 
+    [HttpGet("frequent-items")]
+    [ProducesResponseType(typeof(IReadOnlyList<FrequentShoppingItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetFrequentItems(
+        [FromQuery] int limit = 12,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var items = await shoppingListService.GetFrequentItemsAsync(limit, cancellationToken);
+        return Ok(items);
+    }
+
+    [HttpGet("recent-purchased")]
+    [ProducesResponseType(typeof(IReadOnlyList<RecentPurchasedFoodDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRecentPurchasedFoodItems(
+        [FromQuery] int limit = 12,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var items = await shoppingListService.GetRecentPurchasedFoodItemsAsync(
+            limit,
+            cancellationToken
+        );
+        return Ok(items);
+    }
+
+    [HttpPost("generate/recipe/preview")]
+    [ProducesResponseType(typeof(ShoppingListGenerationPreviewDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> PreviewAddRecipeIngredientsNewList(
+        [FromBody] AddRecipeToShoppingListRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var preview = await shoppingListService.PreviewAddRecipeIngredientsAsync(
+                Guid.Empty,
+                request,
+                cancellationToken
+            );
+            return Ok(preview);
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
+    [HttpPost("{id:guid}/preview-recipe")]
+    [HttpPost("{id:guid}/generate/recipe/preview")]
+    [ProducesResponseType(typeof(ShoppingListGenerationPreviewDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PreviewAddRecipeIngredients(
+        Guid id,
+        [FromBody] AddRecipeToShoppingListRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var preview = await shoppingListService.PreviewAddRecipeIngredientsAsync(
+                id,
+                request,
+                cancellationToken
+            );
+            return preview is not null ? Ok(preview) : NotFound();
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
     [HttpPost("generate/recipe")]
     [ProducesResponseType(typeof(ShoppingListGenerationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

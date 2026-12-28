@@ -187,11 +187,38 @@ describe('ShoppingRealtimeService', () => {
     expect(service.activeWatchedListId).toBeNull();
   });
 
-  it('handles connection start failure gracefully', async () => {
-    mockConnection.start.mockReturnValue(Promise.reject(new Error('Connection failed')));
+  it('handles connection start failure gracefully and retries after online event', async () => {
+    mockConnection.start.mockReturnValueOnce(Promise.reject(new Error('Connection failed')));
 
     await service.connect();
     expect(service.syncState()).toBe('disconnected');
+
+    mockConnection.start.mockImplementation(() => {
+      mockConnection.state = signalR.HubConnectionState.Connected;
+      return Promise.resolve();
+    });
+    window.dispatchEvent(new Event('online'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(service.syncState()).toBe('live');
+  });
+
+  it('reconnects when tab becomes visible while disconnected and authenticated', async () => {
+    mockConnection.start.mockReturnValueOnce(Promise.reject(new Error('Offline')));
+    await service.connect();
+    expect(service.syncState()).toBe('disconnected');
+
+    mockConnection.start.mockImplementation(() => {
+      mockConnection.state = signalR.HubConnectionState.Connected;
+      return Promise.resolve();
+    });
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(service.syncState()).toBe('live');
   });
 
   it('configures unbounded capped automatic reconnect policy while authenticated and stops when signed out', async () => {

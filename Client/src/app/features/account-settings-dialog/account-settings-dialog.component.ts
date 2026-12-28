@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -37,7 +38,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { Router } from '@angular/router';
-import { AccountDto } from '../../core/models/account.models';
+import { AccountDto, ScheduledBackupStatusDto } from '../../core/models/account.models';
 import { AccountService, AccountSettingsTab } from '../../core/services/account/account.service';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { PersonalAccessTokensPanelComponent } from '../mcp-tokens/personal-access-tokens-panel/personal-access-tokens-panel.component';
@@ -80,6 +81,7 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
 @Component({
   selector: 'app-account-settings-dialog',
   imports: [
+    DatePipe,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,
@@ -133,6 +135,12 @@ export class AccountSettingsDialogComponent implements OnInit {
   protected readonly includeMediaInBackup = signal<boolean>(true);
   protected readonly isExportingBackup = signal<boolean>(false);
   protected readonly backupError = signal<string | null>(null);
+  protected readonly scheduledBackups = signal<ScheduledBackupStatusDto | null>(null);
+  protected readonly isLoadingScheduledBackups = signal<boolean>(false);
+  protected readonly isRunningScheduledBackup = signal<boolean>(false);
+  protected readonly scheduledBackupMessage = signal<string | null>(null);
+  protected readonly isBackfillingTimes = signal<boolean>(false);
+  protected readonly backfillSummary = signal<string | null>(null);
 
   protected readonly hideProfilePassword = signal<boolean>(true);
   protected readonly hideCurrentPassword = signal<boolean>(true);
@@ -222,6 +230,9 @@ export class AccountSettingsDialogComponent implements OnInit {
         this.applyProfileValues(dto.username, dto.email);
         this.syncEmailControlDisabledState(dto.hasPassword);
         this.isLoadingAccount.set(false);
+        if (dto.isAdmin ?? this.authService.currentUser()?.isAdmin) {
+          this.loadScheduledBackups();
+        }
       },
       error: (err) => {
         this.isLoadingAccount.set(false);
@@ -363,6 +374,66 @@ export class AccountSettingsDialogComponent implements OnInit {
       error: async (err: { error?: unknown }) => {
         this.isExportingBackup.set(false);
         this.backupError.set(await this.extractBlobErrorMessage(err?.error));
+      },
+    });
+  }
+
+  loadScheduledBackups(): void {
+    if (this.isLoadingScheduledBackups()) return;
+    this.isLoadingScheduledBackups.set(true);
+    this.accountService.getScheduledBackups().subscribe({
+      next: (status) => {
+        this.scheduledBackups.set(status);
+        this.isLoadingScheduledBackups.set(false);
+      },
+      error: () => {
+        this.isLoadingScheduledBackups.set(false);
+      },
+    });
+  }
+
+  runScheduledBackupNow(): void {
+    if (this.isRunningScheduledBackup()) return;
+    this.isRunningScheduledBackup.set(true);
+    this.scheduledBackupMessage.set(null);
+    this.accountService.runScheduledBackupNow().subscribe({
+      next: (file) => {
+        this.isRunningScheduledBackup.set(false);
+        this.scheduledBackupMessage.set(`Created snapshot ${file.fileName}.`);
+        this.snackBar.open(`Snapshot ${file.fileName} created.`, 'Close', { duration: 3500 });
+        this.loadScheduledBackups();
+      },
+      error: (err: { error?: { detail?: string; title?: string } }) => {
+        this.isRunningScheduledBackup.set(false);
+        this.scheduledBackupMessage.set(
+          err?.error?.detail || err?.error?.title || 'Failed to create scheduled backup snapshot.',
+        );
+      },
+    });
+  }
+
+  backfillRecipeTimes(): void {
+    if (this.isBackfillingTimes()) {
+      return;
+    }
+
+    this.isBackfillingTimes.set(true);
+    this.backfillSummary.set(null);
+
+    this.accountService.backfillRecipeTimes().subscribe({
+      next: (result) => {
+        this.isBackfillingTimes.set(false);
+        const msg = `Updated ${result.updatedCount} of ${result.scannedCount} recipes (${result.skippedAlreadyTimedCount} already timed, ${result.skippedNoTimersCount} without timers).`;
+        this.backfillSummary.set(msg);
+        this.snackBar.open(`Backfilled times for ${result.updatedCount} recipe(s).`, 'Close', {
+          duration: 4000,
+        });
+      },
+      error: (err: { error?: { detail?: string; title?: string } }) => {
+        this.isBackfillingTimes.set(false);
+        const msg = err?.error?.detail || err?.error?.title || 'Failed to backfill recipe times.';
+        this.backfillSummary.set(msg);
+        this.snackBar.open(msg, 'Close', { duration: 4000 });
       },
     });
   }

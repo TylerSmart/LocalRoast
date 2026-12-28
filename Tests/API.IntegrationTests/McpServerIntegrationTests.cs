@@ -116,7 +116,7 @@ public sealed class McpServerIntegrationTests
         Assert.IsNotNull(tools);
         var toolNames = tools.Select(t => t.Name).ToHashSet();
 
-        Assert.AreEqual(21, toolNames.Count, "Expected exactly 21 MCP tools");
+        Assert.AreEqual(28, toolNames.Count, "Expected exactly 28 MCP tools");
 
         // Food Catalog tools
         Assert.IsTrue(toolNames.Contains("list_food_items"), "Missing list_food_items");
@@ -200,6 +200,13 @@ public sealed class McpServerIntegrationTests
             ["upsert_shopping_list_items"] = (false, false, true, false),
             ["set_shopping_list_item_checked"] = (false, false, true, false),
             ["clear_shopping_list_items"] = (false, true, true, false),
+            ["log_recipe_cook"] = (false, false, false, false),
+            ["list_recent_cook_logs"] = (true, false, true, false),
+            ["find_similar_recipes"] = (true, false, true, false),
+            ["update_recipe_organization"] = (false, false, true, false),
+            ["create_recipe_share_link"] = (false, false, false, false),
+            ["add_recipe_to_shopping_list"] = (false, false, false, false),
+            ["find_duplicate_food_items"] = (true, false, true, false),
         };
 
         Assert.HasCount(expectedAnnotations.Count, tools);

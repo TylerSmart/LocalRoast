@@ -1,14 +1,9 @@
 <div class="legal-page">
   <header class="legal-header">
     <a class="brand" routerLink="/about">
-      <span
-        class="brand-badge"
-        [class.has-svg-mark]="!!brandMarkSrc"
-        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
-        aria-hidden="true"
-      >
+      <span class="brand-badge" aria-hidden="true">
         @if (brandMarkSrc) {
-          <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+          <app-brand-mark />
         } @else {
           <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
         }
@@ -94,14 +89,9 @@
     @if (page() === 'about') {
       <mat-card class="legal-card hero-card">
         <div class="hero-header">
-          <div
-            class="hero-emblem"
-            [class.has-svg-mark]="!!brandMarkSrc"
-            [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
-            aria-hidden="true"
-          >
+          <div class="hero-emblem" aria-hidden="true">
             @if (brandMarkSrc) {
-              <img [src]="brandMarkSrc" alt="" class="brand-emblem-icon" />
+              <app-brand-mark />
             } @else {
               <mat-icon class="brand-emblem-fallback-icon">{{ brandIcon }}</mat-icon>
             }

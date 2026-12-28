@@ -174,7 +174,14 @@ public static class ShoppingConsolidator
             list.Add(item);
         }
 
-        var results = new List<ConsolidatedShoppingBucket>();
+        return ConsolidateAndFoldUnspecified(grouped);
+    }
+
+    private static IReadOnlyList<ConsolidatedShoppingBucket> ConsolidateAndFoldUnspecified(
+        Dictionary<string, List<ConsolidatableIngredientInput>> grouped
+    )
+    {
+        var rawBuckets = new List<ConsolidatedShoppingBucket>(grouped.Count);
 
         foreach (var (key, bucketItems) in grouped)
         {
@@ -202,7 +209,7 @@ public static class ShoppingConsolidator
             switch (dim)
             {
                 case MeasurementDimension.Volume:
-                    results.Add(
+                    rawBuckets.Add(
                         ConsolidateVolumeBucket(
                             key,
                             foodItemId,
@@ -215,7 +222,7 @@ public static class ShoppingConsolidator
                     break;
 
                 case MeasurementDimension.Weight:
-                    results.Add(
+                    rawBuckets.Add(
                         ConsolidateWeightBucket(
                             key,
                             foodItemId,
@@ -228,7 +235,7 @@ public static class ShoppingConsolidator
                     break;
 
                 case MeasurementDimension.Discrete:
-                    results.Add(
+                    rawBuckets.Add(
                         ConsolidateDiscreteBucket(
                             key,
                             foodItemId,
@@ -242,7 +249,7 @@ public static class ShoppingConsolidator
 
                 case MeasurementDimension.Unspecified:
                 default:
-                    results.Add(
+                    rawBuckets.Add(
                         ConsolidateUnspecifiedBucket(
                             key,
                             foodItemId,
@@ -256,7 +263,120 @@ public static class ShoppingConsolidator
             }
         }
 
+        // Fold Unspecified ("to taste" / "for garnish") buckets into a quantified bucket
+        // sharing the same food identity so shoppers don't get duplicate checkboxes.
+        var quantifiedByIdentity = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < rawBuckets.Count; i++)
+        {
+            var b = rawBuckets[i];
+            if (b.Dimension != MeasurementDimension.Unspecified)
+            {
+                var identity = GetIdentityKey(b.FoodItemId, b.DisplayName);
+                quantifiedByIdentity.TryAdd(identity, i);
+            }
+        }
+
+        var foldedIndices = new HashSet<int>();
+        for (var i = 0; i < rawBuckets.Count; i++)
+        {
+            var b = rawBuckets[i];
+            if (b.Dimension != MeasurementDimension.Unspecified)
+            {
+                continue;
+            }
+
+            var identity = GetIdentityKey(b.FoodItemId, b.DisplayName);
+            if (!quantifiedByIdentity.TryGetValue(identity, out var targetIdx))
+            {
+                continue;
+            }
+
+            var target = rawBuckets[targetIdx];
+            var combinedNotes = MergeNotes(target.MergedNotes, b.MergedNotes);
+            var combinedSources = MergeSources(target.Sources, b.Sources);
+
+            rawBuckets[targetIdx] = target with
+            {
+                IsPantryStaple = target.IsPantryStaple || b.IsPantryStaple,
+                MergedNotes = combinedNotes,
+                Sources = combinedSources,
+            };
+            foldedIndices.Add(i);
+        }
+
+        if (foldedIndices.Count == 0)
+        {
+            return rawBuckets;
+        }
+
+        var results = new List<ConsolidatedShoppingBucket>(rawBuckets.Count - foldedIndices.Count);
+        for (var i = 0; i < rawBuckets.Count; i++)
+        {
+            if (!foldedIndices.Contains(i))
+            {
+                results.Add(rawBuckets[i]);
+            }
+        }
+
         return results;
+    }
+
+    private static string GetIdentityKey(Guid? foodItemId, string name) =>
+        foodItemId.HasValue ? $"fi:{foodItemId.Value:N}" : $"name:{name.Trim().ToLowerInvariant()}";
+
+    private static string? MergeNotes(string? first, string? second)
+    {
+        var parts = new List<string>();
+        foreach (var raw in new[] { first, second })
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            foreach (
+                var part in raw.Split(
+                    ',',
+                    StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
+                )
+            )
+            {
+                if (!parts.Contains(part, StringComparer.OrdinalIgnoreCase))
+                {
+                    parts.Add(part);
+                }
+            }
+        }
+
+        return parts.Count > 0 ? ClampString(string.Join(", ", parts), MaxNotesLength) : null;
+    }
+
+    private static IReadOnlyList<ConsolidatedSourceContribution> MergeSources(
+        IReadOnlyList<ConsolidatedSourceContribution> primary,
+        IReadOnlyList<ConsolidatedSourceContribution> extra
+    )
+    {
+        var merged = new List<ConsolidatedSourceContribution>(primary);
+        var seen = primary
+            .Select(s => (s.SourceKind, s.MealPlanEntryId, s.RecipeId, s.SourceLabel))
+            .ToHashSet();
+
+        foreach (var s in extra)
+        {
+            var key = (s.SourceKind, s.MealPlanEntryId, s.RecipeId, s.SourceLabel);
+            if (seen.Add(key))
+            {
+                merged.Add(
+                    s with
+                    {
+                        QuantityInConsolidatedUnit = null,
+                        MaxQuantityInConsolidatedUnit = null,
+                    }
+                );
+            }
+        }
+
+        return merged;
     }
 
     private static ConsolidatedShoppingBucket ConsolidateVolumeBucket(

@@ -25,20 +25,27 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { Subject, Subscription, debounceTime, interval } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, interval } from 'rxjs';
 import { APP_STORAGE_PREFIX } from '../../../app.branding';
 import type {
+  DuplicateUrlMatchDto,
   IngestionChannel,
   IngestionJobSortBy,
   IngestionJobSortDirection,
   IngestionJobStatus,
   IngestionJobSummaryDto,
 } from '../../../core/models/ingestion.models';
+import type {
+  ExternalRecipeImportFormat,
+  ExternalRecipeImportResultDto,
+} from '../../../core/models/recipe.models';
 import { IngestionRealtimeService } from '../../../core/services/ingestion/ingestion-realtime.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { LlmSettingsService } from '../../../core/services/llm-settings/llm-settings.service';
+import { RecipeService } from '../../../core/services/recipe/recipe.service';
 import {
   parseEnumParam,
   parsePositiveIntParam,
@@ -57,6 +64,16 @@ export const SORT_OPTIONS: SortByOption[] = [
   { value: 'CreatedAt', label: 'Created' },
   { value: 'ModifiedAt', label: 'Updated' },
   { value: 'Name', label: 'Name' },
+  { value: 'Confidence', label: 'Confidence' },
+];
+
+export type IngestionTab = 'urls' | 'text' | 'images' | 'pdf' | 'import';
+
+export const EXTERNAL_IMPORT_FORMATS: { value: ExternalRecipeImportFormat; label: string }[] = [
+  { value: 'Auto', label: 'Auto-Detect' },
+  { value: 'Paprika', label: 'Paprika (.paprikarecipes / .paprikarecipe / JSON)' },
+  { value: 'Mealie', label: 'Mealie (JSON / ZIP)' },
+  { value: 'Tandoor', label: 'Tandoor (JSON / ZIP)' },
 ];
 
 export interface RefreshOption {
@@ -98,6 +115,9 @@ export const REFRESH_OPTIONS: RefreshOption[] = [
   templateUrl: './ingestion-hub.component.html',
   styleUrl: './ingestion-hub.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:paste)': 'onWindowPaste($event)',
+  },
 })
 export class IngestionHubComponent implements OnInit, OnDestroy {
   private static readonly DEFAULT_PAGE_SIZE = 25;
@@ -110,6 +130,8 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   private readonly ingestionService = inject(IngestionService);
   private readonly ingestionRealtime = inject(IngestionRealtimeService);
   private readonly llmSettingsService = inject(LlmSettingsService);
+  private readonly recipeService = inject(RecipeService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly authService = inject(AuthService);
   readonly isAdmin = computed(() => Boolean(this.authService.currentUser()?.isAdmin));
   private initializedFromRoute = false;
@@ -130,8 +152,21 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   readonly isRefreshing = signal<boolean>(false);
   readonly isAutoRefreshEnabled = computed(() => this.refreshInterval() > 0);
 
-  readonly activeTab = signal<'urls' | 'text' | 'images' | 'pdf'>('urls');
+  readonly activeTab = signal<IngestionTab>('urls');
+  readonly externalImportFormats = EXTERNAL_IMPORT_FORMATS;
   readonly filter = signal<IngestionFilter>('All');
+  readonly channelFilter = signal<IngestionChannel | 'All'>('All');
+  readonly diagnosticFilter = signal<string>('all');
+  readonly selectedJobIds = signal<Set<string>>(new Set());
+  readonly isBulkActing = signal<boolean>(false);
+  readonly isRevalidatingInbox = signal<boolean>(false);
+  readonly duplicateUrlMatches = signal<DuplicateUrlMatchDto[]>([]);
+  readonly showCaptureTools = signal<boolean>(false);
+  readonly isDragOverDropzone = signal<boolean>(false);
+  readonly selectedExternalFile = signal<File | null>(null);
+  readonly externalImportFormat = signal<ExternalRecipeImportFormat>('Auto');
+  readonly isImportingExternal = signal<boolean>(false);
+  readonly externalImportResult = signal<ExternalRecipeImportResultDto | null>(null);
   readonly pageIndex = signal<number>(0);
   readonly pageSize = signal<number>(25);
   readonly totalCount = signal<number>(0);
@@ -253,6 +288,47 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
 
   readonly filteredJobs = computed(() => this.jobs());
 
+  readonly selectedJobCount = computed(() => this.selectedJobIds().size);
+  readonly allVisibleJobsSelected = computed(() => {
+    const visible = this.jobs();
+    const selected = this.selectedJobIds();
+    return visible.length > 0 && visible.every((j) => selected.has(j.id));
+  });
+
+  readonly currentReturnToUrl = computed(() => {
+    const params = new URLSearchParams();
+    if (this.activeTab() !== 'urls') params.set('tab', this.activeTab());
+    if (this.filter() !== 'All') params.set('filter', this.filter());
+    if (this.channelFilter() !== 'All') params.set('channel', this.channelFilter());
+    if (this.diagnosticFilter() !== 'all') params.set('diag', this.diagnosticFilter());
+    const trimmed = this.searchQuery().trim();
+    if (trimmed) params.set('q', trimmed);
+    if (this.sortBy() !== 'CreatedAt') params.set('sort', this.sortBy());
+    if (this.sortDirection() !== 'Desc') params.set('dir', this.sortDirection());
+    if (this.pageIndex() > 0) params.set('page', String(this.pageIndex() + 1));
+    if (this.pageSize() !== IngestionHubComponent.DEFAULT_PAGE_SIZE) {
+      params.set('pageSize', String(this.pageSize()));
+    }
+    const qs = params.toString();
+    return qs ? `/ingest?${qs}` : '/ingest';
+  });
+
+  readonly bookmarkletCode = computed(() => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://your-localroast-host';
+    return `javascript:(function(){window.open('${origin}/ingest?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title),'_blank');})();`;
+  });
+
+  readonly bookmarkletHref = computed<SafeUrl>(() =>
+    this.sanitizer.bypassSecurityTrustUrl(this.bookmarkletCode()),
+  );
+
+  readonly shortcutConfigSnippet = computed(() => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://your-localroast-host';
+    return `${origin}/ingest?url=[Shortcut Input]`;
+  });
+
   onSearchInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.searchQuery.set(input.value);
@@ -299,11 +375,37 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.setupRouteQueryParams();
+    this.setupDuplicateUrlCheck();
     if (this.isAdmin()) {
       this.loadLlmSettings();
     }
     this.setupPolling();
     this.setupRealtime();
+  }
+
+  private setupDuplicateUrlCheck(): void {
+    this.urlForm.controls.urlsText.valueChanges
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((raw) => {
+        const urls = this.extractHttpUrls(raw);
+        if (urls.length === 0) {
+          this.duplicateUrlMatches.set([]);
+          return;
+        }
+        this.ingestionService
+          .checkDuplicateUrls(urls)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: (matches) => this.duplicateUrlMatches.set(matches),
+            error: () => this.duplicateUrlMatches.set([]),
+          });
+      });
+  }
+
+  private extractHttpUrls(text: string): string[] {
+    if (!text) return [];
+    const matches = text.match(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi) ?? [];
+    return Array.from(new Set(matches.map((m) => m.replace(/[.,;!?)]+$/, '')))).slice(0, 20);
   }
 
   private setupRouteQueryParams(): void {
@@ -319,9 +421,9 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
 
   private applyViewQueryParams(params: ParamMap): boolean {
     const rawTabParam = params.get('tab');
-    const nextTab = parseEnumParam<'urls' | 'text' | 'images' | 'pdf'>(
+    const nextTab = parseEnumParam<IngestionTab>(
       rawTabParam,
-      ['urls', 'text', 'images', 'pdf'] as const,
+      ['urls', 'text', 'images', 'pdf', 'import'] as const,
       'urls',
     );
     const nextFilter = parseEnumParam<IngestionFilter>(
@@ -329,10 +431,20 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
       ['All', 'ReadyForReview', 'ActiveWaiting', 'Published', 'Failed'] as const,
       'All',
     );
+    const nextChannel = parseEnumParam<IngestionChannel | 'All'>(
+      params.get('channel'),
+      ['All', 'WebUrl', 'RawText', 'Images', 'Pdf'] as const,
+      'All',
+    );
+    const nextDiag = parseEnumParam<string>(
+      params.get('diag'),
+      ['all', 'with-issues', 'clean', 'unresolved-refs'] as const,
+      'all',
+    );
     const nextSearch = params.get('q') ?? '';
     const nextSortBy = parseEnumParam<IngestionJobSortBy>(
       params.get('sort'),
-      ['CreatedAt', 'ModifiedAt', 'Name'] as const,
+      ['CreatedAt', 'ModifiedAt', 'Name', 'Confidence'] as const,
       'CreatedAt',
     );
     const nextSortDir = parseEnumParam<IngestionJobSortDirection>(
@@ -352,6 +464,8 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
       this.initializedFromRoute && this.searchTimer !== null ? this.searchQuery() : nextSearch;
     const queryChanged =
       this.filter() !== nextFilter ||
+      this.channelFilter() !== nextChannel ||
+      this.diagnosticFilter() !== nextDiag ||
       this.searchQuery().trim() !== effectiveNextSearch.trim() ||
       this.sortBy() !== nextSortBy ||
       this.sortDirection() !== nextSortDir ||
@@ -366,6 +480,8 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
 
     if (!this.initializedFromRoute || queryChanged) {
       this.filter.set(nextFilter);
+      this.channelFilter.set(nextChannel);
+      this.diagnosticFilter.set(nextDiag);
       if (!this.initializedFromRoute || this.searchTimer === null) {
         this.searchQuery.set(nextSearch);
       }
@@ -383,6 +499,8 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
     const queryParams: Record<string, string | number | null> = {
       tab: this.activeTab() !== 'urls' ? this.activeTab() : null,
       filter: this.filter() !== 'All' ? this.filter() : null,
+      channel: this.channelFilter() !== 'All' ? this.channelFilter() : null,
+      diag: this.diagnosticFilter() !== 'all' ? this.diagnosticFilter() : null,
       q: trimmedSearch || null,
       sort: this.sortBy() !== 'CreatedAt' ? this.sortBy() : null,
       dir: this.sortDirection() !== 'Desc' ? this.sortDirection() : null,
@@ -406,6 +524,35 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   }
 
   private applyShareTargetParams(params: ParamMap): void {
+    const shareToken = params.get('shareToken')?.trim() ?? '';
+    if (shareToken) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { shareToken: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      this.ingestionService
+        .claimShareTarget(shareToken)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (jobs) => {
+            this.feedbackMessage.set(
+              jobs.length > 0
+                ? `Claimed ${jobs.length} shared recipe file(s) and queued for extraction.`
+                : 'Shared recipe bundle processed.',
+            );
+            this.loadJobs();
+          },
+          error: (err) => {
+            this.errorMessage.set(
+              err?.error?.detail || 'Shared recipe link has expired or was already claimed.',
+            );
+          },
+        });
+      return;
+    }
+
     const sharedUrl = params.get('url')?.trim() ?? '';
     const sharedText = params.get('text')?.trim() ?? '';
     const sharedTitle = params.get('title')?.trim() ?? '';
@@ -572,6 +719,7 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
         break;
     }
 
+    const currentChannel = this.channelFilter();
     this.jobsRequest?.unsubscribe();
     this.jobsRequest = this.ingestionService
       .getJobsPaged(
@@ -582,12 +730,22 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
         activeWaiting,
         this.sortBy(),
         this.sortDirection(),
+        currentChannel === 'All' ? null : currentChannel,
+        this.diagnosticFilter() === 'all' ? null : this.diagnosticFilter(),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.jobs.set(res.items);
           this.totalCount.set(res.totalCount);
+          const visibleIds = new Set(res.items.map((j) => j.id));
+          this.selectedJobIds.update((prev) => {
+            const next = new Set<string>();
+            for (const id of prev) {
+              if (visibleIds.has(id)) next.add(id);
+            }
+            return next;
+          });
           this.isLoading.set(false);
           if (!silent) {
             this.isRefreshing.set(false);
@@ -641,9 +799,214 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
     this.executeRefresh();
   }
 
-  setActiveTab(tab: 'urls' | 'text' | 'images' | 'pdf'): void {
+  setActiveTab(tab: IngestionTab): void {
     this.activeTab.set(tab);
     this.syncQueryParams();
+  }
+
+  onChannelFilterChange(channel: IngestionChannel | 'All'): void {
+    this.channelFilter.set(channel);
+    this.pageIndex.set(0);
+    this.syncQueryParams();
+    this.executeRefresh();
+  }
+
+  onDiagnosticFilterChange(diag: string): void {
+    this.diagnosticFilter.set(diag);
+    this.pageIndex.set(0);
+    this.syncQueryParams();
+    this.executeRefresh();
+  }
+
+  toggleCaptureTools(): void {
+    this.showCaptureTools.update((v) => !v);
+  }
+
+  copyBookmarklet(): void {
+    void navigator.clipboard?.writeText(this.bookmarkletCode());
+    this.feedbackMessage.set('Browser bookmarklet copied to clipboard.');
+  }
+
+  copyShortcutConfig(): void {
+    void navigator.clipboard?.writeText(this.shortcutConfigSnippet());
+    this.feedbackMessage.set('iOS Shortcut URL template copied to clipboard.');
+  }
+
+  onWindowPaste(event: ClipboardEvent): void {
+    const items = event.clipboardData?.items;
+    if (!items || items.length === 0) return;
+
+    const imageFiles: File[] = [];
+    const pdfFiles: File[] = [];
+    for (const item of Array.from(items)) {
+      if (item.kind !== 'file') continue;
+      const file = item.getAsFile();
+      if (!file) continue;
+      if (file.type.startsWith('image/')) {
+        imageFiles.push(file);
+      } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        pdfFiles.push(file);
+      }
+    }
+
+    if (imageFiles.length > 0) {
+      event.preventDefault();
+      this.setActiveTab('images');
+      this.appendImageFiles(imageFiles);
+      this.feedbackMessage.set(`Attached ${imageFiles.length} pasted image(s).`);
+    } else if (pdfFiles.length > 0) {
+      event.preventDefault();
+      this.setActiveTab('pdf');
+      this.appendPdfFiles(pdfFiles);
+      this.feedbackMessage.set(`Attached ${pdfFiles.length} pasted PDF file(s).`);
+    }
+  }
+
+  onDropzoneDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOverDropzone.set(true);
+  }
+
+  onDropzoneDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOverDropzone.set(false);
+  }
+
+  onImagesDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOverDropzone.set(false);
+    const files = Array.from(event.dataTransfer?.files ?? []).filter((f) =>
+      f.type.startsWith('image/'),
+    );
+    if (files.length > 0) {
+      this.appendImageFiles(files);
+    }
+  }
+
+  onPdfDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOverDropzone.set(false);
+    const files = Array.from(event.dataTransfer?.files ?? []).filter(
+      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
+    );
+    if (files.length > 0) {
+      this.appendPdfFiles(files);
+    }
+  }
+
+  onExternalFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.selectedExternalFile.set(file);
+    this.externalImportResult.set(null);
+  }
+
+  onExternalFormatChange(format: ExternalRecipeImportFormat): void {
+    this.externalImportFormat.set(format);
+  }
+
+  submitExternalImport(): void {
+    const file = this.selectedExternalFile();
+    if (!file || this.isImportingExternal()) return;
+
+    this.isImportingExternal.set(true);
+    this.errorMessage.set(null);
+    this.feedbackMessage.set(null);
+    this.externalImportResult.set(null);
+
+    this.recipeService
+      .importExternalRecipes(file, this.externalImportFormat())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.isImportingExternal.set(false);
+          this.externalImportResult.set(result);
+          this.selectedExternalFile.set(null);
+          this.feedbackMessage.set(
+            `Imported ${result.importedCount} ${result.detectedFormat} recipe(s) (${result.skippedCount} skipped) with zero LLM calls.`,
+          );
+        },
+        error: (err) => {
+          this.isImportingExternal.set(false);
+          this.errorMessage.set(
+            err?.error?.detail || err?.error?.title || 'Failed to import external recipe archive.',
+          );
+        },
+      });
+  }
+
+  revalidateReviewInbox(): void {
+    if (this.isRevalidatingInbox()) return;
+    this.isRevalidatingInbox.set(true);
+    this.errorMessage.set(null);
+
+    this.ingestionService
+      .revalidateReviewInbox(true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.isRevalidatingInbox.set(false);
+          this.feedbackMessage.set(
+            `Re-validated ${result.scannedCount} draft(s): promoted ${result.promotedCount}, updated ${result.updatedCount}, ${result.remainingReviewCount} remaining in review.`,
+          );
+          this.loadJobs();
+        },
+        error: (err) => {
+          this.isRevalidatingInbox.set(false);
+          this.errorMessage.set(err?.error?.detail || 'Failed to re-validate review inbox.');
+        },
+      });
+  }
+
+  toggleJobSelection(jobId: string, checked: boolean): void {
+    this.selectedJobIds.update((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(jobId);
+      else next.delete(jobId);
+      return next;
+    });
+  }
+
+  toggleSelectAllVisibleJobs(checked: boolean): void {
+    if (checked) {
+      this.selectedJobIds.set(new Set(this.jobs().map((j) => j.id)));
+    } else {
+      this.selectedJobIds.set(new Set());
+    }
+  }
+
+  clearJobSelection(): void {
+    this.selectedJobIds.set(new Set());
+  }
+
+  executeBulkAction(action: 'publish' | 'discard'): void {
+    const jobIds = Array.from(this.selectedJobIds());
+    if (jobIds.length === 0 || this.isBulkActing()) return;
+
+    this.isBulkActing.set(true);
+    this.errorMessage.set(null);
+
+    this.ingestionService
+      .executeBulkJobAction({ jobIds, action })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.isBulkActing.set(false);
+          this.selectedJobIds.set(new Set());
+          const verb = action === 'publish' ? 'published' : 'discarded';
+          this.feedbackMessage.set(
+            `Bulk action: ${result.succeededCount} ${verb}, ${result.skippedCount} skipped.`,
+          );
+          if (result.errors.length > 0) {
+            this.errorMessage.set(result.errors.slice(0, 3).join(' '));
+          }
+          this.loadJobs();
+        },
+        error: (err) => {
+          this.isBulkActing.set(false);
+          this.errorMessage.set(err?.error?.detail || 'Bulk action failed.');
+        },
+      });
   }
 
   loadLlmSettings(): void {
@@ -716,7 +1079,11 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   onImagesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (!input.files || input.files.length === 0) return;
+    this.appendImageFiles(Array.from(input.files));
+    input.value = '';
+  }
 
+  private appendImageFiles(incoming: File[]): void {
     const current = [...this.selectedImages()];
     const remainingSlots = 6 - current.length;
 
@@ -725,7 +1092,7 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const filesToAdd = Array.from(input.files).slice(0, remainingSlots);
+    const filesToAdd = incoming.slice(0, remainingSlots);
     for (const f of filesToAdd) {
       current.push({
         file: f,
@@ -734,7 +1101,6 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
     }
 
     this.selectedImages.set(current);
-    input.value = '';
   }
 
   removeSelectedImage(index: number): void {
@@ -785,8 +1151,11 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   onPdfSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (!input.files || input.files.length === 0) return;
+    this.appendPdfFiles(Array.from(input.files));
+    input.value = '';
+  }
 
-    const files = Array.from(input.files);
+  private appendPdfFiles(files: File[]): void {
     const validFiles: File[] = [];
     for (const file of files) {
       if (file.size > 25 * 1024 * 1024) {
@@ -802,7 +1171,6 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
         return combined.slice(0, 50);
       });
     }
-    input.value = '';
   }
 
   removeSelectedPdf(index: number): void {
@@ -892,6 +1260,7 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (enqueued) => {
           this.urlForm.reset();
+          this.duplicateUrlMatches.set([]);
           this.isSubmitting.set(false);
           this.feedbackMessage.set(`Enqueued ${enqueued.length} URL(s) for extraction.`);
           this.loadJobs();

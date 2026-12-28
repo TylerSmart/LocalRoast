@@ -8,7 +8,10 @@ using ModelContextProtocol.Server;
 namespace App.API.Mcp;
 
 [McpServerToolType]
-public sealed class FoodCatalogMcpTools(IMcpFoodCatalogService mcpFoodCatalogService)
+public sealed class FoodCatalogMcpTools(
+    IMcpFoodCatalogService mcpFoodCatalogService,
+    IFoodCatalogService foodCatalogService
+)
 {
     [McpServerTool(
         Name = "list_food_items",
@@ -149,6 +152,33 @@ public sealed class FoodCatalogMcpTools(IMcpFoodCatalogService mcpFoodCatalogSer
                         SourceFoodItemIds: sourceFoodItemIds ?? [],
                         KeepSourceNamesAsAliases: keepSourceNamesAsAliases
                     ),
+                    cancellationToken
+                )
+        );
+    }
+
+    [McpServerTool(
+        Name = "find_duplicate_food_items",
+        ReadOnly = true,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false
+    )]
+    [Description(
+        "Find likely duplicate canonical food items in the household catalog (lexical and embedding-assisted candidates)."
+    )]
+    public Task<CallToolResult> FindDuplicateFoodItemsAsync(
+        [Description("Maximum number of duplicate candidate pairs to return (1-100, default 25)")]
+            int limit = 25,
+        ClaimsPrincipal? user = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return McpToolResultHelper.ExecuteAsync(
+            user,
+            async () =>
+                await foodCatalogService.GetDuplicateCandidatesAsync(
+                    Math.Clamp(limit, 1, 100),
                     cancellationToken
                 )
         );

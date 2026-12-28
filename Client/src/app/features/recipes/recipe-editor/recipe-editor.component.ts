@@ -1,4 +1,5 @@
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -21,6 +22,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FoodItemDto } from '../../../core/models/food-catalog.models';
 import {
+  CookLogDto,
   MeasurementUnit,
   RecipeAutocompleteItemDto,
   RecipeDetailDto,
@@ -144,6 +146,7 @@ const MAX_FOOD_SUGGESTIONS = 25;
 
 @Component({
   imports: [
+    DatePipe,
     ReactiveFormsModule,
     RouterLink,
     DragDropModule,
@@ -227,6 +230,24 @@ export class RecipeEditorComponent implements OnInit {
   // Track external (non-form) dirty changes (cover photo, collections, tags)
   private readonly metaDirty = signal<boolean>(false);
 
+  // Cook tweak notes helper
+  protected readonly loadedCookLogs = signal<CookLogDto[]>([]);
+  protected readonly tweakLogIdParam = signal<string | null>(null);
+  protected readonly tweakBannerDismissed = signal<boolean>(false);
+
+  protected readonly cookTweakNotesToReview = computed<CookLogDto[]>(() => {
+    const logs = this.loadedCookLogs().filter((l) => !!l.notes && l.notes.trim().length > 0);
+    if (logs.length === 0) return [];
+    const targetId = this.tweakLogIdParam();
+    if (targetId) {
+      const match = logs.find((l) => l.id === targetId);
+      if (match) {
+        return [match, ...logs.filter((l) => l.id !== targetId)];
+      }
+    }
+    return logs;
+  });
+
   protected readonly tagCategories: TagCategory[] = AllTagCategories;
 
   protected categoryLabel(cat: TagCategory): string {
@@ -243,6 +264,9 @@ export class RecipeEditorComponent implements OnInit {
     prepTimeMinutes: [null as number | null, [Validators.min(0), Validators.max(10080)]],
     cookTimeMinutes: [null as number | null, [Validators.min(0), Validators.max(10080)]],
     totalTimeMinutes: [null as number | null, [Validators.min(0), Validators.max(10080)]],
+    activeTimeMinutes: [null as number | null, [Validators.min(0), Validators.max(10080)]],
+    passiveTimeMinutes: [null as number | null, [Validators.min(0), Validators.max(10080)]],
+    storageReheatNotes: ['', Validators.maxLength(2000)],
     difficulty: ['Medium' as RecipeDifficulty | null],
     sourceName: ['', Validators.maxLength(200)],
     sourceAuthor: ['', Validators.maxLength(200)],
@@ -293,7 +317,11 @@ export class RecipeEditorComponent implements OnInit {
     const prep = this.toPositiveNumber(this.form.controls.prepTimeMinutes.value) ?? 0;
     const cook = this.toPositiveNumber(this.form.controls.cookTimeMinutes.value) ?? 0;
     const sum = prep + cook;
-    return sum > 0 ? sum : null;
+    if (sum > 0) return sum;
+    const active = this.toPositiveNumber(this.form.controls.activeTimeMinutes.value) ?? 0;
+    const passive = this.toPositiveNumber(this.form.controls.passiveTimeMinutes.value) ?? 0;
+    const activePassiveSum = active + passive;
+    return activePassiveSum > 0 ? activePassiveSum : null;
   });
 
   protected readonly totalTimeHint = computed(() => {
@@ -303,7 +331,11 @@ export class RecipeEditorComponent implements OnInit {
     const prep = this.toPositiveNumber(this.form.controls.prepTimeMinutes.value) ?? 0;
     const cook = this.toPositiveNumber(this.form.controls.cookTimeMinutes.value) ?? 0;
     const sum = prep + cook;
-    return sum > 0 ? `Auto: ${sum} min` : 'Auto-summed if blank';
+    if (sum > 0) return `Auto: ${sum} min`;
+    const active = this.toPositiveNumber(this.form.controls.activeTimeMinutes.value) ?? 0;
+    const passive = this.toPositiveNumber(this.form.controls.passiveTimeMinutes.value) ?? 0;
+    const apSum = active + passive;
+    return apSum > 0 ? `Auto: ${apSum} min` : 'Auto-summed if blank';
   });
 
   protected readonly sourceSummary = computed(() => {
@@ -438,6 +470,10 @@ export class RecipeEditorComponent implements OnInit {
     this.loadCatalogItems();
     this.loadTaxonomy();
 
+    this.route.queryParamMap?.subscribe((qp) => {
+      this.tweakLogIdParam.set(qp.get('tweakLogId'));
+    });
+
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
       if (id) {
@@ -517,6 +553,8 @@ export class RecipeEditorComponent implements OnInit {
     this.thumbnailImagePath.set(detail.thumbnailImagePath ?? null);
     this.selectedCollectionIds.set(new Set(detail.collections.map((c) => c.id)));
     this.selectedTagIds.set(new Set(detail.tags.map((t) => t.id)));
+    this.loadedCookLogs.set(detail.cookLogs ?? []);
+    this.tweakBannerDismissed.set(false);
     this.expandedRangeGroups.set(new Set());
     this.expandedAltGroups.set(new Set());
     this.hasAttemptedSave.set(false);
@@ -532,6 +570,9 @@ export class RecipeEditorComponent implements OnInit {
       prepTimeMinutes: detail.prepTimeMinutes,
       cookTimeMinutes: detail.cookTimeMinutes,
       totalTimeMinutes: detail.totalTimeMinutes,
+      activeTimeMinutes: detail.activeTimeMinutes ?? null,
+      passiveTimeMinutes: detail.passiveTimeMinutes ?? null,
+      storageReheatNotes: detail.storageReheatNotes ?? '',
       difficulty: detail.difficulty,
       sourceName: detail.sourceName ?? '',
       sourceAuthor: detail.sourceAuthor ?? '',
@@ -626,6 +667,21 @@ export class RecipeEditorComponent implements OnInit {
     this.form.markAsPristine();
     this.metaDirty.set(false);
     this.formRevision.update((r) => r + 1);
+  }
+
+  protected appendTweakNoteToDescription(log: CookLogDto): void {
+    const note = log.notes?.trim();
+    if (!note) return;
+    const current = (this.form.controls.description.value ?? '').trim();
+    const next = current ? `${current}\n\nCook Note: ${note}` : `Cook Note: ${note}`;
+    this.form.controls.description.setValue(next.slice(0, 4000));
+    this.form.controls.description.markAsDirty();
+    this.tweakBannerDismissed.set(true);
+    this.snackBar.open('Added cook tweak note to description.', 'Close', { duration: 2500 });
+  }
+
+  protected dismissTweakBanner(): void {
+    this.tweakBannerDismissed.set(true);
   }
 
   protected scrollToSection(elementId: string): void {
@@ -1609,6 +1665,9 @@ export class RecipeEditorComponent implements OnInit {
       prepTimeMinutes: val.prepTimeMinutes != null ? Number(val.prepTimeMinutes) : null,
       cookTimeMinutes: val.cookTimeMinutes != null ? Number(val.cookTimeMinutes) : null,
       totalTimeMinutes: val.totalTimeMinutes != null ? Number(val.totalTimeMinutes) : null,
+      activeTimeMinutes: val.activeTimeMinutes != null ? Number(val.activeTimeMinutes) : null,
+      passiveTimeMinutes: val.passiveTimeMinutes != null ? Number(val.passiveTimeMinutes) : null,
+      storageReheatNotes: val.storageReheatNotes?.trim() || null,
       difficulty: val.difficulty || null,
       sourceName: val.sourceName?.trim() || null,
       sourceAuthor: val.sourceAuthor?.trim() || null,
@@ -1646,6 +1705,79 @@ export class RecipeEditorComponent implements OnInit {
         this.errorMessage.set(msg);
         this.snackBar.open(msg, 'Close', { duration: 4000 });
       },
+    });
+  }
+
+  estimateTimesFromSteps(): void {
+    const rawSteps = (this.form.controls.steps.getRawValue() || []) as unknown as StepFormValue[];
+    const activeRegex =
+      /\b(?:stir|stirring|whisk|beat|knead|whip|saut[eé]|stir[- ]?fry|toss|sear|brown|fry|grill|broil|toast|blend|mix|massage|fold|constantly|frequently)\b/i;
+    const passiveRegex =
+      /\b(?:marinat\w*|chill\w*|refrigerat\w*|freez\w*|frozen|soak\w*|brin\w*|ris(?:e|ing)|proof\w*|ferment\w*|rest\w*|cool\w*|steep\w*|infus\w*|thaw\w*|defrost\w*|overnight|slow[- ]?cook\w*|crockpot|set\s+aside|brais\w*|roast\w*|bak(?:e|ing)|simmer\w*|drain\w*)\b/i;
+
+    let activeSecs = 0;
+    let passiveSecs = 0;
+    let timerCount = 0;
+
+    for (const s of rawSteps) {
+      const instruction = s.instruction || '';
+      const resolved = resolveStepMetadataForPayload(
+        instruction,
+        undefined,
+        (s.timers || []).map((t) => ({
+          durationSeconds: Math.max(0, (Number(t.minutes) || 0) * 60 + (Number(t.seconds) || 0)),
+          label: (t.label || 'Timer').trim(),
+        })),
+      );
+      for (const t of resolved.timers) {
+        if (t.durationSeconds <= 0) continue;
+        timerCount++;
+        const lbl = t.label || '';
+        let isPassive: boolean;
+        if (activeRegex.test(lbl)) {
+          isPassive = false;
+        } else if (passiveRegex.test(lbl)) {
+          isPassive = true;
+        } else if (passiveRegex.test(instruction) && !activeRegex.test(instruction)) {
+          isPassive = true;
+        } else if (activeRegex.test(instruction) && !passiveRegex.test(instruction)) {
+          isPassive = false;
+        } else {
+          isPassive = t.durationSeconds >= 1800;
+        }
+        if (isPassive) {
+          passiveSecs += t.durationSeconds;
+        } else {
+          activeSecs += t.durationSeconds;
+        }
+      }
+    }
+
+    if (timerCount === 0) {
+      this.snackBar.open('No step timers found to estimate from yet.', 'Close', {
+        duration: 3000,
+      });
+      return;
+    }
+
+    const prepBaseline =
+      this.toPositiveNumber(this.form.controls.prepTimeMinutes.value) ??
+      Math.min(25, Math.max(5, Math.round(this.ingredientsArray.length * 1.5)));
+    const activeTimerMins = activeSecs > 0 ? Math.max(1, Math.round(activeSecs / 60)) : 0;
+    const passiveTimerMins = passiveSecs > 0 ? Math.max(1, Math.round(passiveSecs / 60)) : 0;
+    const nextActive = prepBaseline + activeTimerMins;
+    const nextPassive = passiveTimerMins > 0 ? passiveTimerMins : null;
+
+    this.form.patchValue({
+      activeTimeMinutes: nextActive,
+      passiveTimeMinutes: nextPassive,
+      totalTimeMinutes:
+        this.toPositiveNumber(this.form.controls.totalTimeMinutes.value) ??
+        nextActive + (nextPassive ?? 0),
+    });
+    this.form.markAsDirty();
+    this.snackBar.open('Estimated active/passive times from step timers.', 'Close', {
+      duration: 2500,
     });
   }
 

@@ -45,9 +45,29 @@
         <mat-slide-toggle formControlName="enableWebPush" data-testid="pref-webpush-toggle">
           Bridge alerts to Web Push
         </mat-slide-toggle>
+        <mat-slide-toggle
+          formControlName="notifyOnPrepReminder"
+          data-testid="pref-prep-reminder-toggle"
+        >
+          Evening night-before prep reminders
+        </mat-slide-toggle>
       </div>
 
       <div class="select-row">
+        @if (form.controls.notifyOnPrepReminder.value) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Prep Reminder Time</mat-label>
+            <mat-select
+              formControlName="prepReminderLocalHour"
+              data-testid="pref-prep-reminder-hour-select"
+            >
+              @for (h of prepHours; track h.value) {
+                <mat-option [value]="h.value">{{ h.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Time zone</mat-label>
           <mat-select formControlName="timeZoneId" data-testid="pref-timezone-select">

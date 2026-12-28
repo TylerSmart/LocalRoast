@@ -3,10 +3,14 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { RecipeSummaryDto } from '../../../core/models/recipe.models';
-import { CollectionDto } from '../../../core/models/taxonomy.models';
+import { CollectionDto, TagDto } from '../../../core/models/taxonomy.models';
+import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { KitchenReferenceService } from '../../../core/services/kitchen-reference/kitchen-reference.service';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { ShoppingService } from '../../../core/services/shopping/shopping.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
+import { ThemeService } from '../../../core/services/theme/theme.service';
 import { GlobalSearchDialogComponent } from './global-search-dialog.component';
 
 describe('GlobalSearchDialogComponent', () => {
@@ -67,8 +71,82 @@ describe('GlobalSearchDialogComponent', () => {
     ),
   };
 
+  const mockTags: TagDto[] = [
+    {
+      id: 't1',
+      name: 'Italian',
+      slug: 'italian',
+      category: 'Cuisine',
+      sortOrder: 1,
+      isSystemSeeded: true,
+      recipeCount: 8,
+    },
+  ];
+
   const mockTaxonomyService = {
     getCollections: vi.fn().mockReturnValue(of(mockCollections)),
+    getTags: vi.fn().mockReturnValue(of(mockTags)),
+  };
+
+  const mockFoodCatalogService = {
+    getFoodItems: vi.fn().mockReturnValue(
+      of([
+        {
+          id: 'f1',
+          name: 'Parmesan',
+          category: 'DairyAndEggs',
+          isPantryStaple: false,
+          aliases: [],
+          referencedRecipeCount: 3,
+          createdAt: '2026-01-01T00:00:00Z',
+          modifiedAt: '2026-01-01T00:00:00Z',
+        },
+      ]),
+    ),
+  };
+
+  const mockShoppingListService = {
+    getShoppingLists: vi.fn().mockReturnValue(
+      of([
+        {
+          id: 'sl1',
+          name: 'Weekly Market',
+          isPinned: false,
+          isDefault: true,
+          activeUncheckedCount: 4,
+          checkedCount: 1,
+          excludedPantryCount: 0,
+          createdAt: '2026-01-01T00:00:00Z',
+          modifiedAt: '2026-01-01T00:00:00Z',
+        },
+      ]),
+    ),
+  };
+
+  const mockIngestionService = {
+    getJobsPaged: vi.fn().mockReturnValue(
+      of({
+        items: [
+          {
+            id: 'j1',
+            channel: 'WebUrl',
+            status: 'ReadyForReview',
+            displayTitle: 'Pending Draft Pie',
+          },
+        ],
+        totalCount: 1,
+        pageNumber: 1,
+        pageSize: 20,
+        totalPages: 1,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      }),
+    ),
+  };
+
+  const mockThemeService = {
+    mode: vi.fn().mockReturnValue('light'),
+    setMode: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -84,6 +162,10 @@ describe('GlobalSearchDialogComponent', () => {
         { provide: RecipeService, useValue: mockRecipeService },
         { provide: TaxonomyService, useValue: mockTaxonomyService },
         { provide: KitchenReferenceService, useValue: mockKitchenReferenceService },
+        { provide: FoodCatalogService, useValue: mockFoodCatalogService },
+        { provide: ShoppingService, useValue: mockShoppingListService },
+        { provide: IngestionService, useValue: mockIngestionService },
+        { provide: ThemeService, useValue: mockThemeService },
       ],
     }).compileComponents();
 
@@ -127,9 +209,32 @@ describe('GlobalSearchDialogComponent', () => {
     component.selectResult(colAction);
 
     expect(mockDialogRef.close).toHaveBeenCalled();
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/recipes'], {
-      queryParams: { collectionId: 'c1' },
-    });
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/recipes?collectionId=c1');
+  });
+
+  it('includes tags, shopping lists, review drafts, foods, and theme toggle command', () => {
+    component['searchQuery'].set('italian');
+    expect(
+      component['searchResults']().some((r) => r.type === 'tag' && r.title === 'Italian'),
+    ).toBe(true);
+
+    component['searchQuery'].set('market');
+    expect(
+      component['searchResults']().some((r) => r.type === 'list' && r.title === 'Weekly Market'),
+    ).toBe(true);
+
+    component['searchQuery'].set('draft pie');
+    expect(
+      component['searchResults']().some(
+        (r) => r.type === 'draft' && r.title === 'Pending Draft Pie',
+      ),
+    ).toBe(true);
+
+    component['searchQuery'].set('theme');
+    const toggle = component['searchResults']().find((r) => r.id === 'action-toggle-theme');
+    expect(toggle).toBeDefined();
+    component.selectResult(toggle!);
+    expect(mockThemeService.setMode).toHaveBeenCalledWith('dark');
   });
 
   it('clears the active query and resets active index when clearSearch is called', () => {
@@ -205,6 +310,7 @@ describe('GlobalSearchDialogComponent', () => {
         hasMore: false,
         isFuzzySearch: false,
       });
+      second$.complete();
       first$.next({
         items: [],
         totalCount: null,
@@ -213,6 +319,7 @@ describe('GlobalSearchDialogComponent', () => {
         hasMore: false,
         isFuzzySearch: false,
       });
+      first$.complete();
 
       expect(component['recipes']()).toEqual(mockRecipes);
       expect(component['isSearching']()).toBe(false);

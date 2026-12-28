@@ -19,5 +19,14 @@ public sealed class LocalRoastUserDeletionHandler(AppDbContext dbContext) : IUse
         {
             cookLog.CookedByUserId = null;
         }
+
+        var timers = await dbContext
+            .KitchenTimers.Where(t => t.OwnerUserId == targetUserId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var timer in timers)
+        {
+            timer.OwnerUserId = null;
+        }
     }
 }

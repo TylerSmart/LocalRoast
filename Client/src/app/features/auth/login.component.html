@@ -1,14 +1,9 @@
 <div class="auth-page">
   <header class="auth-header">
     <div class="brand">
-      <span
-        class="brand-badge"
-        [class.has-svg-mark]="!!brandMarkSrc"
-        [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
-        aria-hidden="true"
-      >
+      <span class="brand-badge" aria-hidden="true">
         @if (brandMarkSrc) {
-          <img [src]="brandMarkSrc" alt="" class="brand-icon" />
+          <app-brand-mark />
         } @else {
           <mat-icon class="brand-fallback-icon">{{ brandIcon }}</mat-icon>
         }
@@ -78,14 +73,9 @@
   <main class="auth-content">
     <mat-card class="auth-card">
       <div class="auth-card-header">
-        <div
-          class="auth-brand-emblem"
-          [class.has-svg-mark]="!!brandMarkSrc"
-          [style.--brand-mark-url]="brandMarkSrc ? 'url(' + brandMarkSrc + ')' : null"
-          aria-hidden="true"
-        >
+        <div class="auth-brand-emblem" aria-hidden="true">
           @if (brandMarkSrc) {
-            <img [src]="brandMarkSrc" alt="" class="brand-emblem-icon" />
+            <app-brand-mark />
           } @else {
             <mat-icon class="brand-emblem-fallback-icon">{{ brandIcon }}</mat-icon>
           }
@@ -215,7 +205,7 @@
               aria-label="Create account form"
               novalidate
             >
-              <mat-form-field appearance="outline" class="full-width">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
                 <mat-label>Username</mat-label>
                 <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">person</mat-icon>
                 <input
@@ -240,7 +230,7 @@
                 }
               </mat-form-field>
 
-              <mat-form-field appearance="outline" class="full-width">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
                 <mat-label>Email Address</mat-label>
                 <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">mail</mat-icon>
                 <input
@@ -265,7 +255,7 @@
                 }
               </mat-form-field>
 
-              <mat-form-field appearance="outline" class="full-width">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
                 <mat-label>Password</mat-label>
                 <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">lock</mat-icon>
                 <input
@@ -287,6 +277,7 @@
                     hideRegisterPassword() ? 'visibility' : 'visibility_off'
                   }}</mat-icon>
                 </button>
+                <mat-hint>At least 6 characters</mat-hint>
                 @if (
                   registerForm.controls.password.hasError('required') &&
                   registerForm.controls.password.touched
@@ -301,7 +292,7 @@
                 }
               </mat-form-field>
 
-              <mat-form-field appearance="outline" class="full-width">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
                 <mat-label>Confirm Password</mat-label>
                 <mat-icon matPrefix class="field-prefix-icon" aria-hidden="true">
                   verified_user

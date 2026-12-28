@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { FoodItemDto } from '../../../core/models/food-catalog.models';
 import type {
@@ -40,6 +40,7 @@ describe('IngestionReviewComponent', () => {
 
   let mockIngestionService: {
     getJobById: ReturnType<typeof vi.fn>;
+    getJobsPaged: ReturnType<typeof vi.fn>;
     saveDraft: ReturnType<typeof vi.fn>;
     approveAndPublish: ReturnType<typeof vi.fn>;
     discardJob: ReturnType<typeof vi.fn>;
@@ -56,6 +57,7 @@ describe('IngestionReviewComponent', () => {
   };
   let mockDialog: {
     open: ReturnType<typeof vi.fn>;
+    openDialogs: unknown[];
   };
   let mockSnackBar: {
     open: ReturnType<typeof vi.fn>;
@@ -207,6 +209,17 @@ describe('IngestionReviewComponent', () => {
   beforeEach(async () => {
     mockIngestionService = {
       getJobById: vi.fn().mockReturnValue(of(sampleJob)),
+      getJobsPaged: vi.fn().mockReturnValue(
+        of({
+          items: [],
+          totalCount: 0,
+          pageNumber: 1,
+          pageSize: 5,
+          totalPages: 0,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        }),
+      ),
       saveDraft: vi.fn().mockReturnValue(of(sampleJob)),
       approveAndPublish: vi.fn().mockReturnValue(
         of({
@@ -234,6 +247,7 @@ describe('IngestionReviewComponent', () => {
 
     mockDialog = {
       open: vi.fn(),
+      openDialogs: [],
     };
 
     mockSnackBar = {
@@ -249,10 +263,11 @@ describe('IngestionReviewComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            paramMap: of(convertToParamMap({ id: 'job-123' })),
+            queryParamMap: of(convertToParamMap({})),
             snapshot: {
-              paramMap: {
-                get: (key: string) => (key === 'id' ? 'job-123' : null),
-              },
+              paramMap: convertToParamMap({ id: 'job-123' }),
+              queryParamMap: convertToParamMap({}),
             },
           },
         },
@@ -287,6 +302,7 @@ describe('IngestionReviewComponent', () => {
 
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(IngestionReviewComponent);
     component = fixture.componentInstance;
@@ -535,12 +551,12 @@ describe('IngestionReviewComponent', () => {
     component.discardJob();
     expect(mockDialog.open).toHaveBeenCalled();
     expect(mockIngestionService.discardJob).toHaveBeenCalledWith('job-123');
-    expect(router.navigate).toHaveBeenCalledWith(['/ingest']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/ingest');
   });
   it('reruns extraction and navigates to /ingest', () => {
     component.rerunExtraction();
     expect(mockIngestionService.retryJob).toHaveBeenCalledWith('job-123');
-    expect(router.navigate).toHaveBeenCalledWith(['/ingest']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/ingest');
   });
 
   it('displays extracted model badge in review header', () => {
@@ -835,6 +851,57 @@ describe('IngestionReviewComponent', () => {
     fixture.detectChanges();
 
     expect(mockIngestionService.refineJobNow).toHaveBeenCalledWith('job-123');
-    expect(router.navigate).toHaveBeenCalledWith(['/ingest']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/ingest');
+  });
+
+  it('Approve & Next advances to the next ReadyForReview job preserving returnTo', () => {
+    const nextJob = {
+      id: 'job-456',
+      channel: 'WebUrl' as const,
+      status: 'ReadyForReview' as const,
+      displayTitle: 'Next Recipe',
+      sourceUrl: null,
+      thumbnailImagePath: null,
+      confidenceScore: 0.9,
+      statusDetail: null,
+      attemptCount: 1,
+      nextRetryAt: null,
+      resultingRecipeId: null,
+      resultingRecipeSlug: null,
+      submittedByUsername: 'alice',
+      createdAt: '2026-10-26T12:00:00Z',
+      modifiedAt: '2026-10-26T12:00:00Z',
+    };
+    mockIngestionService.getJobsPaged.mockReturnValueOnce(
+      of({
+        items: [nextJob],
+        totalCount: 1,
+        pageNumber: 1,
+        pageSize: 5,
+        totalPages: 1,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      }),
+    );
+    component.returnToRaw.set('/ingest?filter=ReadyForReview&sort=Confidence');
+
+    component.approveAndPublish(true);
+
+    expect(mockIngestionService.approveAndPublish).toHaveBeenCalledWith(
+      'job-123',
+      expect.anything(),
+    );
+    expect(mockIngestionService.getJobsPaged).toHaveBeenCalledWith(
+      'ReadyForReview',
+      null,
+      1,
+      5,
+      false,
+      'Confidence',
+      'Desc',
+    );
+    expect(router.navigate).toHaveBeenCalledWith(['/ingest/review', 'job-456'], {
+      queryParams: { returnTo: '/ingest?filter=ReadyForReview&sort=Confidence' },
+    });
   });
 });

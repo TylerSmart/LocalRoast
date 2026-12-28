@@ -220,4 +220,40 @@ public sealed class MealPlansController(IMealPlanService mealPlanService) : Cont
             );
         }
     }
+
+    [HttpPost("rollover-on-deck")]
+    [ProducesResponseType(typeof(RolloverOnDeckResultDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RolloverOnDeck(
+        [FromBody] RolloverOnDeckRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mealPlanService.RolloverOnDeckAsync(request, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPatch("entries/{id:guid}/completion")]
+    [ProducesResponseType(typeof(MealPlanEntryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetEntryCompletion(
+        Guid id,
+        [FromBody] SetMealPlanEntryCompletionRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var updated = await mealPlanService.SetEntryCompletionAsync(id, request, cancellationToken);
+        return updated is not null ? Ok(updated) : NotFound();
+    }
+
+    [HttpGet("prep-cues")]
+    [ProducesResponseType(typeof(UpcomingPrepCuesDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetUpcomingPrepCues(
+        [FromQuery] DateOnly? targetDate,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var resolvedDate = targetDate ?? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+        var cues = await mealPlanService.GetUpcomingPrepCuesAsync(resolvedDate, cancellationToken);
+        return Ok(cues);
+    }
 }

@@ -14,6 +14,8 @@ public sealed class Collection : IAuditable
 
     public int SortOrder { get; set; }
 
+    public bool IsPinned { get; set; }
+
     public bool IsSystemSeeded { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

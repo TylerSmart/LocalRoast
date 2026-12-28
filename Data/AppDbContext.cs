@@ -69,6 +69,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<ShoppingListItemSource> ShoppingListItemSources => Set<ShoppingListItemSource>();
 
+    public DbSet<KitchenTimer> KitchenTimers => Set<KitchenTimer>();
+
     public DbSet<CookLog> CookLogs => Set<CookLog>();
 
     public DbSet<UserInvite> UserInvites => Set<UserInvite>();

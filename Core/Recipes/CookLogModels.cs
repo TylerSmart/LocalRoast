@@ -34,5 +34,37 @@ public record UpsertCookLogRequest(
     [Range(1, 5)] int? Rating = null,
     [MaxLength(2000)] string? Notes = null,
     [MaxLength(500)] string? PhotoImagePath = null,
-    [MaxLength(500)] string? PhotoThumbnailPath = null
+    [MaxLength(500)] string? PhotoThumbnailPath = null,
+    Guid? MealPlanEntryId = null
+);
+
+public record CookLogCoverPromotionResultDto(
+    Guid RecipeId,
+    string CoverImagePath,
+    string? ThumbnailImagePath
+);
+
+public record CookJournalEntryDto(
+    Guid Id,
+    Guid RecipeId,
+    string RecipeTitle,
+    string RecipeSlug,
+    string? RecipeThumbnailImagePath,
+    Guid? CookedByUserId,
+    string CookedByDisplayName,
+    DateTimeOffset CookedAt,
+    decimal? ServingsMade,
+    int? Rating,
+    string? Notes,
+    string? PhotoImagePath,
+    string? PhotoThumbnailPath,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ModifiedAt
+);
+
+public record CookJournalPagedResultDto(
+    IReadOnlyList<CookJournalEntryDto> Items,
+    int TotalCount,
+    int Page,
+    int PageSize
 );

@@ -12,6 +12,21 @@
       }
     </div>
     <button
+      mat-stroked-button
+      type="button"
+      class="randomizer-filters-toggle-btn"
+      [class.is-active]="filtersExpanded() || activeFilterCount() > 0"
+      (click)="toggleFiltersExpanded()"
+      data-testid="randomizer-filters-toggle"
+      [attr.aria-expanded]="filtersExpanded()"
+    >
+      <mat-icon>tune</mat-icon>
+      <span>Filters</span>
+      @if (activeFilterCount() > 0) {
+        <span class="filter-count-pill">{{ activeFilterCount() }}</span>
+      }
+    </button>
+    <button
       mat-icon-button
       type="button"
       class="close-btn"
@@ -24,6 +39,102 @@
   </div>
 
   <mat-dialog-content #dialogContent class="dialog-content">
+    @if (filtersExpanded()) {
+      <section
+        class="randomizer-filters-panel"
+        aria-label="Randomizer Filters"
+        data-testid="randomizer-filters-panel"
+      >
+        <div class="randomizer-filters-grid">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Collection</mat-label>
+            <mat-select
+              [ngModel]="filterCollectionId()"
+              (ngModelChange)="filterCollectionId.set($event); applyFilterAndReload()"
+              data-testid="randomizer-collection-select"
+            >
+              <mat-option [value]="null">All Collections</mat-option>
+              @for (c of collections(); track c.id) {
+                <mat-option [value]="c.id">{{ c.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Max Time</mat-label>
+            <mat-select
+              [ngModel]="filterMaxTotalTimeMinutes()"
+              (ngModelChange)="filterMaxTotalTimeMinutes.set($event); applyFilterAndReload()"
+              data-testid="randomizer-max-time-select"
+            >
+              <mat-option [value]="null">Any Time</mat-option>
+              <mat-option [value]="30">Under 30 min</mat-option>
+              <mat-option [value]="45">Under 45 min</mat-option>
+              <mat-option [value]="60">Under 60 min</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Difficulty</mat-label>
+            <mat-select
+              [ngModel]="filterDifficulty()"
+              (ngModelChange)="filterDifficulty.set($event); applyFilterAndReload()"
+            >
+              <mat-option [value]="null">Any Difficulty</mat-option>
+              <mat-option value="Easy">Easy</mat-option>
+              <mat-option value="Medium">Medium</mat-option>
+              <mat-option value="Project">Project</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <app-searchable-select
+            [options]="tagFilterOptions()"
+            [multiple]="true"
+            [maxOptions]="120"
+            label="Tags"
+            placeholder="Any tags..."
+            [ngModel]="filterTagIds()"
+            (selectionChange)="filterTagIds.set($event); applyFilterAndReload()"
+          />
+        </div>
+
+        <div class="randomizer-filters-toggles">
+          <button
+            type="button"
+            class="filter-toggle-chip"
+            [class.is-active]="filterNeverCookedOnly()"
+            (click)="filterNeverCookedOnly.set(!filterNeverCookedOnly()); applyFilterAndReload()"
+            data-testid="randomizer-never-cooked-toggle"
+          >
+            <mat-icon>fiber_new</mat-icon>
+            <span>Never Cooked</span>
+          </button>
+
+          <button
+            type="button"
+            class="filter-toggle-chip"
+            [class.is-active]="filterForgottenOnly()"
+            (click)="filterForgottenOnly.set(!filterForgottenOnly()); applyFilterAndReload()"
+            data-testid="randomizer-forgotten-toggle"
+          >
+            <mat-icon>favorite</mat-icon>
+            <span>Forgotten Favorites</span>
+          </button>
+
+          @if (activeFilterCount() > 0) {
+            <button
+              mat-button
+              type="button"
+              color="warn"
+              (click)="clearRandomizerFilters()"
+              data-testid="randomizer-clear-filters-btn"
+            >
+              Clear Filters
+            </button>
+          }
+        </div>
+      </section>
+    }
     @if (errorMessage()) {
       <div class="error-banner" role="alert">
         <mat-icon aria-hidden="true">error</mat-icon>
@@ -39,7 +150,19 @@
     } @else if (!currentRecipe()) {
       <div class="state-box empty-state">
         <mat-icon class="empty-icon" aria-hidden="true">menu_book</mat-icon>
-        <p class="empty-title">No published recipes found in your cookbook yet.</p>
+        <p class="empty-title">
+          @if (activeFilterCount() > 0) {
+            No published recipes match your selected filters.
+          } @else {
+            No published recipes found in your cookbook yet.
+          }
+        </p>
+        @if (activeFilterCount() > 0) {
+          <button type="button" mat-stroked-button (click)="clearRandomizerFilters()">
+            <mat-icon>clear_all</mat-icon>
+            <span>Clear Filters</span>
+          </button>
+        }
         @if (errorMessage()) {
           <button type="button" mat-stroked-button (click)="loadInitialBatch()">
             <mat-icon>refresh</mat-icon>

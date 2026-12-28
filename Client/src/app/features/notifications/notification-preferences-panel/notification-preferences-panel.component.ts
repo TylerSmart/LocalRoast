@@ -44,6 +44,14 @@ export class NotificationPreferencesPanelComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly utcHours = Array.from({ length: 24 }, (_, idx) => idx);
+  protected readonly prepHours = [
+    { value: 16, label: '4:00 PM' },
+    { value: 17, label: '5:00 PM' },
+    { value: 18, label: '6:00 PM' },
+    { value: 19, label: '7:00 PM' },
+    { value: 20, label: '8:00 PM' },
+    { value: 21, label: '9:00 PM' },
+  ];
   private readonly detectedTimeZone =
     typeof Intl !== 'undefined' && Intl.DateTimeFormat().resolvedOptions().timeZone
       ? Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -73,6 +81,8 @@ export class NotificationPreferencesPanelComponent implements OnInit {
     notifyOnRecipeImportFailed: [true],
     notifyOnSystem: [true],
     enableWebPush: [true],
+    notifyOnPrepReminder: [false],
+    prepReminderLocalHour: [18 as number | null],
     quietHoursStartUtc: [null as number | null],
     quietHoursEndUtc: [null as number | null],
     timeZoneId: [this.detectedTimeZone as string | null],
@@ -131,6 +141,8 @@ export class NotificationPreferencesPanelComponent implements OnInit {
     }
     this.form.patchValue({
       ...prefs,
+      notifyOnPrepReminder: prefs.notifyOnPrepReminder ?? false,
+      prepReminderLocalHour: prefs.prepReminderLocalHour ?? 18,
       timeZoneId: tz,
     });
   }

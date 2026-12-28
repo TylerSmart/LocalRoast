@@ -93,6 +93,54 @@ internal static class AppDataBackupHttpHelper
         }
     }
 
+    public static async Task<IActionResult> PreviewBackupAsync(
+        ControllerBase controller,
+        IAppDataMaintenanceService maintenanceService,
+        IFormFile? file,
+        CancellationToken cancellationToken
+    )
+    {
+        if (file is null || file.Length == 0)
+        {
+            return controller.BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Validation Error",
+                    Detail = "A valid .zip backup archive file is required.",
+                }
+            );
+        }
+
+        await using var tempStream = CreateTempBackupFileStream();
+        await using (var uploadStream = file.OpenReadStream())
+        {
+            await uploadStream.CopyToAsync(tempStream, cancellationToken);
+        }
+
+        tempStream.Position = 0;
+
+        try
+        {
+            var preview = await maintenanceService.PreviewBackupAsync(
+                tempStream,
+                cancellationToken
+            );
+            return controller.Ok(preview);
+        }
+        catch (DomainValidationException ex)
+        {
+            return controller.BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
     private static FileStream CreateTempBackupFileStream()
     {
         var tempPath = Path.Combine(

@@ -170,8 +170,79 @@
           <mat-icon>picture_as_pdf</mat-icon>
           <span>PDF Document</span>
         </button>
+        <button
+          type="button"
+          class="tab-pill"
+          data-testid="ingest-import-tab"
+          [class.active]="activeTab() === 'import'"
+          (click)="setActiveTab('import')"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'import'"
+        >
+          <mat-icon>upload_file</mat-icon>
+          <span>Import File</span>
+        </button>
       </div>
+      <button
+        mat-stroked-button
+        type="button"
+        class="capture-tools-toggle-btn"
+        data-testid="capture-tools-toggle"
+        (click)="toggleCaptureTools()"
+      >
+        <mat-icon>bookmark_add</mat-icon>
+        <span>Quick Capture</span>
+      </button>
     </div>
+
+    @if (showCaptureTools()) {
+      <div class="capture-tools-panel" data-testid="capture-tools-panel">
+        <div class="capture-tool-row">
+          <div class="capture-tool-copy">
+            <strong>Browser Bookmarklet</strong>
+            <span
+              >Drag to your bookmarks bar or copy it to send any recipe page here in one
+              click.</span
+            >
+          </div>
+          <div class="capture-tool-actions">
+            <a
+              mat-stroked-button
+              [href]="bookmarkletHref()"
+              (click)="$event.preventDefault()"
+              class="bookmarklet-drag-link"
+            >
+              <mat-icon>drag_indicator</mat-icon>
+              <span>Send to LocalRoast</span>
+            </a>
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="copy-bookmarklet-btn"
+              (click)="copyBookmarklet()"
+            >
+              <mat-icon>content_copy</mat-icon>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+        <div class="capture-tool-row">
+          <div class="capture-tool-copy">
+            <strong>iOS Shortcut / Share URL</strong>
+            <code>{{ shortcutConfigSnippet() }}</code>
+          </div>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="copy-shortcut-config-btn"
+            (click)="copyShortcutConfig()"
+          >
+            <mat-icon>content_copy</mat-icon>
+            <span>Copy Template</span>
+          </button>
+        </div>
+      </div>
+    }
 
     <mat-card-content class="capture-card-content">
       @if (activeTab() === 'urls') {
@@ -190,6 +261,29 @@
               locally.
             </mat-hint>
           </mat-form-field>
+
+          @if (duplicateUrlMatches().length > 0) {
+            <div class="duplicate-url-warning" role="status" data-testid="duplicate-url-warning">
+              <mat-icon aria-hidden="true">warning_amber</mat-icon>
+              <div class="dup-warning-list">
+                <strong>Already in your library or queue:</strong>
+                @for (match of duplicateUrlMatches(); track match.normalizedUrl) {
+                  <div class="dup-warning-item">
+                    @if (match.existingRecipeId) {
+                      <a [routerLink]="['/recipes', match.existingRecipeId]">
+                        Recipe: {{ match.existingRecipeTitle || match.url }}
+                      </a>
+                    } @else if (match.existingJobId) {
+                      <a [routerLink]="['/ingest/review', match.existingJobId]">
+                        Job ({{ match.existingJobStatus }}):
+                        {{ match.existingJobTitle || match.url }}
+                      </a>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
 
           <div class="form-actions">
             <button
@@ -273,7 +367,14 @@
           </div>
 
           <!-- File Pickers Strip -->
-          <div class="upload-dropzone">
+          <div
+            class="upload-dropzone"
+            data-testid="images-dropzone"
+            [class.drag-over]="isDragOverDropzone()"
+            (dragover)="onDropzoneDragOver($event)"
+            (dragleave)="onDropzoneDragLeave($event)"
+            (drop)="onImagesDrop($event)"
+          >
             <input
               #photoFileInput
               type="file"
@@ -388,7 +489,14 @@
             </mat-form-field>
           </div>
 
-          <div class="upload-dropzone">
+          <div
+            class="upload-dropzone"
+            data-testid="pdf-dropzone"
+            [class.drag-over]="isDragOverDropzone()"
+            (dragover)="onDropzoneDragOver($event)"
+            (dragleave)="onDropzoneDragLeave($event)"
+            (drop)="onPdfDrop($event)"
+          >
             <input
               #pdfFileInput
               type="file"
@@ -504,6 +612,71 @@
             </button>
           </div>
         </form>
+      } @else if (activeTab() === 'import') {
+        <div class="capture-form external-import-panel">
+          <p class="dropzone-hint">
+            Import Paprika, Mealie, or Tandoor exports directly into your cookbook with zero LLM
+            calls.
+          </p>
+          <div class="provenance-row">
+            <label class="external-format-label">
+              <span>Format</span>
+              <select
+                class="native-filter-select"
+                data-testid="external-import-format-select"
+                [value]="externalImportFormat()"
+                (change)="onExternalFormatChange($any($event.target).value)"
+              >
+                @for (fmt of externalImportFormats; track fmt.value) {
+                  <option [value]="fmt.value">{{ fmt.label }}</option>
+                }
+              </select>
+            </label>
+
+            <input
+              #externalFileInput
+              type="file"
+              accept=".paprikarecipes,.paprikarecipe,.json,.zip"
+              data-testid="external-import-file-input"
+              (change)="onExternalFileSelected($event)"
+              class="hidden-file-input"
+            />
+            <button mat-stroked-button type="button" (click)="externalFileInput.click()">
+              <mat-icon>folder_open</mat-icon>
+              <span>{{ selectedExternalFile()?.name || 'Choose Export File...' }}</span>
+            </button>
+          </div>
+
+          @if (externalImportResult(); as result) {
+            <div class="alert-banner info-banner" data-testid="external-import-result">
+              <mat-icon>check_circle</mat-icon>
+              <span>
+                Detected <strong>{{ result.detectedFormat }}</strong
+                >: imported <strong>{{ result.importedCount }}</strong> recipe(s), skipped
+                {{ result.skippedCount }}.
+                <a routerLink="/recipes">Open Cookbook</a>
+              </span>
+            </div>
+          }
+
+          <div class="form-actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="submit-external-import-btn"
+              [disabled]="!selectedExternalFile() || isImportingExternal()"
+              (click)="submitExternalImport()"
+            >
+              @if (isImportingExternal()) {
+                <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+              } @else {
+                <mat-icon>upload</mat-icon>
+              }
+              <span>{{ isImportingExternal() ? 'Importing...' : 'Import Recipes' }}</span>
+            </button>
+          </div>
+        </div>
       }
     </mat-card-content>
   </mat-card>
@@ -602,6 +775,24 @@
     </div>
 
     <div class="queue-toolbar-actions">
+      @if (filter() === 'ReadyForReview' || reviewCount() > 0) {
+        <button
+          mat-stroked-button
+          type="button"
+          class="revalidate-inbox-btn"
+          data-testid="revalidate-inbox-btn"
+          (click)="revalidateReviewInbox()"
+          [disabled]="isRevalidatingInbox()"
+        >
+          @if (isRevalidatingInbox()) {
+            <mat-spinner diameter="16" class="inline-spinner"></mat-spinner>
+          } @else {
+            <mat-icon>fact_check</mat-icon>
+          }
+          <span>{{ isRevalidatingInbox() ? 'Re-validating...' : 'Re-validate Inbox' }}</span>
+        </button>
+      }
+
       <button
         mat-stroked-button
         type="button"
@@ -727,6 +918,33 @@
     </mat-form-field>
 
     <div class="sort-controls">
+      <select
+        class="native-filter-select"
+        data-testid="ingest-channel-filter"
+        aria-label="Filter ingestion jobs by channel"
+        [value]="channelFilter()"
+        (change)="onChannelFilterChange($any($event.target).value)"
+      >
+        <option value="All">All Channels</option>
+        <option value="WebUrl">Web URL</option>
+        <option value="RawText">Raw Text</option>
+        <option value="Images">Photos</option>
+        <option value="Pdf">PDF</option>
+      </select>
+
+      <select
+        class="native-filter-select"
+        data-testid="ingest-diag-filter"
+        aria-label="Filter ingestion jobs by diagnostics"
+        [value]="diagnosticFilter()"
+        (change)="onDiagnosticFilterChange($any($event.target).value)"
+      >
+        <option value="all">All Diagnostics</option>
+        <option value="with-issues">With Issues</option>
+        <option value="clean">Clean</option>
+        <option value="unresolved-refs">Unresolved Refs</option>
+      </select>
+
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort-form-field">
         <mat-label>Sort by</mat-label>
         <mat-icon matPrefix>sort</mat-icon>
@@ -783,10 +1001,66 @@
       }
     </div>
   } @else {
+    @if (selectedJobCount() > 0) {
+      <div
+        class="ingest-bulk-bar"
+        data-testid="ingest-bulk-bar"
+        role="region"
+        aria-label="Bulk ingestion job actions"
+      >
+        <mat-checkbox
+          [checked]="allVisibleJobsSelected()"
+          (change)="toggleSelectAllVisibleJobs($event.checked)"
+          aria-label="Select all visible jobs"
+        >
+          {{ selectedJobCount() }} selected
+        </mat-checkbox>
+        <div class="bulk-bar-actions">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            data-testid="bulk-publish-jobs-btn"
+            [disabled]="isBulkActing()"
+            (click)="executeBulkAction('publish')"
+          >
+            <mat-icon>publish</mat-icon>
+            <span>Publish Clean</span>
+          </button>
+          <button
+            mat-stroked-button
+            color="warn"
+            type="button"
+            data-testid="bulk-discard-jobs-btn"
+            [disabled]="isBulkActing()"
+            (click)="executeBulkAction('discard')"
+          >
+            <mat-icon>delete_outline</mat-icon>
+            <span>Discard</span>
+          </button>
+          <button
+            mat-button
+            type="button"
+            (click)="clearJobSelection()"
+            [disabled]="isBulkActing()"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+    }
+
     <div class="job-list">
       @for (job of filteredJobs(); track job.id) {
         <mat-card class="job-card">
           <div class="job-card-inner">
+            <mat-checkbox
+              class="job-select-checkbox"
+              data-testid="job-select-checkbox"
+              [checked]="selectedJobIds().has(job.id)"
+              (change)="toggleJobSelection(job.id, $event.checked)"
+              [attr.aria-label]="'Select ' + job.displayTitle"
+            ></mat-checkbox>
             <!-- Channel / Image Thumbnail -->
             <div class="job-media">
               @if (job.thumbnailImagePath && !failedThumbJobIds().has(job.id)) {
@@ -884,6 +1158,7 @@
                   mat-flat-button
                   color="primary"
                   [routerLink]="['/ingest/review', job.id]"
+                  [queryParams]="{ returnTo: currentReturnToUrl() }"
                   class="review-action-btn"
                 >
                   <mat-icon>rate_review</mat-icon>

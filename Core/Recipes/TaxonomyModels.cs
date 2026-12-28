@@ -9,13 +9,15 @@ public record CollectionDto(
     string? Description,
     int SortOrder,
     bool IsSystemSeeded,
-    int RecipeCount
+    int RecipeCount,
+    bool IsPinned = false
 );
 
 public record UpsertCollectionRequest(
     [Required, MaxLength(100)] string Name,
     [MaxLength(500)] string? Description = null,
-    int SortOrder = 0
+    int SortOrder = 0,
+    bool IsPinned = false
 );
 
 public record TagDto(

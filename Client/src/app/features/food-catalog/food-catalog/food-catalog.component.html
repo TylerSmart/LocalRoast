@@ -11,6 +11,21 @@
       @if (isAdmin()) {
         <button
           mat-stroked-button
+          class="catalog-cleanup-btn"
+          data-testid="catalog-cleanup-btn"
+          (click)="openCleanupDialog()"
+          aria-label="Open food catalog cleanup"
+        >
+          <mat-icon>cleaning_services</mat-icon>
+          <span>Catalog Cleanup</span>
+          @if (hygieneIssueCount() > 0) {
+            <span class="cleanup-count-badge" data-testid="cleanup-count-badge">
+              {{ hygieneIssueCount() }}
+            </span>
+          }
+        </button>
+        <button
+          mat-stroked-button
           class="merge-duplicates-btn"
           (click)="openMergeDialog()"
           aria-label="Merge duplicate food items"
@@ -210,17 +225,66 @@
                 type="button"
                 data-testid="food-catalog-clear-selection"
                 (click)="clearSelection()"
-                [disabled]="isBulkDeleting()"
+                [disabled]="isBulkDeleting() || isBulkUpdating()"
               >
                 Clear
               </button>
+              @if (selectedCount() >= 2) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  data-testid="food-catalog-merge-selected"
+                  (click)="mergeSelectedItems()"
+                  [disabled]="isBulkDeleting() || isBulkUpdating()"
+                >
+                  <mat-icon>call_merge</mat-icon>
+                  <span>Merge ({{ selectedCount() }})</span>
+                </button>
+              }
+              <button
+                mat-stroked-button
+                type="button"
+                [matMenuTriggerFor]="bulkCategoryMenu"
+                data-testid="food-catalog-bulk-category-btn"
+                [disabled]="isBulkDeleting() || isBulkUpdating()"
+              >
+                <mat-icon>category</mat-icon>
+                <span>Set Category</span>
+              </button>
+              <mat-menu #bulkCategoryMenu="matMenu">
+                @for (cat of categoryOptions; track cat.value) {
+                  <button mat-menu-item type="button" (click)="bulkSetCategory(cat.value)">
+                    <span>{{ cat.label }}</span>
+                  </button>
+                }
+              </mat-menu>
+              <button
+                mat-stroked-button
+                type="button"
+                [matMenuTriggerFor]="bulkStapleMenu"
+                data-testid="food-catalog-bulk-staple-btn"
+                [disabled]="isBulkDeleting() || isBulkUpdating()"
+              >
+                <mat-icon>star</mat-icon>
+                <span>Pantry Staple</span>
+              </button>
+              <mat-menu #bulkStapleMenu="matMenu">
+                <button mat-menu-item type="button" (click)="bulkSetPantryStaple(true)">
+                  <mat-icon>star</mat-icon>
+                  <span>Mark as Pantry Staple</span>
+                </button>
+                <button mat-menu-item type="button" (click)="bulkSetPantryStaple(false)">
+                  <mat-icon>star_border</mat-icon>
+                  <span>Unmark Pantry Staple</span>
+                </button>
+              </mat-menu>
               <button
                 mat-flat-button
                 type="button"
                 class="delete-selected-btn"
                 data-testid="food-catalog-delete-selected"
                 (click)="deleteSelectedItems()"
-                [disabled]="isBulkDeleting()"
+                [disabled]="isBulkDeleting() || isBulkUpdating()"
                 [attr.aria-label]="'Delete ' + selectedCount() + ' selected food items'"
               >
                 @if (isBulkDeleting()) {
@@ -260,9 +324,23 @@
                 }
                 <div class="name-block">
                   <h3 class="item-name">{{ item.name }}</h3>
-                  <span class="item-category" data-testid="food-item-category">
-                    {{ categoryLabel(item.category) }}
-                  </span>
+                  <div class="item-badges-line">
+                    <span class="item-category" data-testid="food-item-category">
+                      {{ categoryLabel(item.category) }}
+                    </span>
+                    @if (item.parentFoodItemName) {
+                      <span class="item-family-chip" data-testid="food-item-parent-chip">
+                        <mat-icon aria-hidden="true">shopping_bag</mat-icon>
+                        <span>Shop as: {{ item.parentFoodItemName }}</span>
+                      </span>
+                    }
+                    @if ((item.childCount ?? 0) > 0) {
+                      <span class="item-variants-chip" data-testid="food-item-variants-chip">
+                        {{ item.childCount }}
+                        {{ item.childCount === 1 ? 'variant' : 'variants' }}
+                      </span>
+                    }
+                  </div>
                 </div>
 
                 <!-- Pantry Staple Button -->

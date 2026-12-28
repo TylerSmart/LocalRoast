@@ -601,4 +601,103 @@ public sealed class ShoppingListsIntegrationTests
         Assert.IsNotNull(reloaded);
         Assert.AreEqual(2, reloaded.ActiveItems.Count);
     }
+
+    [TestMethod]
+    public async Task PreviewRecipe_ExcludeKeys_CategoryOverride_AndFrequentItems_RoundTrip()
+    {
+        await RegisterAndAuthenticateAsync(_client, "wave1shop@example.com", "Wave One Shop");
+
+        var listRes = await _client.PostAsJsonAsync(
+            "/api/shopping-lists",
+            new CreateShoppingListRequest("Wave 1 Market")
+        );
+        Assert.AreEqual(HttpStatusCode.Created, listRes.StatusCode);
+        var list = await listRes.Content.ReadFromJsonAsync<ShoppingListDetailDto>();
+        Assert.IsNotNull(list);
+
+        // 1. Add manual item with CategoryOverride
+        var addRes = await _client.PostAsJsonAsync(
+            $"/api/shopping-lists/{list.Id}/items",
+            new CreateShoppingListItemRequest(
+                "Sparkling Water",
+                2m,
+                null,
+                MeasurementUnit.Can,
+                CategoryOverride: FoodCategory.Beverages
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.Created, addRes.StatusCode);
+        var added = await addRes.Content.ReadFromJsonAsync<ShoppingListItemDto>();
+        Assert.IsNotNull(added);
+        Assert.AreEqual(FoodCategory.Beverages, added.CategoryOverride);
+
+        // 2. Frequent items returns Sparkling Water
+        var freqRes = await _client.GetAsync("/api/shopping-lists/frequent-items");
+        Assert.AreEqual(HttpStatusCode.OK, freqRes.StatusCode);
+        var freq = await freqRes.Content.ReadFromJsonAsync<List<FrequentShoppingItemDto>>();
+        Assert.IsNotNull(freq);
+        Assert.IsTrue(freq.Any(f => f.DisplayName == "Sparkling Water"));
+
+        // 3. Create recipe with 2 ingredients, preview, exclude 1 key
+        var recipeRes = await _client.PostAsJsonAsync(
+            "/api/recipes",
+            new UpsertRecipeRequest(
+                Title: "Selective Skillet",
+                BaseServings: 4m,
+                Ingredients:
+                [
+                    new RecipeIngredientInput(
+                        DisplayName: "Russet Potato",
+                        Quantity: 2m,
+                        Unit: MeasurementUnit.Whole
+                    ),
+                    new RecipeIngredientInput(
+                        DisplayName: "Scallions",
+                        Quantity: 1m,
+                        Unit: MeasurementUnit.Bunch
+                    ),
+                ]
+            )
+        );
+        Assert.AreEqual(HttpStatusCode.Created, recipeRes.StatusCode);
+        var recipe = await recipeRes.Content.ReadFromJsonAsync<RecipeDetailDto>();
+        Assert.IsNotNull(recipe);
+
+        var previewReq = new AddRecipeToShoppingListRequest(
+            RecipeId: recipe.Id,
+            TargetServings: 4m,
+            IncludeSubRecipes: true,
+            IncludeOptionalIngredients: true
+        );
+        var previewRes = await _client.PostAsJsonAsync(
+            $"/api/shopping-lists/{list.Id}/preview-recipe",
+            previewReq
+        );
+        Assert.AreEqual(HttpStatusCode.OK, previewRes.StatusCode);
+        var preview =
+            await previewRes.Content.ReadFromJsonAsync<ShoppingListGenerationPreviewDto>();
+        Assert.IsNotNull(preview);
+        Assert.AreEqual(2, preview.ActiveCandidateItems.Count);
+        var scallionCandidate = preview.ActiveCandidateItems.Single(c =>
+            c.DisplayName.Contains("Scallion", StringComparison.OrdinalIgnoreCase)
+        );
+
+        var generateRes = await _client.PostAsJsonAsync(
+            $"/api/shopping-lists/{list.Id}/generate/recipe",
+            previewReq with
+            {
+                ExcludeConsolidationKeys = [scallionCandidate.ConsolidationKey],
+            }
+        );
+        Assert.AreEqual(HttpStatusCode.OK, generateRes.StatusCode);
+        var generated =
+            await generateRes.Content.ReadFromJsonAsync<ShoppingListGenerationResultDto>();
+        Assert.IsNotNull(generated);
+        Assert.IsTrue(
+            generated.ShoppingList.ActiveItems.Any(i => i.DisplayName.Contains("Potato"))
+        );
+        Assert.IsFalse(
+            generated.ShoppingList.ActiveItems.Any(i => i.DisplayName.Contains("Scallion"))
+        );
+    }
 }

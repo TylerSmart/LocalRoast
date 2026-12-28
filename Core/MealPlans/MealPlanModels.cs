@@ -31,7 +31,9 @@ public sealed record MealPlanEntryDto(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    DateTimeOffset? CompletedAt = null,
+    Guid? CookLogId = null
 );
 
 public sealed record MealPlanDayDto(
@@ -44,14 +46,16 @@ public sealed record MealPlanWeekDto(
     DateOnly WeekStartDate,
     DateOnly WeekEndDate,
     IReadOnlyList<MealPlanDayDto> Days,
-    IReadOnlyList<MealPlanEntryDto> OnDeckEntries
+    IReadOnlyList<MealPlanEntryDto> OnDeckEntries,
+    IReadOnlyList<MealPlanEntryDto>? CarryoverOnDeckEntries = null
 );
 
 public sealed record MealPlanRangeResponseDto(
     DateOnly StartDate,
     DateOnly EndDate,
     IReadOnlyList<MealPlanEntryDto> ScheduledEntries,
-    IReadOnlyList<MealPlanEntryDto> OnDeckEntries
+    IReadOnlyList<MealPlanEntryDto> OnDeckEntries,
+    IReadOnlyList<MealPlanEntryDto>? CarryoverOnDeckEntries = null
 );
 
 public sealed record CreateMealPlanEntryRequest(
@@ -98,3 +102,23 @@ public sealed record ApplyDraftMealPlanRequest(
     DateOnly WeekStartDate,
     [Required, MinLength(1)] IReadOnlyList<CreateMealPlanEntryRequest> Entries
 );
+
+public sealed record RolloverOnDeckRequest(
+    DateOnly TargetWeekStartDate,
+    IReadOnlyList<Guid>? EntryIds = null
+);
+
+public sealed record RolloverOnDeckResultDto(int MovedCount);
+
+public sealed record SetMealPlanEntryCompletionRequest(bool IsCompleted, Guid? CookLogId = null);
+
+public sealed record PrepCueItemDto(
+    Guid MealPlanEntryId,
+    Guid RecipeId,
+    string RecipeTitle,
+    DateOnly ScheduledDate,
+    MealSlot Slot,
+    IReadOnlyList<string> Cues
+);
+
+public sealed record UpcomingPrepCuesDto(DateOnly TargetDate, IReadOnlyList<PrepCueItemDto> Items);

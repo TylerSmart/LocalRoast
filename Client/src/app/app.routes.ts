@@ -138,6 +138,14 @@ export const routes: Routes = [
         title: 'LocalRoast | Matcher',
       },
       {
+        path: 'journal',
+        loadComponent: () =>
+          import('./features/recipes/cook-journal/cook-journal.component').then(
+            (m) => m.CookJournalComponent,
+          ),
+        title: 'LocalRoast | Cook Journal',
+      },
+      {
         path: 'catalog',
         loadComponent: () =>
           import('./features/food-catalog/food-catalog/food-catalog.component').then(

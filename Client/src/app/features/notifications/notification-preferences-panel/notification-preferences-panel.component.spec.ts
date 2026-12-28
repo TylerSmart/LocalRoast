@@ -16,6 +16,8 @@ describe('NotificationPreferencesPanelComponent', () => {
         notifyOnRecipeReviewNeeded: true,
         notifyOnRecipeImportFailed: true,
         notifyOnSystem: true,
+        notifyOnPrepReminder: false,
+        prepReminderLocalHour: 18,
         enableWebPush: true,
         quietHoursStartUtc: null,
         quietHoursEndUtc: null,

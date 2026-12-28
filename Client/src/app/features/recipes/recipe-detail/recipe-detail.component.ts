@@ -25,6 +25,7 @@ import {
   RecipeDetailDto,
   RecipeIngredientDto,
   RecipeStepDto,
+  SimilarRecipeDto,
   SubRecipePreviewDto,
   UnitSystem,
 } from '../../../core/models/recipe.models';
@@ -32,6 +33,7 @@ import { RecipeService } from '../../../core/services/recipe/recipe.service';
 import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { AiKitchenHelperService } from '../../../core/services/ai-helpers/ai-kitchen-helper.service';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { KitchenTimerService } from '../../../core/services/kitchen-timer/kitchen-timer.service';
 import { FoodItemDto } from '../../../core/models/food-catalog.models';
 import {
   FoodItemDialogComponent,
@@ -44,8 +46,14 @@ import {
   formatIngredientReplacement,
   formatMinutes,
   scaleIngredient,
+  scaleYieldDisplay,
   stripOuterParentheses,
 } from '../../../core/utils/culinary-math';
+import {
+  calculatePanScaling,
+  detectBakingPanInRecipe,
+} from '../../../core/utils/kitchen-converter';
+import { BAKING_PANS } from '../../../core/utils/kitchen-reference-data';
 import { formatIngredientUseLines, ingredientUses } from '../../../core/utils/step-instruction';
 import {
   parseEnumParam,
@@ -132,6 +140,7 @@ export class RecipeDetailComponent implements OnInit {
   private readonly recipeService = inject(RecipeService);
   private readonly ingestionService = inject(IngestionService);
   private readonly foodCatalogService = inject(FoodCatalogService);
+  protected readonly kitchenTimerService = inject(KitchenTimerService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly authService = inject(AuthService);
@@ -156,6 +165,7 @@ export class RecipeDetailComponent implements OnInit {
   }
 
   protected readonly recipe = signal<RecipeDetailDto | null>(null);
+  protected readonly similarRecipes = signal<SimilarRecipeDto[]>([]);
   protected readonly isLoading = signal<boolean>(true);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -163,6 +173,15 @@ export class RecipeDetailComponent implements OnInit {
   protected readonly targetServings = signal<number>(4);
   protected readonly targetSystem = signal<UnitSystem>('Original');
   protected readonly checkedIngredients = signal<Record<string, boolean>>({});
+  protected readonly isEditingServings = signal<boolean>(false);
+  protected readonly servingsInputDraft = signal<string>('');
+  protected readonly showReverseScalePanel = signal<boolean>(false);
+  protected readonly reverseScaleIngredientId = signal<string>('');
+  protected readonly reverseScaleAvailableQty = signal<number | null>(null);
+  protected readonly targetBakingPanId = signal<string | null>(null);
+  protected readonly isForking = signal<boolean>(false);
+  protected readonly isPromotingCover = signal<boolean>(false);
+  protected readonly bakingPans = BAKING_PANS;
   protected readonly isUploadingAttachment = signal<boolean>(false);
   protected readonly isRerunningIngestion = signal<boolean>(false);
   protected readonly isQueueingRefinement = signal<boolean>(false);
@@ -224,6 +243,40 @@ export class RecipeDetailComponent implements OnInit {
       return 1;
     }
     return this.targetServings() / r.baseServings;
+  });
+
+  protected readonly scaledYieldDisplay = computed(() =>
+    scaleYieldDisplay(this.recipe()?.yieldDisplay, this.scaleFactor(), this.targetSystem()),
+  );
+
+  protected readonly reverseScalableIngredients = computed(() =>
+    (this.recipe()?.ingredients ?? []).filter((ing) => ing.quantity != null && ing.quantity > 0),
+  );
+
+  protected readonly selectedReverseScaleIngredient = computed(() => {
+    const list = this.reverseScalableIngredients();
+    const id = this.reverseScaleIngredientId();
+    return list.find((i) => i.id === id) ?? list[0] ?? null;
+  });
+
+  protected readonly detectedBakingPan = computed(() => {
+    const r = this.recipe();
+    if (!r) return null;
+    return detectBakingPanInRecipe({
+      title: r.title,
+      yieldDisplay: r.yieldDisplay,
+      notes: r.storageReheatNotes,
+      stepInstructions: r.steps.map((s) => s.instruction),
+    });
+  });
+
+  protected readonly panScalingPreview = computed(() => {
+    const src = this.detectedBakingPan();
+    const dst = this.targetBakingPanId();
+    if (!src || !dst || src.id === dst) {
+      return null;
+    }
+    return calculatePanScaling(src.id, dst);
   });
   protected readonly measurementPreferences = signal<Record<string, boolean>>({});
 
@@ -439,6 +492,7 @@ export class RecipeDetailComponent implements OnInit {
     this.stopRefinementPolling();
     this.isLoading.set(true);
     this.errorMessage.set(null);
+    this.similarRecipes.set([]);
 
     this.recipeService.getRecipeById(id).subscribe({
       next: (detail) => {
@@ -446,6 +500,7 @@ export class RecipeDetailComponent implements OnInit {
         this.restoreStateFromQueryParams(detail);
         this.title.setTitle(`LocalRoast | ${detail.title}`);
         this.isLoading.set(false);
+        this.loadSimilarRecipes(detail.id);
         if (detail.refinementStatus === 'Queued' || detail.refinementStatus === 'Running') {
           this.startRefinementPolling(detail.id);
         }
@@ -455,6 +510,19 @@ export class RecipeDetailComponent implements OnInit {
         this.errorMessage.set(
           err?.error?.detail || err?.error?.title || 'Failed to load recipe details.',
         );
+      },
+    });
+  }
+
+  private loadSimilarRecipes(recipeId: string): void {
+    this.recipeService.getSimilarRecipes?.(recipeId, 6)?.subscribe({
+      next: (similar) => {
+        if (this.recipe()?.id === recipeId) {
+          this.similarRecipes.set(similar ?? []);
+        }
+      },
+      error: () => {
+        // Non-blocking supplementary strip
       },
     });
   }
@@ -635,17 +703,95 @@ export class RecipeDetailComponent implements OnInit {
   setMultiplier(mult: number): void {
     const r = this.recipe();
     if (r) {
-      this.targetServings.set(Math.max(0.5, Math.round(r.baseServings * mult * 2) / 2));
+      const next = Math.max(0.25, Math.min(999, Math.round(r.baseServings * mult * 100) / 100));
+      this.targetServings.set(next);
       this.syncQueryParams();
     }
   }
 
   adjustServings(delta: number): void {
     this.targetServings.update((curr) => {
-      const next = curr + delta;
-      return next >= 0.5 ? next : curr;
+      const stepDelta = curr <= 1 && delta < 0 ? Math.max(-0.5, delta) : delta;
+      const next = Math.round((curr + stepDelta) * 100) / 100;
+      if (next < 0.25) {
+        return curr <= 0.25 ? curr : 0.25;
+      }
+      return Math.min(999, next);
     });
     this.syncQueryParams();
+  }
+
+  beginEditServings(): void {
+    this.servingsInputDraft.set(String(this.targetServings()));
+    this.isEditingServings.set(true);
+  }
+
+  commitEditServings(): void {
+    if (!this.isEditingServings()) return;
+    this.isEditingServings.set(false);
+    const parsed = Number.parseFloat(this.servingsInputDraft());
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const clamped = Math.max(0.25, Math.min(999, Math.round(parsed * 100) / 100));
+      this.targetServings.set(clamped);
+      this.syncQueryParams();
+    }
+  }
+
+  cancelEditServings(): void {
+    this.isEditingServings.set(false);
+  }
+
+  toggleReverseScalePanel(): void {
+    this.showReverseScalePanel.update((v) => !v);
+    if (this.showReverseScalePanel() && !this.reverseScaleIngredientId()) {
+      const first = this.reverseScalableIngredients()[0];
+      if (first) {
+        this.reverseScaleIngredientId.set(first.id);
+        this.reverseScaleAvailableQty.set(first.quantity ?? null);
+      }
+    }
+  }
+
+  onReverseIngredientChanged(id: string): void {
+    this.reverseScaleIngredientId.set(id);
+    const ing = this.reverseScalableIngredients().find((i) => i.id === id);
+    if (ing?.quantity != null) {
+      this.reverseScaleAvailableQty.set(ing.quantity);
+    }
+  }
+
+  applyReverseScale(): void {
+    const r = this.recipe();
+    const ing = this.selectedReverseScaleIngredient();
+    const qty = this.reverseScaleAvailableQty();
+    if (!r || !ing || !ing.quantity || ing.quantity <= 0 || qty == null || qty <= 0) {
+      return;
+    }
+    const factor = qty / ing.quantity;
+    const nextServings = Math.max(
+      0.25,
+      Math.min(999, Math.round(r.baseServings * factor * 100) / 100),
+    );
+    this.targetServings.set(nextServings);
+    this.showReverseScalePanel.set(false);
+    this.syncQueryParams();
+  }
+
+  applyPanScaling(): void {
+    const r = this.recipe();
+    const preview = this.panScalingPreview();
+    if (!r || !preview) return;
+    const next = Math.max(
+      0.25,
+      Math.min(999, Math.round(r.baseServings * preview.recommendedMultiplier * 100) / 100),
+    );
+    this.targetServings.set(next);
+    this.syncQueryParams();
+    this.snackBar.open(
+      `Scaled recipe ${preview.recommendedMultiplier}x for ${preview.toPan.label}.`,
+      'Close',
+      { duration: 3000 },
+    );
   }
 
   setUnitSystem(system: UnitSystem): void {
@@ -737,6 +883,54 @@ export class RecipeDetailComponent implements OnInit {
 
   formatTimerDuration(seconds: number): string {
     return formatDuration(seconds);
+  }
+
+  startStepTimer(
+    timer: { durationSeconds: number; label: string },
+    stepNumber: number | null,
+    subRecipe?: SubRecipePreviewDto,
+  ): void {
+    const r = subRecipe ?? this.recipe();
+    if (!r) return;
+    const label = shouldShowTimerLabel(timer.label)
+      ? timer.label
+      : stepNumber
+        ? `Step ${stepNumber} timer`
+        : 'Kitchen Timer';
+    this.kitchenTimerService.startTimer(r.id, r.title, label, timer.durationSeconds, stepNumber);
+    this.snackBar.open(
+      `Started ${formatDuration(timer.durationSeconds)} timer: ${label}`,
+      'Close',
+      { duration: 2500 },
+    );
+  }
+
+  startInlineTimer(
+    evt: { label: string; durationSeconds: number },
+    stepNumber: number | null,
+    subRecipe?: SubRecipePreviewDto,
+  ): void {
+    this.startStepTimer(
+      { label: evt.label, durationSeconds: evt.durationSeconds },
+      stepNumber,
+      subRecipe,
+    );
+  }
+
+  subRecipeScaledFactor(
+    parentIngredient: RecipeIngredientDto,
+    subRecipe: SubRecipePreviewDto,
+  ): number {
+    return this.scaleFactor() * computeSubRecipeBatchMultiplier(parentIngredient, subRecipe);
+  }
+
+  subRecipeCookServings(
+    parentIngredient: RecipeIngredientDto,
+    subRecipe: SubRecipePreviewDto,
+  ): number {
+    const base = subRecipe.baseServings > 0 ? subRecipe.baseServings : 1;
+    const factor = this.subRecipeScaledFactor(parentIngredient, subRecipe);
+    return Math.max(0.5, Math.round(base * factor * 2) / 2);
   }
 
   protected readonly shouldShowTimerLabel = shouldShowTimerLabel;
@@ -1082,5 +1276,66 @@ export class RecipeDetailComponent implements OnInit {
 
   closePhotoLightbox(): void {
     this.previewPhotoUrl.set(null);
+  }
+
+  forkRecipe(): void {
+    const r = this.recipe();
+    if (!r || this.isForking()) {
+      return;
+    }
+    this.isForking.set(true);
+    this.recipeService.forkRecipe(r.id).subscribe({
+      next: (forked) => {
+        this.isForking.set(false);
+        const snack = this.snackBar.open(`Created variation "${forked.title}"`, 'Edit', {
+          duration: 4500,
+        });
+        snack?.onAction()?.subscribe(() => {
+          void this.router.navigate(['/recipes', forked.id, 'edit']);
+        });
+        void this.router.navigate(['/recipes', forked.id]);
+      },
+      error: (err: { error?: { detail?: string; title?: string } }) => {
+        this.isForking.set(false);
+        this.snackBar.open(
+          err?.error?.detail || err?.error?.title || 'Failed to fork recipe variation.',
+          'Close',
+          { duration: 4000 },
+        );
+      },
+    });
+  }
+
+  promoteCookLogPhoto(cookLogId: string): void {
+    const r = this.recipe();
+    if (!r || this.isPromotingCover()) {
+      return;
+    }
+    this.isPromotingCover.set(true);
+    this.recipeService.promoteCookLogPhotoToCover(r.id, cookLogId).subscribe({
+      next: (updated) => {
+        this.isPromotingCover.set(false);
+        this.recipe.update((curr) =>
+          curr
+            ? {
+                ...curr,
+                coverImagePath: updated.coverImagePath,
+                thumbnailImagePath: updated.thumbnailImagePath,
+              }
+            : curr,
+        );
+        this.snackBar.open('Updated recipe cover photo from cook log.', 'Close', {
+          duration: 3000,
+        });
+      },
+      error: (err: { error?: { detail?: string; title?: string } }) => {
+        this.isPromotingCover.set(false);
+        this.snackBar.open(
+          err?.error?.detail || err?.error?.title || 'Failed to update recipe cover photo.',
+          'Close',
+          { duration: 4000 },
+        );
+      },
+    });
   }
 }

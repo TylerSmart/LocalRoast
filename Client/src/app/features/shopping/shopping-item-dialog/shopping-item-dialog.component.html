@@ -78,6 +78,18 @@
     }
 
     <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+      <mat-label>Shopping Category</mat-label>
+      <mat-select formControlName="categoryOverride">
+        <mat-option [value]="null">
+          Auto{{ data.item?.category ? ' (' + foodCategoryLabel(data.item!.category) + ')' : '' }}
+        </mat-option>
+        @for (opt of categoryOptions; track opt.value) {
+          <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
       <mat-label>Notes</mat-label>
       <input matInput formControlName="notes" placeholder="e.g., Ripe, organic, brand preference" />
     </mat-form-field>

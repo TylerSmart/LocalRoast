@@ -70,6 +70,21 @@
     background: color-mix(in srgb, var(--mat-sys-primary-container) 38%, var(--mat-sys-surface));
     border: 1px dashed color-mix(in srgb, var(--mat-sys-primary) 55%, transparent);
     color: var(--mat-sys-primary);
+
+    &.is-interactive {
+      cursor: pointer;
+      transition:
+        background-color 140ms ease,
+        box-shadow 140ms ease;
+
+      &:hover,
+      &:focus-visible {
+        outline: none;
+        background: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
+        box-shadow: 0 0 0 2px var(--mat-sys-primary);
+      }
+    }
   }
 
   &.is-dimension,

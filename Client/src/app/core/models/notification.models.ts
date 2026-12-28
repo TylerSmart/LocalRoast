@@ -1,4 +1,4 @@
-export type NotificationType = 0 | 1 | 2 | 3 | 4;
+export type NotificationType = 0 | 1 | 2 | 3 | 4 | 5;
 
 export const NotificationTypes = {
   General: 0 as NotificationType,
@@ -6,6 +6,7 @@ export const NotificationTypes = {
   RecipeReviewNeeded: 2 as NotificationType,
   RecipeImportFailed: 3 as NotificationType,
   System: 4 as NotificationType,
+  PrepReminder: 5 as NotificationType,
 } as const;
 
 export interface UserNotificationDto {
@@ -38,6 +39,8 @@ export interface UserNotificationPreferenceDto {
   readonly quietHoursStartUtc: number | null;
   readonly quietHoursEndUtc: number | null;
   readonly timeZoneId?: string | null;
+  readonly notifyOnPrepReminder?: boolean;
+  readonly prepReminderLocalHour?: number | null;
 }
 
 export type UpdateNotificationPreferencesRequest = UserNotificationPreferenceDto;

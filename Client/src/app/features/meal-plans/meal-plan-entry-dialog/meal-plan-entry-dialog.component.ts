@@ -43,6 +43,7 @@ export interface MealPlanEntryDialogData {
   initialIsOnDeck?: boolean;
   initialWeekStartDate?: string;
   initialEntryType?: MealPlanEntryType;
+  initialSourceMealPlanEntryId?: string | null;
   preselectedRecipe?: {
     id: string;
     title: string;
@@ -203,6 +204,11 @@ export class MealPlanEntryDialogComponent implements OnInit {
         targetServings:
           this.data.initialTargetServings ?? this.data.preselectedRecipe?.baseServings ?? 4,
       });
+
+      if (initialEntryType === 'Leftovers' && this.data.initialSourceMealPlanEntryId) {
+        this.form.patchValue({ sourceMealPlanEntryId: this.data.initialSourceMealPlanEntryId });
+        this.onLeftoverSourceSelected(this.data.initialSourceMealPlanEntryId);
+      }
     }
   }
 

@@ -31,12 +31,14 @@ export interface CollectionDto {
   sortOrder: number;
   isSystemSeeded: boolean;
   recipeCount: number;
+  isPinned?: boolean;
 }
 
 export interface UpsertCollectionRequest {
   name: string;
   description?: string | null;
   sortOrder?: number;
+  isPinned?: boolean;
 }
 
 export interface TagDto {
@@ -59,6 +61,7 @@ export interface RecipeCollectionBadgeDto {
   id: string;
   name: string;
   slug: string;
+  isPinned?: boolean;
 }
 
 export interface RecipeTagBadgeDto {

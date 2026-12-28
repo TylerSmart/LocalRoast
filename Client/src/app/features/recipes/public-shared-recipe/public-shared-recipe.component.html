@@ -87,6 +87,22 @@
 
       @if (recipe()) {
         <button
+          type="button"
+          mat-stroked-button
+          class="wake-lock-btn compact-btn"
+          [class.is-active]="wakeLockService.status() === 'active'"
+          data-testid="public-wake-lock-toggle"
+          (click)="toggleWakeLock()"
+          [attr.aria-pressed]="wakeLockService.status() === 'active'"
+          aria-label="Keep screen awake while cooking"
+        >
+          <mat-icon>{{
+            wakeLockService.status() === 'active' ? 'screen_lock_portrait' : 'screen_lock_rotation'
+          }}</mat-icon>
+          <span>{{ wakeLockService.status() === 'active' ? 'Screen Awake' : 'Keep Awake' }}</span>
+        </button>
+
+        <button
           mat-stroked-button
           class="print-btn compact-btn"
           (click)="printRecipe()"

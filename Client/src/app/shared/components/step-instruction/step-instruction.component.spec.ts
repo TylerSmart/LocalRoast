@@ -102,4 +102,23 @@ describe('StepInstructionComponent', () => {
     expect(hovered).toEqual(['ing-eggs', null]);
     expect(selected).toEqual(['ing-eggs']);
   });
+
+  it('emits timerSelect when interactiveTimers is true and timer chip is clicked', () => {
+    fixture.componentRef.setInput('step', {
+      instruction: 'Simmer for ||{"type":"timer","seconds":420,"label":"Simmer Sauce"}||.',
+    });
+    fixture.componentRef.setInput('interactiveTimers', true);
+    fixture.detectChanges();
+
+    const selectedTimers: { label: string; durationSeconds: number }[] = [];
+    fixture.componentInstance.timerSelect.subscribe((evt) => selectedTimers.push(evt));
+
+    const timerChip = fixture.nativeElement.querySelector(
+      '.fixed-amount.is-timer.is-interactive',
+    ) as HTMLElement;
+    expect(timerChip).toBeTruthy();
+    timerChip.click();
+
+    expect(selectedTimers).toEqual([{ label: 'Simmer Sauce', durationSeconds: 420 }]);
+  });
 });

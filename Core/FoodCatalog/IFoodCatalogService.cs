@@ -59,4 +59,22 @@ public interface IFoodCatalogService
         Guid foodItemId,
         CancellationToken cancellationToken = default
     );
+
+    Task<FoodCatalogHygieneSummaryDto> GetHygieneSummaryAsync(
+        CancellationToken cancellationToken = default
+    );
+
+    Task<IReadOnlyList<FoodCatalogDuplicateCandidateDto>> GetDuplicateCandidatesAsync(
+        int limit = 50,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<BulkUpdateFoodItemsResultDto> BulkUpdateFoodItemsAsync(
+        BulkUpdateFoodItemsRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<BulkDeleteFoodItemsResultDto> PurgeUnusedFoodItemsAsync(
+        CancellationToken cancellationToken = default
+    );
 }

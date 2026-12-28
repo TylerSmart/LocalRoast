@@ -17,24 +17,30 @@ public static class McpToolResultHelper
         Converters = { new JsonStringEnumConverter() },
     };
 
+    public static IDisposable? BeginUserScope(ClaimsPrincipal? user)
+    {
+        string? userId =
+            user?.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user?.FindFirst("sub")?.Value;
+
+        return !string.IsNullOrWhiteSpace(userId)
+            ? McpUserContextAccessor.BeginScope(userId)
+            : null;
+    }
+
+    public static string SerializeJson(object? payload) =>
+        payload is null ? "{}" : JsonSerializer.Serialize(payload, JsonOptions);
+
     public static async Task<CallToolResult> ExecuteAsync(
         ClaimsPrincipal? user,
         Func<Task<object?>> action
     )
     {
-        string? userId =
-            user?.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user?.FindFirst("sub")?.Value;
-
-        IDisposable? scope = null;
-        if (!string.IsNullOrWhiteSpace(userId))
-        {
-            scope = McpUserContextAccessor.BeginScope(userId);
-        }
+        using var scope = BeginUserScope(user);
 
         try
         {
             var payload = await action();
-            var json = payload is null ? "{}" : JsonSerializer.Serialize(payload, JsonOptions);
+            var json = SerializeJson(payload);
             return new CallToolResult
             {
                 IsError = false,
@@ -60,10 +66,6 @@ public static class McpToolResultHelper
         catch (Exception ex)
         {
             return Error($"An error occurred executing the tool: {ex.Message}");
-        }
-        finally
-        {
-            scope?.Dispose();
         }
     }
 

@@ -24,6 +24,12 @@ public sealed class Recipe : IAuditable
 
     public int? TotalTimeMinutes { get; set; }
 
+    public int? ActiveTimeMinutes { get; set; }
+
+    public int? PassiveTimeMinutes { get; set; }
+
+    public string? StorageReheatNotes { get; set; }
+
     public RecipeDifficulty? Difficulty { get; set; }
 
     public string? SourceUrl { get; set; }
@@ -59,6 +65,8 @@ public sealed class Recipe : IAuditable
 
     public int RatingCount { get; set; }
 
+    public Guid? ParentRecipeId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string CreatedBy { get; set; } = "System";
@@ -66,6 +74,10 @@ public sealed class Recipe : IAuditable
     public DateTimeOffset ModifiedAt { get; set; }
 
     public string ModifiedBy { get; set; } = "System";
+
+    public Recipe? ParentRecipe { get; set; }
+
+    public ICollection<Recipe> ChildVariations { get; set; } = new List<Recipe>();
 
     public ICollection<RecipeIngredient> Ingredients { get; set; } = new List<RecipeIngredient>();
 

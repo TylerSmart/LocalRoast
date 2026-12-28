@@ -597,4 +597,113 @@ describe('ShoppingWorkspaceComponent', () => {
       expect(restored['groupByCategory']()).toBe(false);
     });
   });
+
+  describe('Wave 1 reliability, smart quick-add, and staples', () => {
+    it('parses quantity and unit in Smart Quick-Add into structured request', async () => {
+      mockShoppingService.addItem.mockReturnValue(
+        of({
+          ...mockActiveItem,
+          id: 'item-new',
+          displayName: 'chicken breast',
+          quantity: 2,
+          unit: 'Lb',
+        }),
+      );
+
+      component['quickAddName'].set('2 lb chicken breast');
+      component.onQuickAddSubmit();
+
+      expect(mockShoppingService.addItem).toHaveBeenCalledWith(
+        'list-1',
+        expect.objectContaining({
+          displayName: 'chicken breast',
+          quantity: 2,
+          unit: 'Lb',
+        }),
+      );
+    });
+
+    it('rolls back only the failed single item check-off without clobbering concurrent toggles', () => {
+      const milk: ShoppingListItemDto = { ...mockActiveItem, id: 'item-milk', displayName: 'Milk' };
+      const eggs: ShoppingListItemDto = { ...mockActiveItem, id: 'item-eggs', displayName: 'Eggs' };
+      component['activeList'].set({
+        ...mockDetail,
+        activeItems: [milk, eggs],
+        checkedItems: [],
+      });
+
+      const subjMilk = new Subject<ShoppingListItemDto>();
+      const subjEggs = new Subject<ShoppingListItemDto>();
+      mockShoppingService.setItemChecked.mockImplementation((_listId, itemId) =>
+        itemId === 'item-milk' ? subjMilk : subjEggs,
+      );
+
+      component.toggleItemChecked(milk, true);
+      component.toggleItemChecked(eggs, true);
+      expect(component['activeList']()?.activeItems.length).toBe(0);
+
+      // Milk fails with non-network 400 -> rolls back Milk, Eggs stays checked!
+      subjMilk.error({ status: 400, error: { detail: 'Validation error' } });
+      subjEggs.next({ ...eggs, isChecked: true });
+      subjEggs.complete();
+
+      const after = component['activeList']()!;
+      expect(after.activeItems.map((i) => i.id)).toEqual(['item-milk']);
+      expect(after.checkedItems.map((i) => i.id)).toEqual(['item-eggs']);
+    });
+
+    it('queues check-off in offline outbox on network failure and flushes when onlineRecovered$', async () => {
+      mockShoppingService.setItemChecked.mockReturnValueOnce(throwError(() => ({ status: 0 })));
+      component.toggleItemChecked(mockActiveItem, true);
+
+      expect(component['outbox'].pendingCount()).toBe(1);
+      expect(component['activeList']()?.checkedItems.some((i) => i.id === 'item-1')).toBe(true);
+
+      mockShoppingService.setItemChecked.mockReturnValue(
+        of({ ...mockActiveItem, isChecked: true }),
+      );
+      component['outbox'].onlineRecovered$.next();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(component['outbox'].pendingCount()).toBe(0);
+    });
+
+    it('toggles Screen Awake wake lock cleanly', () => {
+      const acquireSpy = vi
+        .spyOn(component['wakeLockService'], 'acquire')
+        .mockResolvedValue(undefined);
+      const releaseSpy = vi
+        .spyOn(component['wakeLockService'], 'release')
+        .mockResolvedValue(undefined);
+
+      component.toggleWakeLock();
+      expect(acquireSpy).toHaveBeenCalled();
+
+      vi.spyOn(component['wakeLockService'], 'status').mockReturnValue('active');
+      component.toggleWakeLock();
+      expect(releaseSpy).toHaveBeenCalled();
+    });
+
+    it('adds a frequent staple item with one tap', () => {
+      mockShoppingService.addItem.mockReturnValue(
+        of({ ...mockActiveItem, id: 'item-bread', displayName: 'Sourdough' }),
+      );
+      component.addFrequentStaple({
+        foodItemId: 'fi-bread',
+        displayName: 'Sourdough',
+        category: 'Bakery',
+        occurrenceCount: 4,
+      });
+
+      expect(mockShoppingService.addItem).toHaveBeenCalledWith(
+        'list-1',
+        expect.objectContaining({
+          displayName: 'Sourdough',
+          foodItemId: 'fi-bread',
+          consolidateIfCompatible: true,
+        }),
+      );
+    });
+  });
 });

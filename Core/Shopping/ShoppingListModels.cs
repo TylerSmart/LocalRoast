@@ -50,7 +50,8 @@ public record ShoppingListItemDto(
     IReadOnlyList<ShoppingListItemSourceDto> Sources,
     DateTimeOffset CreatedAt,
     DateTimeOffset ModifiedAt,
-    FoodCategory Category = FoodCategory.Other
+    FoodCategory Category = FoodCategory.Other,
+    FoodCategory? CategoryOverride = null
 );
 
 public record ShoppingListDetailDto(
@@ -83,7 +84,8 @@ public record CreateShoppingListItemRequest(
     [MaxLength(60)] string? CustomUnitName = null,
     Guid? FoodItemId = null,
     [MaxLength(300)] string? Notes = null,
-    bool ConsolidateIfCompatible = true
+    bool ConsolidateIfCompatible = true,
+    FoodCategory? CategoryOverride = null
 );
 
 public record UpdateShoppingListItemRequest(
@@ -93,7 +95,8 @@ public record UpdateShoppingListItemRequest(
     MeasurementUnit? Unit = null,
     [MaxLength(60)] string? CustomUnitName = null,
     [MaxLength(300)] string? Notes = null,
-    bool IsPantryStapleExcluded = false
+    bool IsPantryStapleExcluded = false,
+    FoodCategory? CategoryOverride = null
 );
 
 public record SetShoppingListItemCheckedRequest(bool IsChecked);
@@ -116,7 +119,8 @@ public record GenerateFromMealPlanRequest(
     bool IncludeSubRecipes = true,
     bool IncludeOptionalIngredients = true,
     DuplicateMealPolicy DuplicatePolicy = DuplicateMealPolicy.SkipAlreadyImported,
-    IReadOnlyList<Guid>? PromotePantryFoodItemIds = null
+    IReadOnlyList<Guid>? PromotePantryFoodItemIds = null,
+    IReadOnlyList<string>? ExcludeConsolidationKeys = null
 );
 
 public record CreateAndGenerateFromMealPlanRequest(
@@ -137,7 +141,9 @@ public record ShoppingListCandidateItemDto(
     string FormattedAmount,
     MeasurementDimension Dimension,
     string? Notes,
-    IReadOnlyList<string> SourceLabels
+    IReadOnlyList<string> SourceLabels,
+    string ConsolidationKey = "",
+    FoodCategory Category = FoodCategory.Other
 );
 
 public record ShoppingListGenerationPreviewDto(
@@ -157,8 +163,18 @@ public record AddRecipeToShoppingListRequest(
     decimal? TargetServings = null,
     bool IncludeSubRecipes = true,
     bool IncludeOptionalIngredients = true,
-    IReadOnlyList<Guid>? PromotePantryFoodItemIds = null
+    IReadOnlyList<Guid>? PromotePantryFoodItemIds = null,
+    IReadOnlyList<string>? ExcludeConsolidationKeys = null
 );
+
+public record FrequentShoppingItemDto(
+    Guid? FoodItemId,
+    string DisplayName,
+    FoodCategory Category,
+    int OccurrenceCount
+);
+
+public record RecentPurchasedFoodDto(Guid FoodItemId, string Name, DateTimeOffset LastSeenAt);
 
 public record CreateAndAddRecipeToShoppingListRequest(
     [Required, MaxLength(150)] string Name,

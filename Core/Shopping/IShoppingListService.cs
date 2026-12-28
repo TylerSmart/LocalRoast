@@ -88,6 +88,12 @@ public interface IShoppingListService
         CancellationToken cancellationToken = default
     );
 
+    Task<ShoppingListGenerationPreviewDto?> PreviewAddRecipeIngredientsAsync(
+        Guid shoppingListId,
+        AddRecipeToShoppingListRequest request,
+        CancellationToken cancellationToken = default
+    );
+
     Task<ShoppingListGenerationResultDto?> AddRecipeIngredientsAsync(
         Guid shoppingListId,
         AddRecipeToShoppingListRequest request,
@@ -96,6 +102,16 @@ public interface IShoppingListService
 
     Task<ShoppingListGenerationResultDto> CreateAndAddRecipeIngredientsAsync(
         CreateAndAddRecipeToShoppingListRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<IReadOnlyList<FrequentShoppingItemDto>> GetFrequentItemsAsync(
+        int limit = 12,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<IReadOnlyList<RecentPurchasedFoodDto>> GetRecentPurchasedFoodItemsAsync(
+        int limit = 12,
         CancellationToken cancellationToken = default
     );
 }

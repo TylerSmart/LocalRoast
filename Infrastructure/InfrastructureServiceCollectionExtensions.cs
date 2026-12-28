@@ -1,9 +1,12 @@
 using App.Core.Authentication;
 using App.Core.Ingestion;
+using App.Core.Maintenance;
 using App.Core.Media;
 using App.Core.Push;
 using App.Infrastructure.Authentication;
+using App.Infrastructure.BackgroundServices;
 using App.Infrastructure.Ingestion;
+using App.Infrastructure.Maintenance;
 using App.Infrastructure.Media;
 using App.Infrastructure.Push;
 using Microsoft.Extensions.Configuration;
@@ -49,6 +52,14 @@ public static class InfrastructureServiceCollectionExtensions
             client.Timeout = Timeout.InfiniteTimeSpan;
         });
         services.AddHostedService<IngestionBackgroundWorker>();
+        services.AddHostedService<KitchenTimerPushWorker>();
+        services.AddHostedService<PrepReminderPushWorker>();
+
+        services.Configure<ScheduledBackupOptions>(
+            configuration.GetSection(ScheduledBackupOptions.SectionName)
+        );
+        services.AddSingleton<IScheduledBackupService, ScheduledBackupService>();
+        services.AddHostedService<ScheduledBackupWorker>();
 
         services.Configure<WebPushOptions>(configuration.GetSection(WebPushOptions.SectionName));
         services.AddHttpClient<IWebPushClient, WebPushClient>();

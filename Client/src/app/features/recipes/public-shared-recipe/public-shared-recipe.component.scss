@@ -110,6 +110,16 @@
       align-items: center;
       gap: 0.35rem;
     }
+
+    .wake-lock-btn {
+      border-radius: 9999px;
+
+      &.is-active {
+        background-color: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
+        border-color: var(--mat-sys-primary);
+      }
+    }
   }
 }
 

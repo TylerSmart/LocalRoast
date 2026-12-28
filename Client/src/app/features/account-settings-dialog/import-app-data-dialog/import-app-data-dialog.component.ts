@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +20,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { ImportAppDataBackupResultDto } from '../../../core/models/account.models';
+import {
+  BackupArchivePreviewDto,
+  ImportAppDataBackupResultDto,
+} from '../../../core/models/account.models';
 import { AccountService } from '../../../core/services/account/account.service';
 
 export interface ImportAppDataDialogResult {
@@ -30,6 +34,7 @@ export interface ImportAppDataDialogResult {
 @Component({
   selector: 'app-import-app-data-dialog',
   imports: [
+    DatePipe,
     FormsModule,
     MatDialogTitle,
     MatDialogContent,
@@ -53,6 +58,9 @@ export class ImportAppDataDialogComponent {
   readonly selectedFile = signal<File | null>(null);
   readonly confirmationText = signal<string>('');
   readonly isImporting = signal<boolean>(false);
+  readonly isPreviewing = signal<boolean>(false);
+  readonly preview = signal<BackupArchivePreviewDto | null>(null);
+  readonly previewError = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
   readonly isConfirmed = computed<boolean>(
@@ -143,6 +151,8 @@ export class ImportAppDataDialogComponent {
   }
 
   private applySelectedFile(file: File | null): void {
+    this.preview.set(null);
+    this.previewError.set(null);
     if (!file) {
       this.selectedFile.set(null);
       return;
@@ -162,5 +172,18 @@ export class ImportAppDataDialogComponent {
 
     this.errorMessage.set(null);
     this.selectedFile.set(file);
+    this.isPreviewing.set(true);
+    this.accountService.previewBackup(file).subscribe({
+      next: (dto) => {
+        this.preview.set(dto);
+        this.isPreviewing.set(false);
+      },
+      error: (err: { error?: { detail?: string; title?: string } }) => {
+        this.isPreviewing.set(false);
+        this.previewError.set(
+          err?.error?.detail || err?.error?.title || 'Could not inspect backup archive.',
+        );
+      },
+    });
   }
 }

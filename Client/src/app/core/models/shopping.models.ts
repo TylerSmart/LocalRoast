@@ -56,6 +56,7 @@ export interface ShoppingListItemDto {
   createdAt: string;
   modifiedAt: string;
   category?: FoodCategory;
+  categoryOverride?: FoodCategory | null;
 }
 
 export interface ShoppingListDetailDto {
@@ -89,6 +90,7 @@ export interface CreateShoppingListItemRequest {
   foodItemId?: string | null;
   notes?: string | null;
   consolidateIfCompatible?: boolean;
+  categoryOverride?: FoodCategory | null;
 }
 
 export interface UpdateShoppingListItemRequest {
@@ -99,6 +101,7 @@ export interface UpdateShoppingListItemRequest {
   customUnitName?: string | null;
   notes?: string | null;
   isPantryStapleExcluded?: boolean;
+  categoryOverride?: FoodCategory | null;
 }
 
 export interface SetShoppingListItemCheckedRequest {
@@ -128,6 +131,7 @@ export interface GenerateFromMealPlanRequest {
   includeOptionalIngredients?: boolean;
   duplicatePolicy?: DuplicateMealPolicy;
   promotePantryFoodItemIds?: string[] | null;
+  excludeConsolidationKeys?: string[] | null;
 }
 
 export interface CreateAndGenerateFromMealPlanRequest {
@@ -149,6 +153,8 @@ export interface ShoppingListCandidateItemDto {
   dimension: MeasurementDimension;
   notes?: string | null;
   sourceLabels: string[];
+  consolidationKey?: string;
+  category?: FoodCategory;
 }
 
 export interface ShoppingListGenerationPreviewDto {
@@ -169,6 +175,20 @@ export interface AddRecipeToShoppingListRequest {
   includeSubRecipes?: boolean;
   includeOptionalIngredients?: boolean;
   promotePantryFoodItemIds?: string[] | null;
+  excludeConsolidationKeys?: string[] | null;
+}
+
+export interface FrequentShoppingItemDto {
+  foodItemId?: string | null;
+  displayName: string;
+  category: FoodCategory;
+  occurrenceCount: number;
+}
+
+export interface RecentPurchasedFoodDto {
+  foodItemId: string;
+  name: string;
+  lastSeenAt: string;
 }
 
 export interface CreateAndAddRecipeToShoppingListRequest {

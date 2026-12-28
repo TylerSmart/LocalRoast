@@ -103,6 +103,26 @@
         </div>
       }
 
+      <!-- Recently Bought Strip -->
+      @if (availableRecentPurchasedItems().length > 0) {
+        <div class="suggested-section" data-testid="matcher-recent-bought-chips">
+          <span class="section-label">Recently Bought</span>
+          <div class="suggested-chips">
+            @for (item of availableRecentPurchasedItems(); track item.id) {
+              <button
+                type="button"
+                class="suggestion-pill is-recent"
+                data-testid="matcher-recent-chip"
+                (click)="addFoodItem(item)"
+              >
+                <mat-icon class="pill-icon">shopping_bag</mat-icon>
+                <span class="pill-text">{{ item.name }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
       <!-- Suggested Items -->
       @if (suggestedFoodItems().length > 0) {
         <div class="suggested-section">
@@ -117,6 +137,106 @@
           </div>
         </div>
       }
+
+      <!-- Filters & Sort Toolbar -->
+      <div class="matcher-filters-bar" data-testid="matcher-filters-bar">
+        <div class="matcher-filter-group">
+          <span class="section-label">Sort:</span>
+          <mat-button-toggle-group
+            [value]="sortBy()"
+            [hideSingleSelectionIndicator]="true"
+            (change)="onSortChange($event.value)"
+            data-testid="matcher-sort-toggle"
+            aria-label="Sort matching recipes"
+          >
+            <mat-button-toggle value="MatchedCount">Best Match</mat-button-toggle>
+            <mat-button-toggle value="Readiness">Ready Now</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+
+        <div class="matcher-filter-selects">
+          <select
+            class="matcher-select"
+            data-testid="matcher-max-time-select"
+            [value]="maxTotalTimeMinutes() ?? ''"
+            (change)="onMaxTimeChange($any($event.target).value)"
+            aria-label="Max total time"
+          >
+            <option value="">Any Time</option>
+            <option value="30">≤ 30 min</option>
+            <option value="45">≤ 45 min</option>
+            <option value="60">≤ 60 min</option>
+          </select>
+
+          @if (collections().length > 0) {
+            <select
+              class="matcher-select"
+              data-testid="matcher-collection-select"
+              [value]="selectedCollectionId() ?? ''"
+              (change)="onCollectionFilterChange($any($event.target).value)"
+              aria-label="Filter by collection"
+            >
+              <option value="">All Collections</option>
+              @for (col of collections(); track col.id) {
+                <option [value]="col.id">{{ col.name }}</option>
+              }
+            </select>
+          }
+
+          @if (tags().length > 0) {
+            <select
+              class="matcher-select"
+              data-testid="matcher-tag-select"
+              [value]="selectedTagId() ?? ''"
+              (change)="onTagFilterChange($any($event.target).value)"
+              aria-label="Filter by tag"
+            >
+              <option value="">All Tags</option>
+              @for (tag of tags(); track tag.id) {
+                <option [value]="tag.id">{{ tag.name }}</option>
+              }
+            </select>
+          }
+        </div>
+
+        <div class="exclude-picker-wrap">
+          <input
+            type="text"
+            class="exclude-input"
+            data-testid="matcher-exclude-input"
+            [formControl]="excludeSearchControl"
+            [matAutocomplete]="excludeAuto"
+            placeholder="Exclude ingredient..."
+            aria-label="Exclude an ingredient"
+          />
+          <mat-autocomplete
+            #excludeAuto="matAutocomplete"
+            (optionSelected)="onExcludeOptionSelected($event)"
+          >
+            @for (item of filteredExcludeFoodItems(); track item.id) {
+              <mat-option [value]="item">{{ item.name }}</mat-option>
+            }
+          </mat-autocomplete>
+
+          @if (excludedFoodItems().length > 0) {
+            <div class="excluded-chips-row">
+              @for (ex of excludedFoodItems(); track ex.id) {
+                <span class="excluded-chip" data-testid="matcher-excluded-chip">
+                  <span>No {{ ex.name }}</span>
+                  <button
+                    type="button"
+                    class="excluded-remove-btn"
+                    (click)="removeExcludedFoodItem(ex)"
+                    [attr.aria-label]="'Remove exclusion ' + ex.name"
+                  >
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </span>
+              }
+            </div>
+          }
+        </div>
+      </div>
     </div>
   </mat-card>
 
@@ -207,6 +327,18 @@
                           <span class="ing-tag missing-tag">{{ name }}</span>
                         }
                       </div>
+                      <button
+                        type="button"
+                        mat-stroked-button
+                        color="primary"
+                        class="add-missing-shop-btn"
+                        data-testid="matcher-add-missing-btn"
+                        [disabled]="addingMissingForRecipeId() === result.recipe.id"
+                        (click)="addMissingToShoppingList(result, $event)"
+                      >
+                        <mat-icon>add_shopping_cart</mat-icon>
+                        <span>Add Missing ({{ result.additionalNonStapleCount }}) to Shop</span>
+                      </button>
                     </div>
                   }
 

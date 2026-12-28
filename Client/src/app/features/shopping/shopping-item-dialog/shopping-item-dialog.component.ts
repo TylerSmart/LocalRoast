@@ -7,6 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import {
+  FOOD_CATEGORY_OPTIONS,
+  FoodCategory,
+  foodCategoryLabel,
+} from '../../../core/models/food-catalog.models';
 import { MEASUREMENT_UNITS, MeasurementUnit } from '../../../core/models/recipe.models';
 import {
   CreateShoppingListItemRequest,
@@ -42,6 +47,8 @@ export class ShoppingItemDialogComponent implements OnInit {
   private readonly shoppingService = inject(ShoppingService);
 
   readonly measurementUnits = MEASUREMENT_UNITS;
+  readonly categoryOptions = FOOD_CATEGORY_OPTIONS;
+  readonly foodCategoryLabel = foodCategoryLabel;
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -51,6 +58,7 @@ export class ShoppingItemDialogComponent implements OnInit {
     maxQuantity: [null as number | null],
     unit: [null as MeasurementUnit | null],
     customUnitName: ['', [Validators.maxLength(60)]],
+    categoryOverride: [null as FoodCategory | null],
     notes: ['', [Validators.maxLength(300)]],
   });
 
@@ -66,6 +74,7 @@ export class ShoppingItemDialogComponent implements OnInit {
         maxQuantity: this.data.item.maxQuantity,
         unit: this.data.item.unit,
         customUnitName: this.data.item.customUnitName ?? '',
+        categoryOverride: this.data.item.categoryOverride ?? null,
         notes: this.data.item.notes ?? '',
       });
     }
@@ -102,6 +111,7 @@ export class ShoppingItemDialogComponent implements OnInit {
         customUnitName: val.unit === 'Custom' ? val.customUnitName?.trim() || null : null,
         notes: val.notes?.trim() || null,
         isPantryStapleExcluded: this.data.item!.isPantryStapleExcluded,
+        categoryOverride: val.categoryOverride ?? null,
       };
 
       this.shoppingService.updateItem(this.data.listId, this.data.item!.id, request).subscribe({
@@ -124,6 +134,7 @@ export class ShoppingItemDialogComponent implements OnInit {
         customUnitName: val.unit === 'Custom' ? val.customUnitName?.trim() || null : null,
         notes: val.notes?.trim() || null,
         consolidateIfCompatible: true,
+        categoryOverride: val.categoryOverride ?? null,
       };
 
       this.shoppingService.addItem(this.data.listId, request).subscribe({

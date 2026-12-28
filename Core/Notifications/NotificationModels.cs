@@ -10,6 +10,7 @@ public enum NotificationType
     RecipeReviewNeeded = 2,
     RecipeImportFailed = 3,
     System = 4,
+    PrepReminder = 5,
 }
 
 public sealed record UserNotificationDto(
@@ -34,7 +35,9 @@ public sealed record UserNotificationPreferenceDto(
     bool EnableWebPush,
     int? QuietHoursStartUtc,
     int? QuietHoursEndUtc,
-    string? TimeZoneId = null
+    string? TimeZoneId = null,
+    bool NotifyOnPrepReminder = false,
+    int? PrepReminderLocalHour = null
 );
 
 public sealed record UpdateNotificationPreferencesRequest(
@@ -46,7 +49,9 @@ public sealed record UpdateNotificationPreferencesRequest(
     bool EnableWebPush = true,
     [Range(0, 23)] int? QuietHoursStartUtc = null,
     [Range(0, 23)] int? QuietHoursEndUtc = null,
-    [MaxLength(100)] string? TimeZoneId = null
+    [MaxLength(100)] string? TimeZoneId = null,
+    bool NotifyOnPrepReminder = false,
+    [Range(0, 23)] int? PrepReminderLocalHour = null
 );
 
 public sealed record SyncTimeZoneRequest([Required, MaxLength(100)] string TimeZoneId);

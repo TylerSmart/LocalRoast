@@ -28,6 +28,7 @@ export interface CookLogDialogData {
   recipeTitle: string;
   targetServings?: number | null;
   logToEdit?: CookLogDto | null;
+  mealPlanEntryId?: string | null;
 }
 
 @Component({
@@ -147,6 +148,7 @@ export class CookLogDialogComponent implements OnInit {
       notes: val.notes.trim() || null,
       photoImagePath: this.photoPreviewUrl(),
       photoThumbnailPath: this.photoThumbnailUrl(),
+      mealPlanEntryId: this.data.mealPlanEntryId ?? null,
     };
 
     const action$ = this.data.logToEdit

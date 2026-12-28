@@ -17,6 +17,7 @@
     (input)="onInputChange($event)"
     (focus)="onFocus()"
     (blur)="onBlur()"
+    (keydown.escape)="onEscape($event)"
     [placeholder]="placeholder()"
     [disabled]="disabled()"
     [matAutocomplete]="auto"

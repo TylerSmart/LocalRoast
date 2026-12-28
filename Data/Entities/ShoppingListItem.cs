@@ -1,3 +1,4 @@
+using App.Core.FoodCatalog;
 using App.Core.Recipes;
 using App.Core.Shopping;
 
@@ -24,6 +25,8 @@ public sealed class ShoppingListItem : IAuditable
     public MeasurementDimension Dimension { get; set; } = MeasurementDimension.Unspecified;
 
     public string? Notes { get; set; }
+
+    public FoodCategory? CategoryOverride { get; set; }
 
     public bool IsPantryStapleExcluded { get; set; }
 

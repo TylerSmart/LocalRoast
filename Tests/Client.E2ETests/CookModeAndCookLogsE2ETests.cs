@@ -48,6 +48,28 @@ public sealed class CookModeAndCookLogsE2ETests : E2ETestBase
         await Expect(Page).ToHaveURLAsync(new Regex(".*/recipes/[a-f0-9-]+$"));
     }
 
+    private async Task<string> CreateRecipeViaApiAsync(object payload)
+    {
+        return await Page.EvaluateAsync<string>(
+            @"async (payload) => {
+                const tokenKey = Object.keys(localStorage).find(k => k.endsWith('-token'));
+                const token = tokenKey ? localStorage.getItem(tokenKey) : null;
+                const res = await fetch('/api/recipes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error(`POST /api/recipes failed: ${res.status} ${await res.text()}`);
+                const data = await res.json();
+                return data.id;
+            }",
+            payload
+        );
+    }
+
     [TestMethod]
     [Timeout(DefaultTestTimeoutMs)]
     public async Task CookMode_WakeLock_LiveScaling_StepNavigation_AndMultiTimers_CompletesAndLogsCook()
@@ -475,7 +497,7 @@ public sealed class CookModeAndCookLogsE2ETests : E2ETestBase
 
         // Toggle Forgotten Favorites pill
         await Page.Locator("button.filter-toggle-btn").ClickAsync();
-        var forgottenPill = Page.Locator("button.forgotten-favorites-pill");
+        var forgottenPill = Page.Locator("button[aria-label='Filter by forgotten favorites']");
         await Expect(forgottenPill).ToBeVisibleAsync();
         await forgottenPill.ClickAsync();
 
@@ -678,5 +700,111 @@ public sealed class CookModeAndCookLogsE2ETests : E2ETestBase
             timerOverflow,
             "Cook Mode with active floating timer tray at 360px must have zero horizontal overflow."
         );
+    }
+
+    [TestMethod]
+    [Timeout(DefaultTestTimeoutMs)]
+    public async Task CookMode_TimerSurvivesReload_DetailTimerStarts_Step0AndMultiDishWork()
+    {
+        await RegisterAndLoginAsync();
+
+        var dishATitle = $"Sheet Pan Salmon {Guid.NewGuid():N}"[..22];
+        var dishBTitle = $"Herb Rice Pilaf {Guid.NewGuid():N}"[..21];
+
+        var dishAId = await CreateRecipeViaApiAsync(
+            new
+            {
+                title = dishATitle,
+                baseServings = 4,
+                ingredients = new object[]
+                {
+                    new
+                    {
+                        displayName = "Salmon Fillets",
+                        quantity = 4,
+                        unit = "Whole",
+                        preparationNote = "patted dry",
+                    },
+                },
+                steps = new object[]
+                {
+                    new
+                    {
+                        instruction = "Preheat oven to ||{\"type\":\"temperature\",\"fahrenheit\":425}|| and roast for ||{\"type\":\"timer\",\"seconds\":720,\"label\":\"Roast Salmon\"}||.",
+                        timers = new object[]
+                        {
+                            new { durationSeconds = 720, label = "Roast Salmon" },
+                        },
+                    },
+                    new { instruction = "Serve immediately with lemon." },
+                },
+            }
+        );
+
+        var dishBId = await CreateRecipeViaApiAsync(
+            new
+            {
+                title = dishBTitle,
+                baseServings = 2,
+                ingredients = new object[]
+                {
+                    new
+                    {
+                        displayName = "Jasmine Rice",
+                        quantity = 1,
+                        unit = "Cup",
+                    },
+                },
+                steps = new object[]
+                {
+                    new { instruction = "Rinse rice and simmer covered." },
+                    new { instruction = "Fluff with a fork." },
+                },
+            }
+        );
+
+        // 1. Recipe Detail: click step timer badge to start a survivable timer
+        await Page.GotoAsync($"{ServerUrl}/recipes/{dishAId}");
+        var detailTimerBtn = Page.Locator("[data-testid='detail-step-timer-btn']").First;
+        await Expect(detailTimerBtn).ToBeVisibleAsync();
+        await detailTimerBtn.ClickAsync();
+
+        var navTimerPill = Page.Locator(".top-bar .active-timer-nav-pill");
+        await Expect(navTimerPill).ToBeVisibleAsync();
+        await Expect(navTimerPill).ToContainTextAsync("Roast Salmon");
+
+        // Reload full browser page -> timer survives via localStorage + server sync
+        await Page.ReloadAsync();
+        await Expect(navTimerPill).ToBeVisibleAsync();
+        await Expect(navTimerPill).ToContainTextAsync("Roast Salmon");
+
+        // 2. Open Multi-Dish Cook Mode with Step 0 Mise en Place
+        await Page.GotoAsync(
+            $"{ServerUrl}/recipes/{dishAId}/cook?dishes={dishAId},{dishBId}&servingsMap={dishAId}:6,{dishBId}:4"
+        );
+
+        var dishTabs = Page.Locator("[data-testid='dish-tab']");
+        await Expect(dishTabs).ToHaveCountAsync(2);
+        await Expect(Page.Locator(".servings-val")).ToContainTextAsync("6");
+
+        // Open Step 0 Mise en Place
+        var prepBtn = Page.Locator("[data-testid='prep-step-btn']");
+        await Expect(prepBtn).ToBeVisibleAsync();
+        await prepBtn.ClickAsync();
+
+        var prepCard = Page.Locator("[data-testid='cook-prep-card']");
+        await Expect(prepCard).ToBeVisibleAsync();
+        await Expect(prepCard).ToContainTextAsync("425°F");
+        await Expect(prepCard).ToContainTextAsync("patted dry");
+
+        await Page.Locator("[data-testid='begin-step-one-btn']").ClickAsync();
+        await Expect(Page.Locator(".cook-step-card")).ToBeVisibleAsync();
+
+        // Switch to second dish tab and verify its servings and steps load cleanly
+        await dishTabs.Nth(1).ClickAsync();
+        await Expect(Page.Locator(".recipe-title")).ToContainTextAsync(dishBTitle);
+        await Expect(Page.Locator(".servings-val")).ToContainTextAsync("4");
+        await Expect(Page.Locator(".cook-step-card"))
+            .ToContainTextAsync("Rinse rice and simmer covered.");
     }
 }

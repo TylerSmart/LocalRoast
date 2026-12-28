@@ -95,7 +95,8 @@ internal sealed record CollectionSnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    bool IsPinned = false
 );
 
 internal sealed record FoodItemSnapshot(
@@ -107,7 +108,8 @@ internal sealed record FoodItemSnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    Guid? ParentFoodItemId = null
 );
 
 internal sealed record FoodItemAliasSnapshot(
@@ -164,7 +166,11 @@ internal sealed record RecipeSnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    int? ActiveTimeMinutes = null,
+    int? PassiveTimeMinutes = null,
+    string? StorageReheatNotes = null,
+    Guid? ParentRecipeId = null
 );
 
 internal sealed record RecipeIngredientSnapshot(
@@ -367,7 +373,9 @@ internal sealed record MealPlanTemplateItemSnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    DateTimeOffset? CompletedAt = null,
+    Guid? CookLogId = null
 );
 
 internal sealed record MealPlanEntrySnapshot(
@@ -387,7 +395,9 @@ internal sealed record MealPlanEntrySnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    DateTimeOffset? CompletedAt = null,
+    Guid? CookLogId = null
 );
 
 internal sealed record ShoppingListSnapshot(
@@ -422,7 +432,8 @@ internal sealed record ShoppingListItemSnapshot(
     DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset ModifiedAt,
-    string ModifiedBy
+    string ModifiedBy,
+    FoodCategory? CategoryOverride = null
 );
 
 internal sealed record ShoppingListItemSourceSnapshot(

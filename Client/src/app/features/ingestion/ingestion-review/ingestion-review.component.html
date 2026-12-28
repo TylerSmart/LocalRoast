@@ -9,15 +9,23 @@
       <mat-icon class="error-icon">error_outline</mat-icon>
       <h3>Error Loading Ingestion Review</h3>
       <p>{{ errorMessage() }}</p>
-      <a mat-stroked-button routerLink="/ingest">Back to Ingest Hub</a>
+      <button mat-stroked-button type="button" (click)="navigateBackToInbox()">
+        Back to Ingest Hub
+      </button>
     </div>
   } @else {
     <!-- Top Action & Navigation Header -->
     <header class="review-header">
       <div class="header-left">
-        <a mat-icon-button routerLink="/ingest" aria-label="Back to Ingest Hub" class="back-link">
+        <button
+          mat-icon-button
+          type="button"
+          (click)="navigateBackToInbox()"
+          aria-label="Back to Ingest Hub"
+          class="back-link"
+        >
           <mat-icon>arrow_back</mat-icon>
-        </a>
+        </button>
         <div class="title-section">
           <div class="title-meta-row">
             <div class="channel-badge">
@@ -91,12 +99,29 @@
           <span>{{ isSaving() ? 'Saving...' : 'Save Draft' }}</span>
         </button>
 
+        @if (job()?.status === 'ReadyForReview') {
+          <button
+            mat-stroked-button
+            color="primary"
+            type="button"
+            class="approve-next-btn"
+            data-testid="approve-and-next-btn"
+            (click)="approveAndPublish(true)"
+            [disabled]="form.invalid || isPublishing() || isSaving()"
+            matTooltip="Approve & jump to next review item (Ctrl+Enter)"
+            aria-label="Approve and review next recipe"
+          >
+            <mat-icon>fast_forward</mat-icon>
+            <span>Approve &amp; Next</span>
+          </button>
+        }
+
         <button
           mat-flat-button
           color="primary"
           type="button"
           class="publish-btn"
-          (click)="approveAndPublish()"
+          (click)="approveAndPublish(false)"
           [disabled]="form.invalid || isPublishing() || isSaving()"
           aria-label="Approve and publish recipe"
         >

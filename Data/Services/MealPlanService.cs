@@ -1,13 +1,18 @@
 using App.Core.Exceptions;
 using App.Core.MealPlans;
+using App.Core.Notifications;
+using App.Core.Push;
 using App.Core.Recipes;
 using App.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace App.Data.Services;
 
-public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timeProvider = null)
-    : IMealPlanService
+public sealed class MealPlanService(
+    AppDbContext dbContext,
+    TimeProvider? timeProvider = null,
+    INotificationService? notificationService = null
+) : IMealPlanService
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
@@ -18,6 +23,7 @@ public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timePr
     {
         var weekSunday = MealPlanDateHelper.NormalizeToSunday(weekDate);
         var weekSaturday = weekSunday.AddDays(6);
+        var carryoverWindowStart = weekSunday.AddDays(-14);
 
         var entries = await dbContext
             .MealPlanEntries.AsNoTracking()
@@ -26,6 +32,20 @@ public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timePr
                 (e.IsOnDeck && e.WeekStartDate >= weekSunday && e.WeekStartDate <= weekSaturday)
                 || (!e.IsOnDeck && e.ScheduledDate >= weekSunday && e.ScheduledDate <= weekSaturday)
             )
+            .ToListAsync(cancellationToken);
+
+        var rawCarryover = await dbContext
+            .MealPlanEntries.AsNoTracking()
+            .Include(e => e.Recipe)
+            .Where(e =>
+                e.IsOnDeck
+                && e.CompletedAt == null
+                && e.WeekStartDate >= carryoverWindowStart
+                && e.WeekStartDate < weekSunday
+            )
+            .OrderByDescending(e => e.WeekStartDate)
+            .ThenBy(e => e.SortOrder)
+            .ThenBy(e => e.CreatedAt)
             .ToListAsync(cancellationToken);
 
         var days = new List<MealPlanDayDto>(7);
@@ -50,7 +70,13 @@ public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timePr
             .Select(MapEntryDto)
             .ToList();
 
-        return new MealPlanWeekDto(weekSunday, weekSaturday, days, onDeckEntries);
+        return new MealPlanWeekDto(
+            weekSunday,
+            weekSaturday,
+            days,
+            onDeckEntries,
+            rawCarryover.Select(MapEntryDto).ToList()
+        );
     }
 
     public async Task<MealPlanRangeResponseDto> GetRangeAsync(
@@ -85,10 +111,12 @@ public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timePr
         var scheduledEntries = rawScheduled.Select(MapEntryDto).ToList();
 
         IReadOnlyList<MealPlanEntryDto> onDeckEntries = [];
+        IReadOnlyList<MealPlanEntryDto> carryoverOnDeckEntries = [];
         if (includeOnDeck)
         {
             var firstSunday = MealPlanDateHelper.NormalizeToSunday(startDate);
             var lastSaturday = MealPlanDateHelper.NormalizeToSunday(endDate).AddDays(6);
+            var carryoverWindowStart = firstSunday.AddDays(-14);
 
             var rawOnDeck = await dbContext
                 .MealPlanEntries.AsNoTracking()
@@ -102,9 +130,31 @@ public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timePr
                 .ToListAsync(cancellationToken);
 
             onDeckEntries = rawOnDeck.Select(MapEntryDto).ToList();
+
+            var rawCarryover = await dbContext
+                .MealPlanEntries.AsNoTracking()
+                .Include(e => e.Recipe)
+                .Where(e =>
+                    e.IsOnDeck
+                    && e.CompletedAt == null
+                    && e.WeekStartDate >= carryoverWindowStart
+                    && e.WeekStartDate < firstSunday
+                )
+                .OrderByDescending(e => e.WeekStartDate)
+                .ThenBy(e => e.SortOrder)
+                .ThenBy(e => e.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            carryoverOnDeckEntries = rawCarryover.Select(MapEntryDto).ToList();
         }
 
-        return new MealPlanRangeResponseDto(startDate, endDate, scheduledEntries, onDeckEntries);
+        return new MealPlanRangeResponseDto(
+            startDate,
+            endDate,
+            scheduledEntries,
+            onDeckEntries,
+            carryoverOnDeckEntries
+        );
     }
 
     public async Task<MealPlanEntryDto?> GetEntryByIdAsync(
@@ -875,8 +925,244 @@ public sealed class MealPlanService(AppDbContext dbContext, TimeProvider? timePr
             e.CreatedAt,
             e.CreatedBy,
             e.ModifiedAt,
-            e.ModifiedBy
+            e.ModifiedBy,
+            e.CompletedAt,
+            e.CookLogId
         );
+    }
+
+    public async Task<RolloverOnDeckResultDto> RolloverOnDeckAsync(
+        RolloverOnDeckRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var targetSunday = MealPlanDateHelper.NormalizeToSunday(request.TargetWeekStartDate);
+        var windowStart = targetSunday.AddDays(-14);
+
+        var query = dbContext.MealPlanEntries.Where(e =>
+            e.IsOnDeck
+            && e.CompletedAt == null
+            && e.WeekStartDate >= windowStart
+            && e.WeekStartDate < targetSunday
+        );
+
+        if (request.EntryIds is { Count: > 0 })
+        {
+            var idSet = request.EntryIds.Distinct().ToList();
+            query = query.Where(e => idSet.Contains(e.Id));
+        }
+
+        var entries = await query
+            .OrderBy(e => e.WeekStartDate)
+            .ThenBy(e => e.SortOrder)
+            .ThenBy(e => e.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        if (entries.Count == 0)
+        {
+            return new RolloverOnDeckResultDto(0);
+        }
+
+        var existingMaxSort = await dbContext
+            .MealPlanEntries.Where(e => e.IsOnDeck && e.WeekStartDate == targetSunday)
+            .Select(e => (int?)e.SortOrder)
+            .MaxAsync(cancellationToken);
+        var nextSort = (existingMaxSort ?? -1) + 1;
+
+        foreach (var entry in entries)
+        {
+            entry.WeekStartDate = targetSunday;
+            entry.SortOrder = nextSort++;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new RolloverOnDeckResultDto(entries.Count);
+    }
+
+    public async Task<MealPlanEntryDto?> SetEntryCompletionAsync(
+        Guid id,
+        SetMealPlanEntryCompletionRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var entry = await dbContext
+            .MealPlanEntries.Include(e => e.Recipe)
+            .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+        if (entry is null)
+        {
+            return null;
+        }
+
+        if (request.IsCompleted)
+        {
+            entry.CompletedAt ??= _timeProvider.GetUtcNow();
+            if (request.CookLogId.HasValue)
+            {
+                entry.CookLogId = request.CookLogId;
+            }
+        }
+        else
+        {
+            entry.CompletedAt = null;
+            entry.CookLogId = null;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return MapEntryDto(entry);
+    }
+
+    public async Task<UpcomingPrepCuesDto> GetUpcomingPrepCuesAsync(
+        DateOnly targetDate,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var entries = await dbContext
+            .MealPlanEntries.AsNoTracking()
+            .Where(e =>
+                !e.IsOnDeck
+                && !e.IsLeftovers
+                && e.ScheduledDate == targetDate
+                && e.CompletedAt == null
+                && e.RecipeId != null
+            )
+            .Include(e => e.Recipe!)
+                .ThenInclude(r => r.Steps)
+                    .ThenInclude(s => s.Timers)
+            .Include(e => e.Recipe!)
+                .ThenInclude(r => r.Ingredients)
+            .OrderBy(e => e.Slot)
+            .ThenBy(e => e.SortOrder)
+            .ToListAsync(cancellationToken);
+
+        var items = new List<PrepCueItemDto>();
+        foreach (var entry in entries)
+        {
+            if (entry.Recipe is null || entry.Slot is null)
+            {
+                continue;
+            }
+
+            var steps = entry.Recipe.Steps.OrderBy(s => s.StepNumber).ToList();
+            var instructions = steps.Select(s => s.Instruction).ToList();
+            var timers = steps
+                .SelectMany(s => s.Timers)
+                .Select(t => (t.DurationSeconds, (string?)t.Label))
+                .ToList();
+            var ingNotes = entry
+                .Recipe.Ingredients.Select(i => i.PreparationNote)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Cast<string>()
+                .ToList();
+
+            var cues = PrepCueDetector.DetectPrepCues(
+                entry.Recipe.Title,
+                instructions,
+                timers,
+                ingNotes
+            );
+            if (cues.Count > 0)
+            {
+                items.Add(
+                    new PrepCueItemDto(
+                        entry.Id,
+                        entry.Recipe.Id,
+                        entry.Recipe.Title,
+                        targetDate,
+                        entry.Slot.Value,
+                        cues
+                    )
+                );
+            }
+        }
+
+        return new UpcomingPrepCuesDto(targetDate, items);
+    }
+
+    public async Task<int> ProcessDuePrepRemindersAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (notificationService is null)
+        {
+            return 0;
+        }
+
+        var optedInPrefs = await dbContext
+            .UserNotificationPreferences.AsNoTracking()
+            .Where(p => p.NotifyOnPrepReminder)
+            .ToListAsync(cancellationToken);
+
+        if (optedInPrefs.Count == 0)
+        {
+            return 0;
+        }
+
+        var utcNow = _timeProvider.GetUtcNow();
+        var sentCount = 0;
+
+        foreach (var prefs in optedInPrefs)
+        {
+            var tz = TimeZoneInfo.Utc;
+            if (!string.IsNullOrWhiteSpace(prefs.TimeZoneId))
+            {
+                try
+                {
+                    tz = TimeZoneInfo.FindSystemTimeZoneById(prefs.TimeZoneId);
+                }
+                catch
+                {
+                    tz = TimeZoneInfo.Utc;
+                }
+            }
+
+            var localNow = TimeZoneInfo.ConvertTime(utcNow, tz);
+            var targetHour = prefs.PrepReminderLocalHour ?? 18;
+            if (localNow.Hour != targetHour)
+            {
+                continue;
+            }
+
+            var tomorrow = DateOnly.FromDateTime(localNow.Date).AddDays(1);
+            var upcoming = await GetUpcomingPrepCuesAsync(tomorrow, cancellationToken);
+            if (upcoming.Items.Count == 0)
+            {
+                continue;
+            }
+
+            var summary = string.Join(
+                "; ",
+                upcoming.Items.Take(2).Select(i => $"{i.RecipeTitle} ({i.Cues[0]})")
+            );
+            if (upcoming.Items.Count > 2)
+            {
+                summary += $" +{upcoming.Items.Count - 2} more";
+            }
+
+            var sent = await notificationService.NotifyAsync(
+                new CreateNotificationInput(
+                    UserId: prefs.UserId,
+                    Type: NotificationType.PrepReminder,
+                    Title: $"Prep Tonight for {tomorrow:ddd, MMM d}",
+                    Body: summary,
+                    ActionUrl: $"/meal-plan?date={tomorrow:yyyy-MM-dd}",
+                    DeduplicationKey: $"prep-reminder:{prefs.UserId}:{tomorrow:yyyy-MM-dd}",
+                    BridgeToWebPush: true,
+                    PushTag: $"prep-reminder-{tomorrow:yyyy-MM-dd}",
+                    Urgency: PushNotificationUrgency.Normal
+                ),
+                cancellationToken
+            );
+
+            if (sent)
+            {
+                sentCount++;
+            }
+        }
+
+        return sentCount;
     }
 
     private static string Truncate(string str, int maxLen)

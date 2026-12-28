@@ -46,7 +46,7 @@ export type IngestionJobStatus =
   | 'Failed'
   | 'Discarded';
 
-export type IngestionJobSortBy = 'CreatedAt' | 'ModifiedAt' | 'Name';
+export type IngestionJobSortBy = 'CreatedAt' | 'ModifiedAt' | 'Name' | 'Confidence';
 
 export type IngestionJobSortDirection = 'Asc' | 'Desc';
 
@@ -589,4 +589,34 @@ export interface IngestionQueueChangedEventDto {
   enableIngestion?: boolean | null;
   pausedUntilUtc?: string | null;
   pauseReason?: string | null;
+}
+
+export interface DuplicateUrlMatchDto {
+  url: string;
+  normalizedUrl: string;
+  existingRecipeId?: string | null;
+  existingRecipeTitle?: string | null;
+  existingJobId?: string | null;
+  existingJobStatus?: IngestionJobStatus | null;
+  existingJobTitle?: string | null;
+}
+
+export interface RevalidateReviewInboxResultDto {
+  scannedCount: number;
+  promotedCount: number;
+  updatedCount: number;
+  remainingReviewCount: number;
+  promotedRecipeIds: string[];
+}
+
+export interface BulkIngestionJobActionRequest {
+  jobIds: string[];
+  action: 'publish' | 'discard';
+}
+
+export interface BulkIngestionJobActionResultDto {
+  succeededCount: number;
+  skippedCount: number;
+  errors: string[];
+  publishedRecipeIds: string[];
 }

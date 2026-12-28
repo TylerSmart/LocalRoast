@@ -17,27 +17,43 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
-import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
+import { FoodItemDto } from '../../../core/models/food-catalog.models';
+import { IngestionJobSummaryDto } from '../../../core/models/ingestion.models';
 import { RecipeSummaryDto } from '../../../core/models/recipe.models';
-import { CollectionDto } from '../../../core/models/taxonomy.models';
+import { ShoppingListSummaryDto } from '../../../core/models/shopping.models';
+import { CollectionDto, TagDto } from '../../../core/models/taxonomy.models';
+import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
+import { IngestionService } from '../../../core/services/ingestion/ingestion.service';
 import { KitchenReferenceService } from '../../../core/services/kitchen-reference/kitchen-reference.service';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { ShoppingService } from '../../../core/services/shopping/shopping.service';
 import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
+import { ThemeService } from '../../../core/services/theme/theme.service';
 import { formatMinutes } from '../../../core/utils/culinary-math';
 import { searchKitchenReference } from '../../../core/utils/kitchen-converter';
 import { KitchenReferenceTab } from '../../../core/utils/kitchen-reference-data';
 
-export type SearchSectionLabel = 'Quick Actions' | 'Collections' | 'Kitchen Reference' | 'Recipes';
+export type SearchSectionLabel =
+  | 'Quick Actions'
+  | 'Collections'
+  | 'Tags'
+  | 'Food Catalog'
+  | 'Shopping Lists'
+  | 'Review Drafts'
+  | 'Kitchen Reference'
+  | 'Recipes';
 
 export interface SearchResultItem {
   id: string;
-  type: 'action' | 'collection' | 'recipe' | 'reference';
+  type: 'action' | 'collection' | 'tag' | 'food' | 'list' | 'draft' | 'recipe' | 'reference';
   section: SearchSectionLabel;
   title: string;
   subtitle?: string;
   icon: string;
   route: string;
   referenceTarget?: { tab?: KitchenReferenceTab; query?: string };
+  inlineAction?: () => void;
 }
 
 @Component({
@@ -64,6 +80,10 @@ export class GlobalSearchDialogComponent implements OnInit {
   private readonly recipeService = inject(RecipeService);
   private readonly taxonomyService = inject(TaxonomyService);
   private readonly kitchenReferenceService = inject(KitchenReferenceService);
+  private readonly foodCatalogService = inject(FoodCatalogService, { optional: true });
+  private readonly ingestionService = inject(IngestionService, { optional: true });
+  private readonly shoppingListService = inject(ShoppingService, { optional: true });
+  private readonly themeService = inject(ThemeService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild('searchInput') private readonly searchInputRef?: ElementRef<HTMLInputElement>;
@@ -75,6 +95,10 @@ export class GlobalSearchDialogComponent implements OnInit {
   protected readonly activeIndex = signal<number>(0);
 
   protected readonly allCollections = signal<CollectionDto[]>([]);
+  protected readonly allTags = signal<TagDto[]>([]);
+  protected readonly shoppingLists = signal<ShoppingListSummaryDto[]>([]);
+  protected readonly reviewDrafts = signal<IngestionJobSummaryDto[]>([]);
+  protected readonly matchedFoods = signal<FoodItemDto[]>([]);
   protected readonly recipes = signal<RecipeSummaryDto[]>([]);
 
   protected readonly quickActions: SearchResultItem[] = [
@@ -86,6 +110,51 @@ export class GlobalSearchDialogComponent implements OnInit {
       subtitle: 'Create a new recipe card',
       icon: 'add_circle',
       route: '/recipes/new',
+    },
+    {
+      id: 'action-ingest',
+      type: 'action',
+      section: 'Quick Actions',
+      title: 'Ingest Recipe',
+      subtitle: 'Import from URL, text, photo, or PDF',
+      icon: 'move_to_inbox',
+      route: '/ingest',
+    },
+    {
+      id: 'action-external-import',
+      type: 'action',
+      section: 'Quick Actions',
+      title: 'Import Paprika / Mealie / Tandoor',
+      subtitle: 'Zero-LLM recipe archive importer',
+      icon: 'upload_file',
+      route: '/ingest?tab=import',
+    },
+    {
+      id: 'action-meal-plan',
+      type: 'action',
+      section: 'Quick Actions',
+      title: 'Meal Plan',
+      subtitle: 'Open weekly dinner calendar',
+      icon: 'calendar_month',
+      route: '/meal-plan',
+    },
+    {
+      id: 'action-shopping',
+      type: 'action',
+      section: 'Quick Actions',
+      title: 'Shopping Lists',
+      subtitle: 'View and check off grocery lists',
+      icon: 'shopping_cart',
+      route: '/shopping',
+    },
+    {
+      id: 'action-cook-journal',
+      type: 'action',
+      section: 'Quick Actions',
+      title: 'Cook Journal',
+      subtitle: 'Browse recent household cook notes & photos',
+      icon: 'history_edu',
+      route: '/journal',
     },
     {
       id: 'action-matcher',
@@ -114,6 +183,19 @@ export class GlobalSearchDialogComponent implements OnInit {
       icon: 'import_contacts',
       route: '',
       referenceTarget: {},
+    },
+    {
+      id: 'action-toggle-theme',
+      type: 'action',
+      section: 'Quick Actions',
+      title: 'Toggle Light / Dark Theme',
+      subtitle: 'Switch appearance mode immediately',
+      icon: 'contrast',
+      route: '',
+      inlineAction: () => {
+        if (!this.themeService) return;
+        this.themeService.setMode(this.themeService.mode() === 'dark' ? 'light' : 'dark');
+      },
     },
   ];
 
@@ -155,6 +237,61 @@ export class GlobalSearchDialogComponent implements OnInit {
         subtitle: `Collection • ${c.recipeCount} recipes`,
         icon: 'collections_bookmark',
         route: `/recipes?collectionId=${c.id}`,
+      }));
+
+    // Filter tags
+    const matchedTags: SearchResultItem[] = this.allTags()
+      .filter((t) => t.name.toLowerCase().includes(query))
+      .slice(0, 5)
+      .map((t) => ({
+        id: `tag-${t.id}`,
+        type: 'tag',
+        section: 'Tags',
+        title: t.name,
+        subtitle: `${t.category} • ${t.recipeCount} recipes`,
+        icon: 'label',
+        route: `/recipes?tags=${t.id}`,
+      }));
+
+    // Food catalog items
+    const foodItems: SearchResultItem[] = this.matchedFoods()
+      .slice(0, 5)
+      .map((f) => ({
+        id: `food-${f.id}`,
+        type: 'food',
+        section: 'Food Catalog',
+        title: f.name,
+        subtitle: f.isPantryStaple ? 'Pantry staple' : `${f.referencedRecipeCount} recipes`,
+        icon: 'kitchen',
+        route: `/recipes?foodItemId=${f.id}`,
+      }));
+
+    // Shopping lists
+    const listItems: SearchResultItem[] = this.shoppingLists()
+      .filter((l) => l.name.toLowerCase().includes(query))
+      .slice(0, 4)
+      .map((l) => ({
+        id: `list-${l.id}`,
+        type: 'list',
+        section: 'Shopping Lists',
+        title: l.name,
+        subtitle: `${l.activeUncheckedCount} active items`,
+        icon: 'shopping_cart',
+        route: `/shopping?listId=${l.id}`,
+      }));
+
+    // Review drafts
+    const draftItems: SearchResultItem[] = this.reviewDrafts()
+      .filter((j) => j.displayTitle.toLowerCase().includes(query))
+      .slice(0, 4)
+      .map((j) => ({
+        id: `draft-${j.id}`,
+        type: 'draft',
+        section: 'Review Drafts',
+        title: j.displayTitle,
+        subtitle: `Ready for review • ${j.channel}`,
+        icon: 'rate_review',
+        route: `/ingest/review/${j.id}`,
       }));
 
     // Filter recipes (fetched via API search)
@@ -214,7 +351,16 @@ export class GlobalSearchDialogComponent implements OnInit {
       })),
     ].slice(0, 4);
 
-    return [...matchedActions, ...matchedCollections, ...referenceItems, ...recipeItems];
+    return [
+      ...matchedActions,
+      ...matchedCollections,
+      ...matchedTags,
+      ...foodItems,
+      ...listItems,
+      ...draftItems,
+      ...referenceItems,
+      ...recipeItems,
+    ];
   });
 
   constructor() {
@@ -229,9 +375,33 @@ export class GlobalSearchDialogComponent implements OnInit {
   }
 
   private loadInitialData(): void {
-    this.taxonomyService.getCollections().subscribe({
-      next: (colls) => this.allCollections.set(colls),
-    });
+    this.taxonomyService
+      .getCollections()
+      .pipe(catchError(() => of([] as CollectionDto[])))
+      .subscribe({
+        next: (colls) => this.allCollections.set(colls),
+      });
+
+    this.taxonomyService
+      .getTags()
+      .pipe(catchError(() => of([] as TagDto[])))
+      .subscribe({
+        next: (tags) => this.allTags.set(tags),
+      });
+
+    this.shoppingListService
+      ?.getShoppingLists()
+      .pipe(catchError(() => of([] as ShoppingListSummaryDto[])))
+      .subscribe({
+        next: (lists) => this.shoppingLists.set(lists),
+      });
+
+    this.ingestionService
+      ?.getJobsPaged('ReadyForReview', null, 1, 20)
+      .pipe(catchError(() => of({ items: [] as IngestionJobSummaryDto[] })))
+      .subscribe({
+        next: (res) => this.reviewDrafts.set(res.items),
+      });
   }
 
   private setupSearchSubscription(): void {
@@ -248,12 +418,13 @@ export class GlobalSearchDialogComponent implements OnInit {
           this.activeIndex.set(0);
           if (!q) {
             this.recipes.set([]);
+            this.matchedFoods.set([]);
             this.isSearching.set(false);
-            return of<RecipeSummaryDto[]>([]);
+            return of({ recipes: [] as RecipeSummaryDto[], foods: [] as FoodItemDto[] });
           }
 
           this.isSearching.set(true);
-          return this.recipeService
+          const recipes$ = this.recipeService
             .getRecipesPaged({
               search: q,
               page: 1,
@@ -264,11 +435,20 @@ export class GlobalSearchDialogComponent implements OnInit {
               map((res) => res.items),
               catchError(() => of<RecipeSummaryDto[]>([])),
             );
+          const foods$ = this.foodCatalogService
+            ? this.foodCatalogService.getFoodItems({ search: q }).pipe(
+                map((items) => items.slice(0, 5)),
+                catchError(() => of<FoodItemDto[]>([])),
+              )
+            : of<FoodItemDto[]>([]);
+
+          return forkJoin({ recipes: recipes$, foods: foods$ });
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((results) => {
-        this.recipes.set(results);
+      .subscribe(({ recipes, foods }) => {
+        this.recipes.set(recipes);
+        this.matchedFoods.set(foods);
         this.isSearching.set(false);
       });
   }
@@ -319,17 +499,14 @@ export class GlobalSearchDialogComponent implements OnInit {
 
   selectResult(item: SearchResultItem): void {
     this.dialogRef.close();
+    if (item.inlineAction) {
+      item.inlineAction();
+      return;
+    }
     if (item.referenceTarget) {
       this.kitchenReferenceService.openDialog(item.referenceTarget);
       return;
     }
-    if (item.route.startsWith('/recipes?')) {
-      const parts = item.route.split('?');
-      const params = new URLSearchParams(parts[1]);
-      const collectionId = params.get('collectionId');
-      this.router.navigate(['/recipes'], { queryParams: { collectionId } });
-    } else {
-      this.router.navigateByUrl(item.route);
-    }
+    void this.router.navigateByUrl(item.route);
   }
 }

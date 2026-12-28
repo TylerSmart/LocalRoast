@@ -8,6 +8,7 @@ using App.Core;
 using App.Core.Authentication;
 using App.Core.Ingestion;
 using App.Core.Shopping;
+using App.Core.Timers;
 using App.Data;
 using App.Data.Services;
 using App.Infrastructure;
@@ -217,6 +218,8 @@ builder
     });
 
 builder.Services.AddScoped<IShoppingRealtimeNotifier, SignalRShoppingRealtimeNotifier>();
+builder.Services.AddScoped<IKitchenTimerRealtimeNotifier, SignalRKitchenTimerRealtimeNotifier>();
+builder.Services.AddSingleton<IShareTargetStagingStore, ShareTargetStagingStore>();
 builder.Services.AddSingleton<SignalRIngestionRealtimeNotifier>();
 builder.Services.AddSingleton<IIngestionRealtimeNotifier>(sp =>
     sp.GetRequiredService<SignalRIngestionRealtimeNotifier>()
@@ -418,6 +421,9 @@ app.MapPost("/api/_lenser/ingest", () => Results.Accepted())
 
 app.MapHub<ShoppingHub>("/api/hubs/shopping").RequireAuthorization().ExcludeFromDescription();
 app.MapHub<IngestionHub>("/api/hubs/ingestion").RequireAuthorization().ExcludeFromDescription();
+app.MapHub<KitchenTimersHub>("/api/hubs/kitchen-timers")
+    .RequireAuthorization()
+    .ExcludeFromDescription();
 
 app.MapMcpOAuthDiscoveryEndpoints();
 
@@ -443,9 +449,78 @@ app.MapMethods(
     .RequireRateLimiting(RateLimitPolicies.Mcp)
     .ExcludeFromDescription();
 
+app.MapPost(
+        "/share-target",
+        async (
+            HttpContext httpContext,
+            IShareTargetStagingStore stagingStore,
+            CancellationToken cancellationToken
+        ) =>
+        {
+            if (!httpContext.Request.HasFormContentType)
+            {
+                return Results.Redirect("/ingest", permanent: false, preserveMethod: false);
+            }
+
+            var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+            var title = form["title"].ToString();
+            var text = form["text"].ToString();
+            var url = form["url"].ToString();
+            var files = form.Files.GetFiles("files");
+            if (files.Count == 0 && form.Files.Count > 0)
+            {
+                files = form.Files;
+            }
+
+            var queryParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                queryParts.Add($"title={Uri.EscapeDataString(title)}");
+            }
+
+            if (files.Count > 0)
+            {
+                var token = await stagingStore.StageFilesAsync(
+                    string.IsNullOrWhiteSpace(title) ? null : title,
+                    string.IsNullOrWhiteSpace(text) ? null : text,
+                    string.IsNullOrWhiteSpace(url) ? null : url,
+                    files,
+                    cancellationToken
+                );
+                if (!string.IsNullOrEmpty(token))
+                {
+                    queryParts.Add($"shareToken={Uri.EscapeDataString(token)}");
+                    var target = $"/ingest?{string.Join("&", queryParts)}";
+                    httpContext.Response.StatusCode = StatusCodes.Status303SeeOther;
+                    httpContext.Response.Headers.Location = target;
+                    return Results.Empty;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                queryParts.Add($"text={Uri.EscapeDataString(text)}");
+            }
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                queryParts.Add($"url={Uri.EscapeDataString(url)}");
+            }
+
+            var fallbackTarget =
+                queryParts.Count > 0 ? $"/ingest?{string.Join("&", queryParts)}" : "/ingest";
+            httpContext.Response.StatusCode = StatusCodes.Status303SeeOther;
+            httpContext.Response.Headers.Location = fallbackTarget;
+            return Results.Empty;
+        }
+    )
+    .AllowAnonymous()
+    .RequireRateLimiting(RateLimitPolicies.SensitiveWrite)
+    .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(67_108_864))
+    .ExcludeFromDescription();
+
 if (serveSpa)
 {
-    app.MapFallbackToFile("{*path:regex(^(?!api(?:/|$)).*)}", "index.html");
+    app.MapFallbackToFile("{*path:regex(^(?!api(?:/|$)|share-target(?:/|$)).*)}", "index.html");
 }
 
 app.Run();

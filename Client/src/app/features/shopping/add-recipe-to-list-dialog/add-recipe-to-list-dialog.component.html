@@ -78,6 +78,94 @@
         Include Optional Ingredients
       </mat-checkbox>
     </div>
+
+    @if (isPreviewing()) {
+      <div class="preview-loading">
+        <mat-spinner diameter="20"></mat-spinner>
+        <span>Loading recipe ingredients...</span>
+      </div>
+    } @else if (preview(); as p) {
+      @if (p.activeCandidateItems.length > 0) {
+        <mat-expansion-panel
+          class="candidates-panel"
+          [expanded]="p.activeCandidateItems.length <= 12"
+        >
+          <mat-expansion-panel-header>
+            <mat-panel-title>
+              Ingredients ({{ selectedActiveCount() }}/{{ p.activeCandidateItems.length }})
+            </mat-panel-title>
+            <mat-panel-description>Uncheck items already in your fridge</mat-panel-description>
+          </mat-expansion-panel-header>
+
+          <div class="candidates-toolbar">
+            <button
+              type="button"
+              mat-button
+              class="candidates-bulk-btn"
+              (click)="selectAllCandidates(true)"
+              [disabled]="selectedActiveCount() === p.activeCandidateItems.length"
+            >
+              Select all
+            </button>
+            <button
+              type="button"
+              mat-button
+              class="candidates-bulk-btn"
+              (click)="selectAllCandidates(false)"
+              [disabled]="selectedActiveCount() === 0"
+            >
+              Uncheck all
+            </button>
+          </div>
+
+          <div class="candidates-scroll">
+            @for (item of p.activeCandidateItems; track candidateKey(item)) {
+              <div class="candidate-check-row" data-testid="add-recipe-candidate-row">
+                <mat-checkbox
+                  [checked]="isCandidateSelected(item)"
+                  (change)="toggleCandidateSelected(item)"
+                >
+                  <span class="cand-name">{{ item.displayName }}</span>
+                  @if (item.formattedAmount) {
+                    <span class="cand-amt"
+                      >({{ item.formattedAmount
+                      }}{{ item.unitLabel ? ' ' + item.unitLabel : '' }})</span
+                    >
+                  }
+                </mat-checkbox>
+              </div>
+            }
+          </div>
+        </mat-expansion-panel>
+      }
+
+      @if (p.excludedPantryCandidateItems.length > 0) {
+        <mat-expansion-panel class="pantry-panel">
+          <mat-expansion-panel-header>
+            <mat-panel-title>
+              Verify Pantry Staples (Excluded) ({{ p.excludedPantryCandidateItems.length }})
+            </mat-panel-title>
+            <mat-panel-description>Check any you need to buy</mat-panel-description>
+          </mat-expansion-panel-header>
+
+          <div class="candidates-scroll">
+            @for (st of p.excludedPantryCandidateItems; track st.displayName) {
+              <div class="candidate-check-row">
+                <mat-checkbox
+                  [checked]="st.foodItemId ? promotedStaples().has(st.foodItemId) : false"
+                  (change)="togglePromoteStaple(st.foodItemId)"
+                >
+                  <span class="cand-name">{{ st.displayName }}</span>
+                  @if (st.formattedAmount) {
+                    <span class="cand-amt">({{ st.formattedAmount }} {{ st.unitLabel }})</span>
+                  }
+                </mat-checkbox>
+              </div>
+            }
+          </div>
+        </mat-expansion-panel>
+      }
+    }
   </form>
 </mat-dialog-content>
 
@@ -92,6 +180,7 @@
       isLoadingLists() ||
       isSubmitting() ||
       form.invalid ||
+      (preview() !== null && selectedActiveCount() === 0 && promotedStaples().size === 0) ||
       (isCreatingNewList() && !form.controls.newListName.value.trim())
     "
   >

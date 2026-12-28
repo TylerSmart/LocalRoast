@@ -66,4 +66,18 @@ public interface IRecipeEmbeddingService
         MealPlanRetrievalRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<IReadOnlyList<(Guid RecipeId, double Score)>> FindSimilarRecipeIdsByVectorAsync(
+        Guid recipeId,
+        int limit = 6,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<IReadOnlyList<(Guid RecipeId, double Score)>> SearchSemanticRecipeIdsAsync(
+        EffectiveLlmConnectionConfig config,
+        string query,
+        IReadOnlyCollection<Guid>? allowedRecipeIds = null,
+        int limit = 24,
+        CancellationToken cancellationToken = default
+    );
 }

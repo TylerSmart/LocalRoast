@@ -80,4 +80,37 @@ describe('ShoppingItemDialogComponent', () => {
     expect(mockShoppingService.addItem).toHaveBeenCalled();
     expect(mockDialogRef.close).toHaveBeenCalledWith(mockCreated);
   });
+
+  it('includes categoryOverride when creating and editing items', () => {
+    const mockUpdated: ShoppingListItemDto = {
+      id: 'item-1',
+      shoppingListId: 'list-1',
+      displayName: 'Truffle Salt',
+      quantity: 1,
+      unitLabel: '',
+      formattedAmount: '1',
+      dimension: 'Discrete',
+      isPantryStapleExcluded: false,
+      isChecked: false,
+      sortOrder: 0,
+      sources: [],
+      createdAt: '2026-11-02T00:00:00Z',
+      modifiedAt: '2026-11-02T00:00:00Z',
+      category: 'SpicesAndSeasonings',
+      categoryOverride: 'SpicesAndSeasonings',
+    };
+    mockShoppingService.addItem.mockReturnValue(of(mockUpdated));
+
+    component.form.controls.displayName.setValue('Truffle Salt');
+    component.form.controls.categoryOverride.setValue('SpicesAndSeasonings');
+    component.onSubmit();
+
+    expect(mockShoppingService.addItem).toHaveBeenCalledWith(
+      'list-1',
+      expect.objectContaining({
+        displayName: 'Truffle Salt',
+        categoryOverride: 'SpicesAndSeasonings',
+      }),
+    );
+  });
 });

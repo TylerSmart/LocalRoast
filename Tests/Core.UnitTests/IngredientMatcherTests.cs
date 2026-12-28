@@ -233,4 +233,127 @@ public sealed class IngredientMatcherTests
         Assert.AreEqual(1, results[0].MatchedCount); // Garlic matched once, not twice
         Assert.AreEqual(0, results[0].AdditionalNonStapleCount);
     }
+
+    [TestMethod]
+    public void RankRecipes_MatchesParentFoodItemAcrossCoveredChildVariants()
+    {
+        var eggId = Guid.NewGuid();
+        var eggYolkId = Guid.NewGuid();
+        var eggWhiteId = Guid.NewGuid();
+
+        var onHandItems = new[]
+        {
+            new MatchableOnHandItem(
+                eggId,
+                "Egg",
+                "egg",
+                [],
+                CoveredChildFoodItemIds: [eggYolkId, eggWhiteId]
+            ),
+        };
+
+        var custard = new MatchableRecipeCandidate(
+            CreateSummary("Vanilla Custard"),
+            [new MatchableRecipeIngredient(eggYolkId, "Egg Yolk", false, false)]
+        );
+        var meringue = new MatchableRecipeCandidate(
+            CreateSummary("Crisp Meringue"),
+            [new MatchableRecipeIngredient(eggWhiteId, "Egg White", false, false)]
+        );
+
+        var results = IngredientMatcher.RankRecipes([custard, meringue], onHandItems);
+
+        Assert.HasCount(2, results);
+        Assert.IsTrue(results.All(r => r.MatchedCount == 1 && r.AdditionalNonStapleCount == 0));
+    }
+
+    [TestMethod]
+    public void RankRecipes_ReadinessSortAndMissingNonStapleItems_PrioritizesFewestMissing()
+    {
+        var chickenId = Guid.NewGuid();
+        var garlicId = Guid.NewGuid();
+        var creamId = Guid.NewGuid();
+        var thymeId = Guid.NewGuid();
+
+        var onHand = new[]
+        {
+            new MatchableOnHandItem(chickenId, "Chicken", "chicken", []),
+            new MatchableOnHandItem(garlicId, "Garlic", "garlic", []),
+        };
+
+        var match2Missing2 = new MatchableRecipeCandidate(
+            CreateSummary("Creamy Thyme Chicken"),
+            [
+                new MatchableRecipeIngredient(
+                    chickenId,
+                    "Chicken",
+                    false,
+                    false,
+                    1m,
+                    MeasurementUnit.Lb
+                ),
+                new MatchableRecipeIngredient(
+                    garlicId,
+                    "Garlic",
+                    false,
+                    false,
+                    3m,
+                    MeasurementUnit.Whole
+                ),
+                new MatchableRecipeIngredient(
+                    creamId,
+                    "Heavy Cream",
+                    false,
+                    false,
+                    1m,
+                    MeasurementUnit.Cup
+                ),
+                new MatchableRecipeIngredient(
+                    thymeId,
+                    "Fresh Thyme",
+                    false,
+                    false,
+                    2m,
+                    MeasurementUnit.Tsp
+                ),
+            ]
+        );
+
+        var match1Missing0 = new MatchableRecipeCandidate(
+            CreateSummary("Simple Garlic Chicken"),
+            [
+                new MatchableRecipeIngredient(
+                    chickenId,
+                    "Chicken",
+                    false,
+                    false,
+                    1m,
+                    MeasurementUnit.Lb
+                ),
+            ]
+        );
+
+        var byMatched = IngredientMatcher.RankRecipes(
+            [match1Missing0, match2Missing2],
+            onHand,
+            IngredientMatchSortBy.MatchedCount
+        );
+        Assert.AreEqual("Creamy Thyme Chicken", byMatched[0].Recipe.Title);
+
+        var byReadiness = IngredientMatcher.RankRecipes(
+            [match2Missing2, match1Missing0],
+            onHand,
+            IngredientMatchSortBy.Readiness
+        );
+        Assert.AreEqual("Simple Garlic Chicken", byReadiness[0].Recipe.Title);
+        Assert.AreEqual(0, byReadiness[0].AdditionalNonStapleCount);
+
+        var creamyResult = byReadiness[1];
+        Assert.IsNotNull(creamyResult.MissingNonStapleItems);
+        Assert.AreEqual(2, creamyResult.MissingNonStapleItems.Count);
+        var creamMissing = creamyResult.MissingNonStapleItems.First(m => m.FoodItemId == creamId);
+        Assert.AreEqual("Heavy Cream", creamMissing.DisplayName);
+        Assert.AreEqual(1m, creamMissing.Quantity);
+        Assert.AreEqual(MeasurementUnit.Cup, creamMissing.Unit);
+    }
 }

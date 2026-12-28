@@ -10,6 +10,7 @@ using App.Core.Notifications;
 using App.Core.Push;
 using App.Core.Recipes;
 using App.Core.Shopping;
+using App.Core.Timers;
 using App.Data.Auditing;
 using App.Data.Services;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +78,7 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IUserDeletionHandler, LocalRoastUserDeletionHandler>();
         services.AddScoped<IFoodCatalogService, FoodCatalogService>();
         services.AddScoped<IRecipeService, RecipeService>();
+        services.AddScoped<IExternalRecipeImportService, ExternalRecipeImportService>();
         services.AddScoped<ICookLogService, CookLogService>();
         services.AddScoped<ITaxonomyService, TaxonomyService>();
         services.AddScoped<IShareLinkService, ShareLinkService>();
@@ -93,6 +95,7 @@ public static class DataServiceCollectionExtensions
         services.AddScoped<IMealPlanService, MealPlanService>();
         services.AddScoped<IMealPlanTemplateService, MealPlanTemplateService>();
         services.AddScoped<IShoppingListService, ShoppingListService>();
+        services.AddScoped<IKitchenTimerService, KitchenTimerService>();
         services.AddScoped<IMcpMealAndShoppingService, McpMealAndShoppingService>();
         services.AddScoped<IAiKitchenHelperService, AiKitchenHelperService>();
         services.AddScoped<IAppDataMaintenanceService, AppDataMaintenanceService>();

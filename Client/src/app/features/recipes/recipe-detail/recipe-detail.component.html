@@ -117,6 +117,17 @@
           @if (canRefineRecipe() || recipe()!.ingestionJobId) {
             <mat-divider></mat-divider>
           }
+          <button
+            mat-menu-item
+            type="button"
+            (click)="forkRecipe()"
+            [disabled]="isForking()"
+            data-testid="fork-recipe-btn"
+            aria-label="Save recipe as a new variation"
+          >
+            <mat-icon>fork_right</mat-icon>
+            <span>{{ isForking() ? 'Creating Variation...' : 'Save as Variation' }}</span>
+          </button>
           <a
             mat-menu-item
             [routerLink]="['/recipes', recipe()!.id, 'edit']"
@@ -213,6 +224,16 @@
       <div class="hero-header-row">
         <h1 class="recipe-title">{{ recipe()!.title }}</h1>
         <div class="hero-badges">
+          @if (recipe()!.parentRecipe; as parent) {
+            <a
+              [routerLink]="['/recipes', parent.id]"
+              class="parent-recipe-pill"
+              data-testid="parent-recipe-link"
+            >
+              <mat-icon>fork_right</mat-icon>
+              <span>Variation of {{ parent.title }}</span>
+            </a>
+          }
           @if (recipe()!.difficulty) {
             <span class="diff-badge" [attr.data-diff]="recipe()!.difficulty">
               {{ recipe()!.difficulty }}
@@ -230,15 +251,26 @@
       @if (recipe()!.collections.length > 0 || recipe()!.tags.length > 0) {
         <div class="hero-taxonomy-strip">
           @for (c of recipe()!.collections; track c.id) {
-            <span class="hero-collection-badge">
-              <mat-icon>collections_bookmark</mat-icon>
+            <a
+              [routerLink]="['/recipes']"
+              [queryParams]="{ collectionId: c.id }"
+              class="hero-collection-badge hero-taxonomy-link"
+              [attr.aria-label]="'Filter cookbook by collection ' + c.name"
+            >
+              <mat-icon>{{ c.isPinned ? 'push_pin' : 'collections_bookmark' }}</mat-icon>
               <span>{{ c.name }}</span>
-            </span>
+            </a>
           }
           @for (t of recipe()!.tags; track t.id) {
-            <span class="hero-tag-badge" [class]="'cat-' + t.category.toLowerCase()">
+            <a
+              [routerLink]="['/recipes']"
+              [queryParams]="{ tags: t.id }"
+              class="hero-tag-badge hero-taxonomy-link"
+              [class]="'cat-' + t.category.toLowerCase()"
+              [attr.aria-label]="'Filter cookbook by tag ' + t.name"
+            >
               {{ t.name }}
-            </span>
+            </a>
           }
         </div>
       }
@@ -312,6 +344,18 @@
           <div class="stat-pill">
             <span class="stat-label">Cook Time</span>
             <span class="stat-value">{{ formatMinutes(recipe()!.cookTimeMinutes) }}</span>
+          </div>
+        }
+        @if (recipe()!.activeTimeMinutes) {
+          <div class="stat-pill" data-testid="detail-active-time-pill">
+            <span class="stat-label">Active Time</span>
+            <span class="stat-value">{{ formatMinutes(recipe()!.activeTimeMinutes) }}</span>
+          </div>
+        }
+        @if (recipe()!.passiveTimeMinutes) {
+          <div class="stat-pill" data-testid="detail-passive-time-pill">
+            <span class="stat-label">Passive Time</span>
+            <span class="stat-value">{{ formatMinutes(recipe()!.passiveTimeMinutes) }}</span>
           </div>
         }
         @if (recipe()!.totalTimeMinutes) {
@@ -405,6 +449,22 @@
       </div>
     }
 
+    <!-- Storage & Reheating Notes Callout -->
+    @if (recipe()!.storageReheatNotes; as storageNotes) {
+      <div
+        class="storage-reheat-card"
+        role="region"
+        aria-label="Storage and Reheating Notes"
+        data-testid="storage-reheat-card"
+      >
+        <div class="banner-header">
+          <mat-icon class="banner-icon" aria-hidden="true">kitchen</mat-icon>
+          <span class="banner-title">Storage &amp; Reheating</span>
+        </div>
+        <p class="banner-text">{{ storageNotes }}</p>
+      </div>
+    }
+
     <!-- Culinary Scaling & Converter Toolbar Card -->
     <mat-card class="scaling-toolbar-card no-print">
       <div class="scaling-toolbar">
@@ -415,12 +475,37 @@
             <button
               mat-icon-button
               (click)="adjustServings(-1)"
-              [disabled]="targetServings() <= 1"
+              [disabled]="targetServings() <= 0.25"
               aria-label="Decrease servings"
             >
               <mat-icon>remove</mat-icon>
             </button>
-            <span class="servings-display">{{ targetServings() }}</span>
+            @if (isEditingServings()) {
+              <input
+                type="number"
+                min="0.25"
+                max="999"
+                step="any"
+                class="servings-number-input"
+                data-testid="servings-number-input"
+                [ngModel]="servingsInputDraft()"
+                (ngModelChange)="servingsInputDraft.set($event)"
+                (keydown.enter)="commitEditServings()"
+                (keydown.escape)="cancelEditServings()"
+                (blur)="commitEditServings()"
+                aria-label="Exact servings"
+              />
+            } @else {
+              <button
+                type="button"
+                class="servings-display servings-edit-trigger"
+                (click)="beginEditServings()"
+                matTooltip="Click to enter exact servings"
+                aria-label="Edit exact servings"
+              >
+                {{ targetServings() }}
+              </button>
+            }
             <button mat-icon-button (click)="adjustServings(1)" aria-label="Increase servings">
               <mat-icon>add</mat-icon>
             </button>
@@ -469,6 +554,17 @@
           >
             3x
           </button>
+          @if (reverseScalableIngredients().length > 0) {
+            <button
+              type="button"
+              class="mult-chip reverse-scale-toggle"
+              [class.active-mult]="showReverseScalePanel()"
+              data-testid="scale-by-ingredient-btn"
+              (click)="toggleReverseScalePanel()"
+            >
+              Scale by ing
+            </button>
+          }
         </div>
 
         <div class="toolbar-divider"></div>
@@ -488,6 +584,98 @@
           </mat-button-toggle-group>
         </div>
       </div>
+
+      @if (scaledYieldDisplay(); as scaledYield) {
+        <div class="scaled-yield-row">
+          <span class="scaled-yield-pill" data-testid="scaled-yield-pill">
+            <mat-icon>restaurant</mat-icon>
+            <span>Scaled yield: {{ scaledYield }}</span>
+          </span>
+        </div>
+      }
+
+      @if (showReverseScalePanel() && reverseScalableIngredients().length > 0) {
+        <div class="reverse-scale-panel" data-testid="reverse-scale-panel">
+          <span class="toolbar-label">I have:</span>
+          <input
+            type="number"
+            min="0.01"
+            step="any"
+            class="reverse-qty-input"
+            data-testid="reverse-scale-qty-input"
+            [ngModel]="reverseScaleAvailableQty()"
+            (ngModelChange)="reverseScaleAvailableQty.set($event)"
+            (keydown.enter)="applyReverseScale()"
+            aria-label="Available ingredient quantity"
+          />
+          <span class="reverse-unit-label">
+            {{
+              selectedReverseScaleIngredient()?.customUnitName ||
+                selectedReverseScaleIngredient()?.unit ||
+                'units'
+            }}
+          </span>
+          <select
+            class="toolbar-select"
+            data-testid="reverse-scale-ingredient-select"
+            [ngModel]="selectedReverseScaleIngredient()?.id || ''"
+            (ngModelChange)="onReverseIngredientChanged($event)"
+            aria-label="Ingredient to scale by"
+          >
+            @for (ing of reverseScalableIngredients(); track ing.id) {
+              <option [value]="ing.id">{{ ing.displayName }} ({{ ing.quantity }})</option>
+            }
+          </select>
+          <button
+            type="button"
+            mat-stroked-button
+            color="primary"
+            data-testid="apply-reverse-scale-btn"
+            (click)="applyReverseScale()"
+          >
+            Apply Scale
+          </button>
+        </div>
+      }
+
+      @if (detectedBakingPan(); as detectedPan) {
+        <div class="baking-pan-scaler-banner" data-testid="baking-pan-scaler-banner">
+          <div class="pan-banner-info">
+            <mat-icon>cake</mat-icon>
+            <span>
+              Pan detected: <strong>{{ detectedPan.label }}</strong>
+            </span>
+          </div>
+          <div class="pan-banner-controls">
+            <label class="pan-select-label" for="pan-target-select">Bake in:</label>
+            <select
+              id="pan-target-select"
+              class="toolbar-select"
+              data-testid="pan-target-select"
+              [ngModel]="targetBakingPanId() ?? detectedPan.id"
+              (ngModelChange)="targetBakingPanId.set($event)"
+            >
+              @for (pan of bakingPans; track pan.id) {
+                <option [value]="pan.id">{{ pan.label }}</option>
+              }
+            </select>
+            @if (panScalingPreview(); as preview) {
+              <span class="pan-multiplier-hint" data-testid="pan-multiplier-hint">
+                {{ preview.recommendedMultiplier }}x — {{ preview.advice }}
+              </span>
+              <button
+                type="button"
+                mat-stroked-button
+                color="primary"
+                data-testid="apply-pan-scale-btn"
+                (click)="applyPanScaling()"
+              >
+                Scale {{ preview.recommendedMultiplier }}x
+              </button>
+            }
+          </div>
+        </div>
+      }
     </mat-card>
 
     <!-- Main Content Two-Column Grid (Desktop) / Stacked (Mobile 360px) -->
@@ -588,6 +776,15 @@
                             <mat-icon>inventory_2</mat-icon>
                             <span>View / Edit Food Item</span>
                           </button>
+                          <a
+                            mat-menu-item
+                            [routerLink]="['/recipes']"
+                            [queryParams]="{ foodItemId: foodItemId }"
+                            class="find-by-food-btn"
+                          >
+                            <mat-icon>search</mat-icon>
+                            <span>Find Recipes With This</span>
+                          </a>
                         }
                         @if (item.ingredient.foodItemId && aiHelper.isAvailable()) {
                           <mat-divider></mat-divider>
@@ -651,11 +848,23 @@
                         </mat-expansion-panel-header>
 
                         <div class="sub-recipe-content">
-                          <p class="sub-recipe-link-bar no-print">
+                          <div class="sub-recipe-link-bar no-print">
                             <a [routerLink]="['/recipes', subRecipe.id]" class="view-sub-link">
                               View standalone recipe <mat-icon>open_in_new</mat-icon>
                             </a>
-                          </p>
+                            <a
+                              mat-stroked-button
+                              [routerLink]="['/recipes', subRecipe.id, 'cook']"
+                              [queryParams]="{
+                                servings: subRecipeCookServings(item.ingredient, subRecipe),
+                                units: targetSystem(),
+                              }"
+                              class="cook-sub-link"
+                            >
+                              <mat-icon>skillet</mat-icon>
+                              <span>Cook Sub-Recipe</span>
+                            </a>
+                          </div>
                           <div class="sub-ingredients-list">
                             <strong>Sub-Recipe Ingredients:</strong>
                             <ul>
@@ -669,6 +878,27 @@
                               }
                             </ul>
                           </div>
+                          @if (subRecipe.steps.length > 0) {
+                            <div class="sub-steps-list">
+                              <strong>Sub-Recipe Steps:</strong>
+                              <ol>
+                                @for (subStep of subRecipe.steps; track subStep.id) {
+                                  <li>
+                                    <app-step-instruction
+                                      [step]="subStep"
+                                      [ingredients]="subRecipe.ingredients"
+                                      [factor]="subRecipeScaledFactor(item.ingredient, subRecipe)"
+                                      [unitSystem]="targetSystem()"
+                                      [interactiveTimers]="true"
+                                      (timerSelect)="
+                                        startInlineTimer($event, subStep.stepNumber, subRecipe)
+                                      "
+                                    ></app-step-instruction>
+                                  </li>
+                                }
+                              </ol>
+                            </div>
+                          }
                         </div>
                       </mat-expansion-panel>
                     }
@@ -716,8 +946,10 @@
                         [factor]="scaleFactor()"
                         [unitSystem]="targetSystem()"
                         [highlightedIngredientId]="highlightedIngredientId()"
+                        [interactiveTimers]="true"
                         (ingredientHover)="highlightIngredient($event)"
                         (ingredientSelect)="scrollToIngredient($event)"
+                        (timerSelect)="startInlineTimer($event, stepItem.step.stepNumber)"
                       ></app-step-instruction>
                     </p>
                     @if (aiHelper.isAvailable()) {
@@ -755,7 +987,20 @@
                   @if (stepItem.step.timers.length > 0) {
                     <div class="step-timers-strip">
                       @for (timer of stepItem.step.timers; track timer.id) {
-                        <div class="timer-badge">
+                        <button
+                          type="button"
+                          class="timer-badge is-interactive"
+                          data-testid="detail-step-timer-btn"
+                          (click)="startStepTimer(timer, stepItem.step.stepNumber)"
+                          [matTooltip]="
+                            'Start ' + formatTimerDuration(timer.durationSeconds) + ' timer'
+                          "
+                          [attr.aria-label]="
+                            'Start timer ' +
+                            formatTimerDuration(timer.durationSeconds) +
+                            (shouldShowTimerLabel(timer.label) ? ' ' + timer.label : '')
+                          "
+                        >
                           <mat-icon class="timer-icon">timer</mat-icon>
                           <span class="timer-duration">{{
                             formatTimerDuration(timer.durationSeconds)
@@ -763,7 +1008,7 @@
                           @if (shouldShowTimerLabel(timer.label)) {
                             <span class="timer-label">· {{ timer.label }}</span>
                           }
-                        </div>
+                        </button>
                       }
                     </div>
                   }
@@ -915,6 +1160,31 @@
                         <mat-icon>more_vert</mat-icon>
                       </button>
                       <mat-menu #cookLogMenu="matMenu" xPosition="before">
+                        @if (log.notes) {
+                          <a
+                            mat-menu-item
+                            [routerLink]="['/recipes', recipe()!.id, 'edit']"
+                            [queryParams]="{ tweakLogId: log.id }"
+                            data-testid="apply-tweak-to-recipe-btn"
+                            aria-label="Apply cook log tweak to recipe"
+                          >
+                            <mat-icon>tune</mat-icon>
+                            <span>Apply Tweak to Recipe</span>
+                          </a>
+                        }
+                        @if (log.photoImagePath) {
+                          <button
+                            mat-menu-item
+                            type="button"
+                            data-testid="promote-cook-log-photo-btn"
+                            (click)="promoteCookLogPhoto(log.id)"
+                            [disabled]="isPromotingCover()"
+                            aria-label="Set cook log photo as recipe cover"
+                          >
+                            <mat-icon>photo_camera</mat-icon>
+                            <span>Set as Recipe Cover</span>
+                          </button>
+                        }
                         <button
                           mat-menu-item
                           type="button"
@@ -966,6 +1236,98 @@
         </mat-card-content>
       </mat-card>
     </section>
+
+    <!-- Variations Section -->
+    @if ((recipe()!.variations?.length ?? 0) > 0) {
+      <section
+        class="variations-section no-print"
+        aria-label="Recipe Variations"
+        data-testid="recipe-variations-section"
+      >
+        <div class="similar-section-header">
+          <div class="header-left">
+            <mat-icon class="section-icon" aria-hidden="true">fork_right</mat-icon>
+            <h2 class="section-title">Recipe Variations</h2>
+          </div>
+        </div>
+        <div class="similar-recipes-rail">
+          @for (v of recipe()!.variations!; track v.id) {
+            <a
+              [routerLink]="['/recipes', v.id]"
+              class="similar-recipe-card"
+              data-testid="variation-recipe-card"
+            >
+              @if (v.thumbnailImagePath) {
+                <img
+                  [src]="v.thumbnailImagePath"
+                  [alt]="v.title"
+                  class="similar-card-thumb"
+                  loading="lazy"
+                />
+              } @else {
+                <div class="similar-card-thumb placeholder-thumb" aria-hidden="true">
+                  <mat-icon>fork_right</mat-icon>
+                </div>
+              }
+              <div class="similar-card-body">
+                <span class="similar-card-title">{{ v.title }}</span>
+                <span class="similar-card-meta">
+                  <span>{{ v.createdAt | date: 'mediumDate' }}</span>
+                </span>
+              </div>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Similar Recipes Rail -->
+    @if (similarRecipes().length > 0) {
+      <section
+        class="similar-recipes-section no-print"
+        aria-label="Similar Recipes"
+        data-testid="similar-recipes-section"
+      >
+        <div class="similar-section-header">
+          <div class="header-left">
+            <mat-icon class="section-icon" aria-hidden="true">auto_awesome</mat-icon>
+            <h2 class="section-title">Similar Recipes</h2>
+          </div>
+        </div>
+        <div class="similar-recipes-rail">
+          @for (sim of similarRecipes(); track sim.recipe.id) {
+            <a
+              [routerLink]="['/recipes', sim.recipe.id]"
+              class="similar-recipe-card"
+              data-testid="similar-recipe-card"
+            >
+              @if (sim.recipe.thumbnailImagePath) {
+                <img
+                  [src]="sim.recipe.thumbnailImagePath"
+                  [alt]="sim.recipe.title"
+                  class="similar-card-thumb"
+                  loading="lazy"
+                />
+              } @else {
+                <div class="similar-card-thumb placeholder-thumb" aria-hidden="true">
+                  <mat-icon>menu_book</mat-icon>
+                </div>
+              }
+              <div class="similar-card-body">
+                <span class="similar-card-title">{{ sim.recipe.title }}</span>
+                <span class="similar-card-meta">
+                  @if (sim.recipe.totalTimeMinutes) {
+                    <span>{{ formatMinutes(sim.recipe.totalTimeMinutes) }}</span>
+                    <span>·</span>
+                  }
+                  <span>{{ sim.matchReason }}</span>
+                </span>
+              </div>
+            </a>
+          }
+        </div>
+      </section>
+    }
 
     @if (previewPhotoUrl()) {
       <div class="lightbox-overlay" role="dialog" aria-modal="true" aria-label="Dish photo preview">

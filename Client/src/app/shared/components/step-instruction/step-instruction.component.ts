@@ -17,9 +17,11 @@ export class StepInstructionComponent {
   readonly factor = input<number>(1);
   readonly unitSystem = input<UnitSystem>('Original');
   readonly highlightedIngredientId = input<string | null>(null);
+  readonly interactiveTimers = input<boolean>(false);
 
   readonly ingredientHover = output<string | null>();
   readonly ingredientSelect = output<string>();
+  readonly timerSelect = output<{ label: string; durationSeconds: number }>();
 
   protected readonly segments = computed(() =>
     buildInstructionSegments(this.step(), this.ingredients(), this.factor(), this.unitSystem()),
@@ -36,5 +38,26 @@ export class StepInstructionComponent {
     event.preventDefault();
     event.stopPropagation();
     this.ingredientSelect.emit(id);
+  }
+
+  protected onTimerClick(
+    event: MouseEvent,
+    durationSeconds: number | undefined,
+    label: string | null | undefined,
+  ): void {
+    if (!durationSeconds || durationSeconds <= 0) return;
+    event.stopPropagation();
+    this.timerSelect.emit({ label: label?.trim() || 'Step Timer', durationSeconds });
+  }
+
+  protected onTimerKeydown(
+    event: Event,
+    durationSeconds: number | undefined,
+    label: string | null | undefined,
+  ): void {
+    if (!durationSeconds || durationSeconds <= 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.timerSelect.emit({ label: label?.trim() || 'Step Timer', durationSeconds });
   }
 }

@@ -29,7 +29,10 @@ public record FoodItemDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset ModifiedAt,
     int ReferencedShoppingListItemCount = 0,
-    FoodCategory Category = FoodCategory.Other
+    FoodCategory Category = FoodCategory.Other,
+    Guid? ParentFoodItemId = null,
+    string? ParentFoodItemName = null,
+    int ChildCount = 0
 );
 
 public record FoodItemQueryParameters(
@@ -46,14 +49,16 @@ public record CreateFoodItemRequest(
     [Required, MaxLength(150)] string Name,
     bool IsPantryStaple = false,
     IReadOnlyList<string>? Aliases = null,
-    FoodCategory? Category = null
+    FoodCategory? Category = null,
+    Guid? ParentFoodItemId = null
 );
 
 public record UpdateFoodItemRequest(
     [Required, MaxLength(150)] string Name,
     bool IsPantryStaple = false,
     IReadOnlyList<string>? Aliases = null,
-    FoodCategory? Category = null
+    FoodCategory? Category = null,
+    Guid? ParentFoodItemId = null
 );
 
 public record MergeFoodItemsRequest(
@@ -97,3 +102,31 @@ public record BulkDeleteFoodItemsResultDto(
     int UnlinkedIngredientCount,
     int UnlinkedShoppingListItemCount
 );
+
+public record FoodCatalogHygieneSummaryDto(
+    int TotalCount,
+    int UnusedOrphanCount,
+    int SingleUseCount,
+    int SuspectedDuplicateCount,
+    int StapleSplitCount,
+    int AliasCount
+);
+
+public record FoodCatalogDuplicateCandidateDto(
+    FoodItemDto SuggestedTarget,
+    FoodItemDto CandidateSource,
+    double SimilarityScore,
+    string Reason,
+    bool IsStapleSplit,
+    bool IsCategorySplit
+);
+
+public record BulkUpdateFoodItemsRequest(
+    [Required, MinLength(1), MaxLength(200)] IReadOnlyList<Guid> FoodItemIds,
+    FoodCategory? Category = null,
+    bool? IsPantryStaple = null,
+    Guid? ParentFoodItemId = null,
+    bool ClearParentFoodItem = false
+);
+
+public record BulkUpdateFoodItemsResultDto(int UpdatedCount);

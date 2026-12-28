@@ -29,6 +29,8 @@ export interface InstructionSegment {
     linkedRecipeId?: string | null;
     isUnquantified?: boolean;
     isFixed?: boolean;
+    durationSeconds?: number;
+    timerLabel?: string | null;
   };
   mention?: {
     ingredientId: string;
@@ -87,6 +89,8 @@ export function buildInstructionSegments(
           ingredientId: null,
           ingredientName: showLabel ? (timer.label ?? null) : null,
           scaled: false,
+          durationSeconds: timer.seconds > 0 ? timer.seconds : undefined,
+          timerLabel: showLabel ? (timer.label ?? null) : null,
         },
       });
     } else if (seg.token.type === 'temperature') {

@@ -94,6 +94,10 @@ public sealed class PrintAndShareE2ETests : E2ETestBase
         await Expect(guestPage.Locator(".recipe-title")).ToContainTextAsync(parentRecipeTitle);
         await Expect(guestPage.Locator(".shared-badge")).ToContainTextAsync("Shared Recipe");
 
+        var publicWakeToggle = guestPage.Locator("[data-testid='public-wake-lock-toggle']");
+        await Expect(publicWakeToggle).ToBeVisibleAsync();
+        await publicWakeToggle.ClickAsync();
+
         // Shell navigation must NOT be present
         await Expect(guestPage.Locator(".desktop-nav")).Not.ToBeVisibleAsync();
         await Expect(guestPage.Locator("app-shell .top-bar")).Not.ToBeVisibleAsync();

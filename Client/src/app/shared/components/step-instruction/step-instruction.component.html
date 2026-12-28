@@ -1,5 +1,21 @@
 @for (segment of segments(); track $index) {
-  @if (
+  @if (segment.amount?.kind === 'Timer' && interactiveTimers() && segment.amount?.durationSeconds) {
+    <span
+      role="button"
+      tabindex="0"
+      class="fixed-amount is-timer is-interactive"
+      data-kind="Timer"
+      [attr.title]="'Start ' + segment.text + ' timer'"
+      (click)="onTimerClick($event, segment.amount?.durationSeconds, segment.amount?.timerLabel)"
+      (keydown.enter)="
+        onTimerKeydown($event, segment.amount?.durationSeconds, segment.amount?.timerLabel)
+      "
+      (keydown.space)="
+        onTimerKeydown($event, segment.amount?.durationSeconds, segment.amount?.timerLabel)
+      "
+      >{{ segment.text }}</span
+    >
+  } @else if (
     segment.amount?.kind === 'Fixed' ||
     segment.amount?.kind === 'Dimension' ||
     segment.amount?.kind === 'Temperature' ||

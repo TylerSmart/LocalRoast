@@ -119,6 +119,52 @@
     </mat-card>
   } @else {
     <form [formGroup]="form" class="editor-form" (ngSubmit)="onSave()">
+      @if (isEdit() && !tweakBannerDismissed() && cookTweakNotesToReview().length > 0) {
+        @let primaryLog = cookTweakNotesToReview()[0];
+        <section
+          class="tweak-notes-banner"
+          data-testid="apply-tweak-notes-bar"
+          aria-label="Cook tweak notes"
+        >
+          <div class="tweak-banner-main">
+            <mat-icon class="tweak-banner-icon">tune</mat-icon>
+            <div class="tweak-banner-copy">
+              <div class="tweak-banner-title">
+                <strong>Cook Tweak Notes</strong>
+                <span class="tweak-meta">
+                  {{ primaryLog.cookedByDisplayName }} ·
+                  {{ primaryLog.cookedAt | date: 'mediumDate' }}
+                  @if (primaryLog.rating) {
+                    · ★ {{ primaryLog.rating }}
+                  }
+                </span>
+              </div>
+              <p class="tweak-note-text">{{ primaryLog.notes }}</p>
+            </div>
+          </div>
+          <div class="tweak-banner-actions">
+            <button
+              type="button"
+              mat-stroked-button
+              color="primary"
+              data-testid="append-tweak-to-description-btn"
+              (click)="appendTweakNoteToDescription(primaryLog)"
+            >
+              <mat-icon>add_notes</mat-icon>
+              <span>Append to Description</span>
+            </button>
+            <button
+              type="button"
+              mat-button
+              data-testid="dismiss-tweak-bar-btn"
+              (click)="dismissTweakBanner()"
+            >
+              Dismiss
+            </button>
+          </div>
+        </section>
+      }
+
       <!-- SECTION 1: Recipe Basics & Cover Photo -->
       <mat-card class="editor-section-card basics-card" id="section-basics">
         <div class="card-section-header">
@@ -234,6 +280,58 @@
                 <mat-hint>{{ totalTimeHint() }}</mat-hint>
               </mat-form-field>
             </div>
+
+            <!-- Active vs Passive Hands-On Timing Row -->
+            <div class="basics-active-timing-grid">
+              <mat-form-field appearance="outline" class="compact-mat-field">
+                <mat-label>Active Hands-On (min)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  formControlName="activeTimeMinutes"
+                  data-testid="active-time-input"
+                />
+                <mat-hint>Prep + active cooking</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="compact-mat-field">
+                <mat-label>Passive Wait (min)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  formControlName="passiveTimeMinutes"
+                  data-testid="passive-time-input"
+                />
+                <mat-hint>Chill, marinate, simmer, bake</mat-hint>
+              </mat-form-field>
+
+              <div class="estimate-time-action">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  data-testid="estimate-times-btn"
+                  (click)="estimateTimesFromSteps()"
+                >
+                  <mat-icon>schedule</mat-icon>
+                  <span>Estimate from Steps</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Storage & Reheating Notes -->
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Storage &amp; Reheating Notes (Optional)</mat-label>
+              <textarea
+                matInput
+                rows="2"
+                formControlName="storageReheatNotes"
+                maxlength="2000"
+                data-testid="storage-reheat-notes-input"
+                placeholder="e.g. Keeps airtight in the fridge for 4 days; freezes well for 2 months. Reheat gently with a splash of broth."
+              ></textarea>
+            </mat-form-field>
           </div>
 
           <!-- Cover Photo Side Panel -->

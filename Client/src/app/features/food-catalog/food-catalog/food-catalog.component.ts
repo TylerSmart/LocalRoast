@@ -22,6 +22,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   BulkDeleteFoodItemsResultDto,
   FOOD_CATEGORY_OPTIONS,
+  FoodCatalogHygieneSummaryDto,
   FoodCategory,
   FoodItemDto,
   FoodItemQueryParameters,
@@ -118,6 +119,12 @@ export class FoodCatalogComponent implements OnInit {
   private itemsRequest: Subscription | null = null;
   protected readonly isLoading = signal<boolean>(false);
   protected readonly isBulkDeleting = signal<boolean>(false);
+  protected readonly isBulkUpdating = signal<boolean>(false);
+  protected readonly hygieneSummary = signal<FoodCatalogHygieneSummaryDto | null>(null);
+  protected readonly hygieneIssueCount = computed(() => {
+    const s = this.hygieneSummary();
+    return s ? s.suspectedDuplicateCount + s.unusedOrphanCount : 0;
+  });
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly selectedIds = signal<Set<string>>(new Set());
   private lastToggledId: string | null = null;
@@ -281,6 +288,12 @@ export class FoodCatalogComponent implements OnInit {
         );
       },
     });
+
+    if (this.isAdmin()) {
+      this.catalogService.getHygieneSummary?.()?.subscribe({
+        next: (summary) => this.hygieneSummary.set(summary),
+      });
+    }
   }
 
   onSearchChange(term: string): void {
@@ -368,16 +381,23 @@ export class FoodCatalogComponent implements OnInit {
     dialogRef.afterClosed().subscribe((updated: FoodItemDto | null) => {
       if (updated) {
         this.items.update((list) => list.map((i) => (i.id === updated.id ? updated : i)));
+        if ((item.parentFoodItemId ?? null) !== (updated.parentFoodItemId ?? null)) {
+          this.loadItems();
+        } else if (this.isAdmin()) {
+          this.catalogService.getHygieneSummary?.()?.subscribe({
+            next: (summary) => this.hygieneSummary.set(summary),
+          });
+        }
         this.snackBar.open(`Updated "${updated.name}"`, 'Close', { duration: 3000 });
       }
     });
   }
 
-  openMergeDialog(preselectedItem?: FoodItemDto): void {
+  openMergeDialog(preselectedItem?: FoodItemDto, sourceItems?: FoodItemDto[]): void {
     const dialogRef = this.dialog.open(MergeFoodItemsDialogComponent, {
       width: '560px',
       maxWidth: '95vw',
-      data: preselectedItem ? { targetItem: preselectedItem } : null,
+      data: preselectedItem ? { targetItem: preselectedItem, sourceItems } : null,
     });
 
     dialogRef.afterClosed().subscribe((result: MergeFoodItemsResultDto | null) => {
@@ -392,6 +412,84 @@ export class FoodCatalogComponent implements OnInit {
     });
   }
 
+  mergeSelectedItems(): void {
+    const selected = [...this.selectedItems()];
+    if (selected.length < 2) return;
+    selected.sort(
+      (a, b) => b.referencedRecipeCount - a.referencedRecipeCount || a.name.length - b.name.length,
+    );
+    const [targetItem, ...sourceItems] = selected;
+    this.openMergeDialog(targetItem, sourceItems);
+  }
+
+  bulkSetCategory(category: FoodCategory): void {
+    const ids = Array.from(this.selectedIds());
+    if (ids.length === 0 || this.isBulkUpdating()) return;
+    this.isBulkUpdating.set(true);
+    this.catalogService.bulkUpdateFoodItems({ foodItemIds: ids, category }).subscribe({
+      next: (res) => {
+        this.isBulkUpdating.set(false);
+        this.clearSelection();
+        this.loadItems();
+        this.snackBar.open(
+          `Updated category to ${this.categoryLabel(category)} on ${res.updatedCount} item(s).`,
+          'Close',
+          { duration: 3000 },
+        );
+      },
+      error: (err) => {
+        this.isBulkUpdating.set(false);
+        this.snackBar.open(
+          err?.error?.detail || err?.error?.title || 'Failed to update category.',
+          'Close',
+          { duration: 4000 },
+        );
+      },
+    });
+  }
+
+  bulkSetPantryStaple(isPantryStaple: boolean): void {
+    const ids = Array.from(this.selectedIds());
+    if (ids.length === 0 || this.isBulkUpdating()) return;
+    this.isBulkUpdating.set(true);
+    this.catalogService.bulkUpdateFoodItems({ foodItemIds: ids, isPantryStaple }).subscribe({
+      next: (res) => {
+        this.isBulkUpdating.set(false);
+        this.clearSelection();
+        this.loadItems();
+        this.snackBar.open(
+          `${isPantryStaple ? 'Marked' : 'Unmarked'} ${res.updatedCount} item(s) as pantry staple.`,
+          'Close',
+          { duration: 3000 },
+        );
+      },
+      error: (err) => {
+        this.isBulkUpdating.set(false);
+        this.snackBar.open(
+          err?.error?.detail || err?.error?.title || 'Failed to update pantry staple status.',
+          'Close',
+          { duration: 4000 },
+        );
+      },
+    });
+  }
+
+  async openCleanupDialog(): Promise<void> {
+    const { FoodCatalogCleanupDialogComponent } =
+      await import('../food-catalog-cleanup-dialog/food-catalog-cleanup-dialog.component');
+    const dialogRef = this.dialog.open(FoodCatalogCleanupDialogComponent, {
+      width: '680px',
+      maxWidth: '95vw',
+      autoFocus: false,
+    });
+
+    dialogRef.afterClosed().subscribe((mutated: boolean) => {
+      if (mutated) {
+        this.loadItems();
+      }
+    });
+  }
+
   togglePantryStaple(item: FoodItemDto): void {
     const nextStaple = !item.isPantryStaple;
     this.catalogService
@@ -400,6 +498,7 @@ export class FoodCatalogComponent implements OnInit {
         isPantryStaple: nextStaple,
         aliases: item.aliases,
         category: item.category ?? null,
+        parentFoodItemId: item.parentFoodItemId ?? null,
       })
       .subscribe({
         next: (updated) => {

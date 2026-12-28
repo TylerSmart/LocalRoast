@@ -19,6 +19,7 @@ import {
   DuplicateMealPolicy,
   GenerateFromMealPlanRequest,
   NEW_SHOPPING_LIST_ID,
+  ShoppingListCandidateItemDto,
   ShoppingListGenerationPreviewDto,
   ShoppingListSummaryDto,
 } from '../../../core/models/shopping.models';
@@ -80,8 +81,15 @@ export class GenerateShoppingListDialogComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   readonly promotedStaples = signal<Set<string>>(new Set());
+  readonly excludedCandidateKeys = signal<Set<string>>(new Set());
   readonly selectedTargetListId = signal<string>(NEW_SHOPPING_LIST_ID);
   readonly isCreatingNewList = computed(() => this.selectedTargetListId() === NEW_SHOPPING_LIST_ID);
+  readonly selectedActiveCount = computed(() => {
+    const p = this.preview();
+    if (!p) return 0;
+    const excluded = this.excludedCandidateKeys();
+    return p.activeCandidateItems.filter((item) => !excluded.has(this.candidateKey(item))).length;
+  });
   readonly startDateDay = signal<string | null>(null);
   readonly endDateDay = signal<string | null>(null);
   readonly startDateLabel = computed(() => {
@@ -241,6 +249,7 @@ export class GenerateShoppingListDialogComponent implements OnInit {
       includeOptionalIngredients: val.includeOptionalIngredients ?? true,
       duplicatePolicy: val.duplicatePolicy ?? 'SkipAlreadyImported',
       promotePantryFoodItemIds: Array.from(this.promotedStaples()),
+      excludeConsolidationKeys: Array.from(this.excludedCandidateKeys()),
     };
 
     const previewObs =
@@ -251,6 +260,14 @@ export class GenerateShoppingListDialogComponent implements OnInit {
     previewObs.subscribe({
       next: (res) => {
         this.preview.set(res);
+        const validKeys = new Set(res.activeCandidateItems.map((c) => this.candidateKey(c)));
+        this.excludedCandidateKeys.update((curr) => {
+          const next = new Set<string>();
+          for (const key of curr) {
+            if (validKeys.has(key)) next.add(key);
+          }
+          return next;
+        });
         this.isPreviewing.set(false);
       },
       error: (err) => {
@@ -260,6 +277,36 @@ export class GenerateShoppingListDialogComponent implements OnInit {
         );
       },
     });
+  }
+
+  candidateKey(item: ShoppingListCandidateItemDto): string {
+    return item.consolidationKey || item.displayName;
+  }
+
+  isCandidateSelected(item: ShoppingListCandidateItemDto): boolean {
+    return !this.excludedCandidateKeys().has(this.candidateKey(item));
+  }
+
+  toggleCandidateSelected(item: ShoppingListCandidateItemDto): void {
+    const key = this.candidateKey(item);
+    this.excludedCandidateKeys.update((set) => {
+      const next = new Set(set);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  selectAllCandidates(selectAll: boolean): void {
+    if (selectAll) {
+      this.excludedCandidateKeys.set(new Set());
+      return;
+    }
+    const items = this.preview()?.activeCandidateItems ?? [];
+    this.excludedCandidateKeys.set(new Set(items.map((c) => this.candidateKey(c))));
   }
 
   togglePromoteStaple(foodItemId: string | null | undefined): void {
@@ -303,6 +350,7 @@ export class GenerateShoppingListDialogComponent implements OnInit {
       includeOptionalIngredients: val.includeOptionalIngredients ?? true,
       duplicatePolicy: val.duplicatePolicy ?? 'SkipAlreadyImported',
       promotePantryFoodItemIds: Array.from(this.promotedStaples()),
+      excludeConsolidationKeys: Array.from(this.excludedCandidateKeys()),
     };
 
     const generateObs = creatingNew

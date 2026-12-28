@@ -311,14 +311,17 @@ public sealed class DiscoveryAndMediaE2ETests : E2ETestBase
         // 1. Resize viewport to 360x640 mobile
         await Page.SetViewportSizeAsync(360, 640);
 
-        // 2. Verify mobile bottom nav is displayed with all 3 tabs
+        // 2. Verify mobile bottom nav is displayed with 4 primary tabs
         var mobileNav = Page.Locator("nav.mobile-bottom-nav");
         await Expect(mobileNav).ToBeVisibleAsync();
+        await Expect(mobileNav.Locator(".mobile-tab")).ToHaveCountAsync(4);
         await Expect(mobileNav.Locator(".mobile-tab", new() { HasText = "Cookbook" }))
             .ToBeVisibleAsync();
-        await Expect(mobileNav.Locator(".mobile-tab", new() { HasText = "Matcher" }))
+        await Expect(mobileNav.Locator(".mobile-tab", new() { HasText = "Meal Plan" }))
             .ToBeVisibleAsync();
-        await Expect(mobileNav.Locator(".mobile-tab", new() { HasText = "Catalog" }))
+        await Expect(mobileNav.Locator(".mobile-tab", new() { HasText = "Shop" }))
+            .ToBeVisibleAsync();
+        await Expect(mobileNav.Locator(".mobile-tab", new() { HasText = "Ingest" }))
             .ToBeVisibleAsync();
 
         // Verify zero horizontal scrolling
@@ -330,8 +333,9 @@ public sealed class DiscoveryAndMediaE2ETests : E2ETestBase
             "Cookbook should have zero horizontal scrolling at 360px width."
         );
 
-        // 3. Tap Matcher tab and verify mobile layout
-        await mobileNav.Locator(".mobile-tab", new() { HasText = "Matcher" }).ClickAsync();
+        // 3. Open Matcher via account menu and verify mobile layout
+        await Page.Locator("button.user-profile-btn").ClickAsync();
+        await Page.GetByTestId("nav-matcher-menu-item").ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(".*/matcher.*"));
         await Expect(Page.Locator(".page-title")).ToContainTextAsync("Use Up Ingredients");
 

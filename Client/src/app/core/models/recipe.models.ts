@@ -6,6 +6,18 @@ export type RecipeRefinementStatus = 'None' | 'Queued' | 'Running' | 'Failed';
 
 export type RecipeDifficulty = 'Easy' | 'Medium' | 'Project';
 
+export type RecipeSortBy =
+  | 'Relevance'
+  | 'ModifiedAt'
+  | 'Title'
+  | 'TotalTimeMinutes'
+  | 'ActiveTimeMinutes'
+  | 'AverageRating'
+  | 'TimesCooked'
+  | 'CreatedAt';
+
+export type RecipeSortDirection = 'Desc' | 'Asc';
+
 export type MeasurementUnit =
   | 'Tsp'
   | 'Tbsp'
@@ -81,6 +93,8 @@ export interface RecipeSummaryDto {
   prepTimeMinutes: number | null;
   cookTimeMinutes: number | null;
   totalTimeMinutes: number | null;
+  activeTimeMinutes?: number | null;
+  passiveTimeMinutes?: number | null;
   difficulty: RecipeDifficulty | null;
   sourceName: string | null;
   thumbnailImagePath: string | null;
@@ -181,6 +195,19 @@ export interface RecipeAttachmentDto {
   createdAt: string;
 }
 
+export interface RecipeVariationBadgeDto {
+  id: string;
+  title: string;
+  slug: string;
+  thumbnailImagePath: string | null;
+  createdAt: string;
+}
+
+export interface ForkRecipeRequest {
+  title?: string | null;
+  variationNote?: string | null;
+}
+
 export interface RecipeDetailDto {
   id: string;
   title: string;
@@ -192,6 +219,9 @@ export interface RecipeDetailDto {
   prepTimeMinutes: number | null;
   cookTimeMinutes: number | null;
   totalTimeMinutes: number | null;
+  activeTimeMinutes?: number | null;
+  passiveTimeMinutes?: number | null;
+  storageReheatNotes?: string | null;
   difficulty: RecipeDifficulty | null;
   sourceUrl: string | null;
   sourceName: string | null;
@@ -220,6 +250,9 @@ export interface RecipeDetailDto {
   ingestionJobId?: string | null;
   refinementStatus?: RecipeRefinementStatus;
   refinementStatusDetail?: string | null;
+  parentRecipeId?: string | null;
+  parentRecipe?: RecipeVariationBadgeDto | null;
+  variations?: RecipeVariationBadgeDto[];
 }
 
 export interface RecipeQueryParameters {
@@ -227,22 +260,35 @@ export interface RecipeQueryParameters {
   status?: RecipeStatus | null;
   difficulty?: RecipeDifficulty | null;
   maxTotalTimeMinutes?: number | null;
+  maxActiveTimeMinutes?: number | null;
   foodItemId?: string | null;
   collectionId?: string | null;
   tagIds?: string[] | null;
   minRating?: number | null;
   forgottenFavoritesOnly?: boolean;
+  neverCookedOnly?: boolean;
+  sourceBookTitle?: string | null;
+  sortBy?: RecipeSortBy | null;
+  sortDirection?: RecipeSortDirection | null;
   forgottenDaysThreshold?: number;
   page?: number;
   pageSize?: number;
   includeTotalCount?: boolean;
   fuzzySearch?: boolean;
+  semanticSearch?: boolean;
 }
 
 export interface RandomRecipeQueryParameters {
   count?: number;
   status?: RecipeStatus | null;
   excludeIds?: string[] | null;
+  collectionId?: string | null;
+  tagIds?: string[] | null;
+  maxTotalTimeMinutes?: number | null;
+  maxActiveTimeMinutes?: number | null;
+  difficulty?: RecipeDifficulty | null;
+  forgottenFavoritesOnly?: boolean;
+  neverCookedOnly?: boolean;
 }
 
 export interface RecipePagedResultDto {
@@ -306,6 +352,9 @@ export interface UpsertRecipeRequest {
   prepTimeMinutes?: number | null;
   cookTimeMinutes?: number | null;
   totalTimeMinutes?: number | null;
+  activeTimeMinutes?: number | null;
+  passiveTimeMinutes?: number | null;
+  storageReheatNotes?: string | null;
   difficulty?: RecipeDifficulty | null;
   sourceUrl?: string | null;
   sourceName?: string | null;
@@ -327,8 +376,47 @@ export interface UpdateRecipeOrganizationRequest {
   tagIds?: string[] | null;
 }
 
+export interface SimilarRecipeDto {
+  recipe: RecipeSummaryDto;
+  similarityScore: number;
+  matchReason: string;
+}
+
+export interface SourceBookOptionDto {
+  title: string;
+  recipeCount: number;
+}
+
+export interface BulkRecipeOrganizationRequest {
+  recipeIds: string[];
+  addCollectionIds?: string[] | null;
+  removeCollectionIds?: string[] | null;
+  addTagIds?: string[] | null;
+  removeTagIds?: string[] | null;
+}
+
+export interface BulkRecipeOrganizationResultDto {
+  updatedCount: number;
+}
+
+export type IngredientMatchSortBy = 'MatchedCount' | 'Readiness';
+
+export interface MissingMatchIngredientDto {
+  foodItemId?: string | null;
+  displayName: string;
+  quantity?: number | null;
+  unit?: MeasurementUnit | null;
+  customUnitName?: string | null;
+}
+
 export interface IngredientMatchRequest {
   foodItemIds: string[];
+  excludeFoodItemIds?: string[] | null;
+  maxTotalTimeMinutes?: number | null;
+  maxActiveTimeMinutes?: number | null;
+  collectionId?: string | null;
+  tagIds?: string[] | null;
+  sortBy?: IngredientMatchSortBy;
 }
 
 export interface IngredientMatchResultDto {
@@ -339,6 +427,7 @@ export interface IngredientMatchResultDto {
   pantryStaplesUsedCount: number;
   matchedIngredientNames: string[];
   missingNonStapleNames: string[];
+  missingNonStapleItems?: MissingMatchIngredientDto[];
 }
 
 export interface CookLogDto {
@@ -377,6 +466,48 @@ export interface UpsertCookLogRequest {
   notes?: string | null;
   photoImagePath?: string | null;
   photoThumbnailPath?: string | null;
+  mealPlanEntryId?: string | null;
+}
+
+export interface CookLogCoverPromotionResultDto {
+  recipeId: string;
+  coverImagePath: string;
+  thumbnailImagePath: string | null;
+}
+
+export interface CookJournalEntryDto {
+  id: string;
+  recipeId: string;
+  recipeTitle: string;
+  recipeSlug: string;
+  recipeThumbnailImagePath: string | null;
+  cookedByUserId: string | null;
+  cookedByDisplayName: string;
+  cookedAt: string;
+  servingsMade: number | null;
+  rating: number | null;
+  notes: string | null;
+  photoImagePath: string | null;
+  photoThumbnailPath: string | null;
+  createdAt: string;
+  modifiedAt: string;
+}
+
+export interface CookJournalPagedResultDto {
+  items: CookJournalEntryDto[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export type ExternalRecipeImportFormat = 'Auto' | 'Paprika' | 'Mealie' | 'Tandoor';
+
+export interface ExternalRecipeImportResultDto {
+  detectedFormat: string;
+  importedCount: number;
+  skippedCount: number;
+  importedRecipeIds: string[];
+  warnings: string[];
 }
 
 export interface RecipePreviewIngredient {

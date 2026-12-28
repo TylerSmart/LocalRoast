@@ -26,8 +26,8 @@ describe('App', () => {
 
   it('handles Ctrl+/ and ? shortcuts to toggle or open Kitchen Reference outside inputs and login', () => {
     const refService = TestBed.inject(KitchenReferenceService);
-    const toggleSpy = vi.spyOn(refService, 'toggleDialog').mockImplementation(() => undefined);
-    const openSpy = vi.spyOn(refService, 'openDialog').mockImplementation(() => undefined);
+    const toggleSpy = vi.spyOn(refService, 'toggleDialog').mockResolvedValue(undefined);
+    const openSpy = vi.spyOn(refService, 'openDialog').mockResolvedValue(undefined);
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/recipes');
 

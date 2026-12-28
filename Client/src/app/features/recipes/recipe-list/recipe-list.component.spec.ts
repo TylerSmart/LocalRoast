@@ -71,6 +71,8 @@ describe('RecipeListComponent', () => {
       });
     }),
     deleteRecipe: vi.fn(),
+    exportCookbookMarkdown: vi.fn().mockReturnValue(of(new Blob(['# Cookbook']))),
+    exportCookbookPrintable: vi.fn().mockReturnValue(of(new Blob(['<html></html>']))),
   };
 
   const mockTaxonomyService = {
@@ -438,5 +440,28 @@ describe('RecipeListComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('renders tinted header, latestCookNote, compact list view toggle, and Quick-Start empty state', () => {
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="recipe-card-tinted-header"]')).toBeTruthy();
+
+    component['recipes'].set([
+      { ...sampleRecipes[0], latestCookNote: 'Add extra basil next time!' },
+    ]);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="recipe-card-cook-note"]')?.textContent).toContain(
+      'Add extra basil next time!',
+    );
+
+    component['setViewMode']('compact');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="recipes-compact-list"]')).toBeTruthy();
+    component['setViewMode']('grid');
+
+    component['recipes'].set([]);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="cookbook-quickstart-empty"]')).toBeTruthy();
   });
 });

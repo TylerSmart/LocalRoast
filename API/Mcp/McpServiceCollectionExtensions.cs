@@ -23,7 +23,9 @@ public static class McpServiceCollectionExtensions
             .WithTools<FoodCatalogMcpTools>()
             .WithTools<IngestionMcpTools>()
             .WithTools<MealPlanMcpTools>()
-            .WithTools<ShoppingMcpTools>();
+            .WithTools<ShoppingMcpTools>()
+            .WithResources<LocalRoastMcpResources>()
+            .WithPrompts<LocalRoastMcpPrompts>();
 
         return services;
     }

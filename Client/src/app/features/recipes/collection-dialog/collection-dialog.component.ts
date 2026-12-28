@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -29,6 +30,7 @@ export interface CollectionDialogData {
     MatDialogActions,
     MatDialogClose,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
@@ -57,6 +59,7 @@ export class CollectionDialogComponent {
     ],
     description: [this.data?.collection?.description ?? '', [Validators.maxLength(500)]],
     sortOrder: [this.data?.collection?.sortOrder ?? 0],
+    isPinned: [this.data?.collection?.isPinned ?? false],
   });
 
   onSave(): void {
@@ -70,6 +73,7 @@ export class CollectionDialogComponent {
       name: val.name.trim(),
       description: val.description.trim() || null,
       sortOrder: Number(val.sortOrder) || 0,
+      isPinned: Boolean(val.isPinned),
     };
 
     this.isSubmitting.set(true);

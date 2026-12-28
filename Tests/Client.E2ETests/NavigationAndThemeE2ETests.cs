@@ -138,14 +138,15 @@ public sealed class NavigationAndThemeE2ETests : E2ETestBase
         // Set to 360px mobile viewport
         await Page.SetViewportSizeAsync(360, 640);
 
-        // Verify desktop nav hidden, mobile bottom nav visible
+        // Verify desktop nav hidden, 4-tab mobile bottom nav visible
         await Expect(Page.Locator("nav.desktop-nav")).Not.ToBeVisibleAsync();
         var mobileNav = Page.Locator("nav.mobile-bottom-nav");
         await Expect(mobileNav).ToBeVisibleAsync();
+        await Expect(mobileNav.Locator(".mobile-tab")).ToHaveCountAsync(4);
 
-        // Tap Catalog in mobile nav
-        var catalogTab = mobileNav.Locator("a", new() { HasText = "Catalog" });
-        await catalogTab.ClickAsync();
+        // Open Catalog via user menu on mobile
+        await Page.Locator("button.user-profile-btn").ClickAsync();
+        await Page.GetByTestId("nav-catalog-menu-item").ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(".*/catalog.*"));
         await Expect(Page.Locator(".page-title")).ToContainTextAsync("Canonical Food Catalog");
 
@@ -240,7 +241,7 @@ public sealed class NavigationAndThemeE2ETests : E2ETestBase
 
         // Verify Cookbook now has empty state (recipe was wiped)
         await Page.GotoAsync($"{ServerUrl}/recipes");
-        await Expect(Page.Locator(".empty-state")).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId("cookbook-quickstart-empty")).ToBeVisibleAsync();
     }
 
     [TestMethod]
@@ -350,7 +351,7 @@ public sealed class NavigationAndThemeE2ETests : E2ETestBase
 
         // 4. Verify recipes were wiped while referenced collection remains and unreferenced collection is deleted
         await Page.GotoAsync($"{ServerUrl}/recipes");
-        await Expect(Page.Locator(".empty-state")).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId("cookbook-quickstart-empty")).ToBeVisibleAsync();
 
         var state = await Page.EvaluateAsync<string>(
             @"async (jobId) => {
@@ -398,31 +399,39 @@ public sealed class NavigationAndThemeE2ETests : E2ETestBase
         var manifestResponse = await Page.APIRequest.GetAsync($"{ServerUrl}/site.webmanifest");
         Assert.AreEqual(200, manifestResponse.Status);
 
-        // Verify Login header and hero emblem SVG marks render and load
-        var loginHeaderImg = Page.Locator(".brand-badge img.brand-icon");
-        var loginEmblemImg = Page.Locator(".auth-brand-emblem img.brand-emblem-icon");
-        await Expect(loginHeaderImg).ToBeVisibleAsync();
-        await Expect(loginEmblemImg).ToBeVisibleAsync();
+        // Verify Login header and hero emblem inline SVG marks render cleanly
+        var loginHeaderSvg = Page.Locator(".brand-badge svg.brand-mark-svg");
+        var loginEmblemSvg = Page.Locator(".auth-brand-emblem svg.brand-mark-svg");
+        await Expect(loginHeaderSvg).ToBeVisibleAsync();
+        await Expect(loginEmblemSvg).ToBeVisibleAsync();
         Assert.IsTrue(
-            await loginHeaderImg.EvaluateAsync<bool>("img => img.complete && img.naturalWidth > 0")
+            await loginHeaderSvg.EvaluateAsync<bool>(
+                "el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }"
+            )
         );
         Assert.IsTrue(
-            await loginEmblemImg.EvaluateAsync<bool>("img => img.complete && img.naturalWidth > 0")
+            await loginEmblemSvg.EvaluateAsync<bool>(
+                "el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }"
+            )
         );
 
-        // Authenticate and verify AppShell SVG brand mark on desktop & 360px mobile viewports
+        // Authenticate and verify AppShell inline SVG brand mark on desktop & 360px mobile viewports
         await RegisterAndLoginAsync();
 
-        var shellBrandImg = Page.Locator(".top-bar .brand-badge img.brand-icon");
-        await Expect(shellBrandImg).ToBeVisibleAsync();
+        var shellBrandSvg = Page.Locator(".top-bar .brand-badge svg.brand-mark-svg");
+        await Expect(shellBrandSvg).ToBeVisibleAsync();
         Assert.IsTrue(
-            await shellBrandImg.EvaluateAsync<bool>("img => img.complete && img.naturalWidth > 0")
+            await shellBrandSvg.EvaluateAsync<bool>(
+                "el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }"
+            )
         );
 
         await Page.SetViewportSizeAsync(360, 640);
-        await Expect(shellBrandImg).ToBeVisibleAsync();
+        await Expect(shellBrandSvg).ToBeVisibleAsync();
         Assert.IsTrue(
-            await shellBrandImg.EvaluateAsync<bool>("img => img.complete && img.naturalWidth > 0")
+            await shellBrandSvg.EvaluateAsync<bool>(
+                "el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }"
+            )
         );
     }
 
@@ -447,7 +456,7 @@ public sealed class NavigationAndThemeE2ETests : E2ETestBase
         await Expect(accountDialog).ToBeVisibleAsync();
         await accountDialog.Locator(".mat-mdc-tab", new() { HasText = "Data" }).ClickAsync();
 
-        var backupCard = accountDialog.Locator(".backup-restore-card");
+        var backupCard = accountDialog.Locator(".backup-restore-card").First;
         await Expect(backupCard).ToBeVisibleAsync();
 
         // Verify mobile responsiveness at 360px width (no horizontal overflow on the backup card)
@@ -485,7 +494,7 @@ public sealed class NavigationAndThemeE2ETests : E2ETestBase
             await Expect(accountDialog).Not.ToBeVisibleAsync();
 
             await Page.GotoAsync($"{ServerUrl}/recipes");
-            await Expect(Page.Locator(".empty-state")).ToBeVisibleAsync();
+            await Expect(Page.GetByTestId("cookbook-quickstart-empty")).ToBeVisibleAsync();
 
             // 5. Open Account Settings -> Data tab -> Restore from Backup...
             await Page.Locator("button.user-profile-btn").ClickAsync();

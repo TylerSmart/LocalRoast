@@ -48,6 +48,7 @@ describe('CollectionDialogComponent', () => {
       slug: 'desserts',
       description: 'Sweet treats',
       sortOrder: 1,
+      isPinned: true,
       isSystemSeeded: false,
       recipeCount: 0,
     };
@@ -55,12 +56,14 @@ describe('CollectionDialogComponent', () => {
 
     component['form'].controls.description.setValue('Sweet treats');
     component['form'].controls.sortOrder.setValue(1);
+    component['form'].controls.isPinned.setValue(true);
     component.onSave();
 
     expect(mockTaxonomyService.createCollection).toHaveBeenCalledWith({
       name: 'Desserts',
       description: 'Sweet treats',
       sortOrder: 1,
+      isPinned: true,
     });
     expect(mockDialogRef.close).toHaveBeenCalledWith(saved);
   });

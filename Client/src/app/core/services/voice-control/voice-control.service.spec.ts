@@ -337,4 +337,27 @@ describe('VoiceControlService', () => {
     expect(emitted.length).toBe(2);
     sub.unsubscribe();
   });
+
+  it('matches show_ingredients, read_ingredients without colliding with repeat, and custom_timer durations', () => {
+    const showCmd = service.processTranscript('show ingredients');
+    expect(showCmd?.action).toBe('show_ingredients');
+
+    const readIngCmd = service.processTranscript('read the ingredients');
+    expect(readIngCmd?.action).toBe('read_ingredients');
+
+    const repeatCmd = service.processTranscript('read step');
+    expect(repeatCmd?.action).toBe('repeat');
+
+    const custom5m = service.processTranscript('set a 5 minute timer');
+    expect(custom5m?.action).toBe('custom_timer');
+    expect(custom5m?.durationSeconds).toBe(300);
+
+    const customWord = service.processTranscript('two minute timer');
+    expect(customWord?.action).toBe('custom_timer');
+    expect(customWord?.durationSeconds).toBe(120);
+
+    const customHoursAndSecs = service.processTranscript('1 hour 30 second timer');
+    expect(customHoursAndSecs?.action).toBe('custom_timer');
+    expect(customHoursAndSecs?.durationSeconds).toBe(3630);
+  });
 });

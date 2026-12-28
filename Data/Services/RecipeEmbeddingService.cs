@@ -2227,6 +2227,204 @@ public sealed partial class RecipeEmbeddingService(
         return sum;
     }
 
+    public async Task<
+        IReadOnlyList<(Guid RecipeId, double Score)>
+    > FindSimilarRecipeIdsByVectorAsync(
+        Guid recipeId,
+        int limit = 6,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (recipeId == Guid.Empty)
+        {
+            return [];
+        }
+
+        var safeLimit = Math.Clamp(limit, 1, 24);
+
+        var target = await dbContext
+            .RecipeEmbeddings.AsNoTracking()
+            .Where(e => e.RecipeId == recipeId)
+            .OrderByDescending(e => e.ModifiedAt)
+            .Select(e => new
+            {
+                e.ModelTag,
+                e.Dimensions,
+                e.VectorBytes,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (
+            target is null
+            || target.Dimensions <= 0
+            || target.VectorBytes.Length != target.Dimensions * sizeof(float)
+        )
+        {
+            return [];
+        }
+
+        var targetVec = MemoryMarshal.Cast<byte, float>(target.VectorBytes.AsSpan()).ToArray();
+
+        var peers = await dbContext
+            .RecipeEmbeddings.AsNoTracking()
+            .Where(e =>
+                e.ModelTag == target.ModelTag
+                && e.Dimensions == target.Dimensions
+                && e.RecipeId != recipeId
+                && e.Recipe.Status == RecipeStatus.Published
+            )
+            .Select(e => new { e.RecipeId, e.VectorBytes })
+            .ToListAsync(cancellationToken);
+
+        if (peers.Count == 0)
+        {
+            return [];
+        }
+
+        var scored = new List<(Guid RecipeId, double Score)>(peers.Count);
+        foreach (var peer in peers)
+        {
+            if (peer.VectorBytes.Length != target.Dimensions * sizeof(float))
+            {
+                continue;
+            }
+
+            var peerVec = MemoryMarshal.Cast<byte, float>(peer.VectorBytes.AsSpan());
+            double cosine = 0.0;
+            for (var i = 0; i < target.Dimensions; i++)
+            {
+                cosine += targetVec[i] * (double)peerVec[i];
+            }
+
+            if (cosine >= 0.25)
+            {
+                scored.Add((peer.RecipeId, Math.Round(cosine, 4)));
+            }
+        }
+
+        return scored
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => x.RecipeId)
+            .Take(safeLimit)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<(Guid RecipeId, double Score)>> SearchSemanticRecipeIdsAsync(
+        EffectiveLlmConnectionConfig config,
+        string query,
+        IReadOnlyCollection<Guid>? allowedRecipeIds = null,
+        int limit = 24,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (config is null || string.IsNullOrWhiteSpace(query))
+        {
+            return [];
+        }
+
+        var embConfig = config.ForEmbedding();
+        if (embConfig is null || string.IsNullOrWhiteSpace(embConfig.TextModel))
+        {
+            return [];
+        }
+
+        var modelTag = Truncate(embConfig.TextModel.Trim(), MaxModelTagLength);
+        var hasAllowedFilter = allowedRecipeIds is not null;
+        var allowedSet = allowedRecipeIds?.ToHashSet();
+        if (hasAllowedFilter && allowedSet!.Count == 0)
+        {
+            return [];
+        }
+
+        var storedEmbeddings = await dbContext
+            .RecipeEmbeddings.AsNoTracking()
+            .Where(e => e.ModelTag == modelTag && e.Recipe.Status != RecipeStatus.Archived)
+            .Select(e => new
+            {
+                e.RecipeId,
+                e.Dimensions,
+                e.VectorBytes,
+            })
+            .ToListAsync(cancellationToken);
+
+        if (hasAllowedFilter)
+        {
+            storedEmbeddings = storedEmbeddings
+                .Where(e => allowedSet!.Contains(e.RecipeId))
+                .ToList();
+        }
+
+        if (storedEmbeddings.Count == 0)
+        {
+            return [];
+        }
+
+        float[]? queryVec = null;
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken
+            );
+            timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(2500));
+
+            var vectors = await llmClient.GenerateEmbeddingsAsync(
+                embConfig,
+                [query.Trim()],
+                timeoutCts.Token
+            );
+            if (vectors.Length == 1 && vectors[0].Length > 0)
+            {
+                queryVec = vectors[0];
+            }
+        }
+        catch (Exception ex)
+            when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        {
+            logger?.LogDebug(
+                ex,
+                "Semantic cookbook search fell back cleanly on embedding host '{ModelTag}'.",
+                modelTag
+            );
+            return [];
+        }
+
+        if (queryVec is null)
+        {
+            return [];
+        }
+
+        var safeLimit = Math.Clamp(limit, 1, 100);
+        var scored = new List<(Guid RecipeId, double Score)>(storedEmbeddings.Count);
+        foreach (var emb in storedEmbeddings)
+        {
+            if (
+                emb.Dimensions != queryVec.Length
+                || emb.VectorBytes.Length != emb.Dimensions * sizeof(float)
+            )
+            {
+                continue;
+            }
+
+            var docVec = MemoryMarshal.Cast<byte, float>(emb.VectorBytes.AsSpan());
+            double cosine = 0.0;
+            for (var i = 0; i < emb.Dimensions; i++)
+            {
+                cosine += queryVec[i] * (double)docVec[i];
+            }
+
+            if (cosine >= 0.40)
+            {
+                scored.Add((emb.RecipeId, Math.Round(cosine, 4)));
+            }
+        }
+
+        return scored
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => x.RecipeId)
+            .Take(safeLimit)
+            .ToList();
+    }
+
     private static string Truncate(string value, int maxLen) =>
         value.Length > maxLen ? value[..maxLen] : value;
 

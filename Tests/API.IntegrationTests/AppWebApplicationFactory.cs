@@ -27,6 +27,13 @@ public class AppWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting("Authentication:Oidc:Enabled", "true");
         builder.UseSetting("Authentication:Oidc:ProviderName", "TestOIDC");
         builder.UseSetting("Llm:EnableBackgroundWorker", "false");
+        builder.UseSetting("KitchenTimers:EnablePushWorker", "false");
+        builder.UseSetting("PrepReminders:EnableWorker", "false");
+        builder.UseSetting("ScheduledBackups:EnableWorker", "false");
+        builder.UseSetting(
+            "ScheduledBackups:DirectoryPath",
+            Path.Combine(_uploadsPath, "auto-backups")
+        );
     }
 
     protected override void Dispose(bool disposing)

@@ -123,4 +123,36 @@ public sealed class RecipeCookLogsController(ICookLogService cookLogService) : C
             return NotFound();
         }
     }
+
+    [HttpPost("{cookLogId:guid}/promote-cover")]
+    [ProducesResponseType(typeof(CookLogCoverPromotionResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PromotePhotoToCover(
+        Guid recipeId,
+        Guid cookLogId,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var result = await cookLogService.PromoteCookLogPhotoToCoverAsync(
+                recipeId,
+                cookLogId,
+                cancellationToken
+            );
+            return result is not null ? Ok(result) : NotFound();
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
 }

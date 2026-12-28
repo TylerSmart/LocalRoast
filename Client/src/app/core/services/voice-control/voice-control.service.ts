@@ -10,10 +10,13 @@ export type VoiceCommandAction =
   | 'previous'
   | 'repeat'
   | 'timer'
+  | 'custom_timer'
   | 'pause_timer'
   | 'resume_timer'
   | 'restart_timer'
   | 'cancel_timer'
+  | 'show_ingredients'
+  | 'read_ingredients'
   | 'check'
   | 'help'
   | 'stop';
@@ -22,6 +25,8 @@ export interface VoiceCommandEvent {
   action: VoiceCommandAction;
   transcript: string;
   matchedKeyword: string;
+  durationSeconds?: number;
+  timerLabel?: string;
 }
 
 // Ambient typings for Web Speech Recognition API
@@ -328,7 +333,36 @@ export class VoiceControlService {
       return { action: 'previous', transcript: raw, matchedKeyword: 'previous' };
     }
 
-    // 3. Repeat / Read step: "repeat", "read", "read step", "say again", "again"
+    // 3. Read or Show Ingredients (before generic "read" / "repeat" so "read ingredients" matches here)
+    if (
+      normalized.includes('read ingredients') ||
+      normalized.includes('read the ingredients') ||
+      normalized.includes('what are the ingredients') ||
+      normalized.includes('list ingredients') ||
+      normalized.includes('list the ingredients')
+    ) {
+      return {
+        action: 'read_ingredients',
+        transcript: raw,
+        matchedKeyword: 'read ingredients',
+      };
+    }
+
+    if (
+      normalized.includes('show ingredients') ||
+      normalized.includes('open ingredients') ||
+      normalized.includes('hide ingredients') ||
+      normalized.includes('close ingredients') ||
+      words.includes('ingredients')
+    ) {
+      return {
+        action: 'show_ingredients',
+        transcript: raw,
+        matchedKeyword: 'ingredients',
+      };
+    }
+
+    // 4. Repeat / Read step: "repeat", "read", "read step", "say again", "again"
     if (
       words.includes('repeat') ||
       words.includes('again') ||
@@ -340,8 +374,8 @@ export class VoiceControlService {
       return { action: 'repeat', transcript: raw, matchedKeyword: 'repeat' };
     }
 
-    // 4. Timer commands
-    // 4a. Resume timer: "resume timer", "unpause timer", "continue timer"
+    // 5. Timer commands
+    // 5a. Resume timer: "resume timer", "unpause timer", "continue timer"
     if (
       normalized.includes('resume timer') ||
       normalized.includes('resume the timer') ||
@@ -353,7 +387,7 @@ export class VoiceControlService {
       return { action: 'resume_timer', transcript: raw, matchedKeyword: 'resume timer' };
     }
 
-    // 4b. Pause timer: "pause timer", "pause the timer", "hold timer"
+    // 5b. Pause timer: "pause timer", "pause the timer", "hold timer"
     if (
       !normalized.includes('unpause') &&
       (normalized.includes('pause timer') ||
@@ -364,7 +398,7 @@ export class VoiceControlService {
       return { action: 'pause_timer', transcript: raw, matchedKeyword: 'pause timer' };
     }
 
-    // 4c. Restart / Reset timer: "restart timer", "reset timer", "restart"
+    // 5c. Restart / Reset timer: "restart timer", "reset timer", "restart"
     if (
       normalized.includes('restart timer') ||
       normalized.includes('restart the timer') ||
@@ -376,7 +410,7 @@ export class VoiceControlService {
       return { action: 'restart_timer', transcript: raw, matchedKeyword: 'restart timer' };
     }
 
-    // 4d. Cancel / Stop / Dismiss timer: "cancel timer", "stop timer", "dismiss timer", "clear timer"
+    // 5d. Cancel / Stop / Dismiss timer: "cancel timer", "stop timer", "dismiss timer", "clear timer"
     if (
       normalized.includes('cancel timer') ||
       normalized.includes('cancel the timer') ||
@@ -396,7 +430,21 @@ export class VoiceControlService {
       return { action: 'cancel_timer', transcript: raw, matchedKeyword: 'cancel timer' };
     }
 
-    // 4e. Start timer: "timer", "start timer", "set timer"
+    // 5e. Custom duration timer: "set a 5 minute timer", "timer for 90 seconds", "1 hour timer"
+    if (words.includes('timer')) {
+      const customDuration = this.parseDurationSecondsFromTranscript(normalized);
+      if (customDuration !== null && customDuration > 0) {
+        return {
+          action: 'custom_timer',
+          transcript: raw,
+          matchedKeyword: 'custom timer',
+          durationSeconds: customDuration,
+          timerLabel: 'Voice Timer',
+        };
+      }
+    }
+
+    // 5f. Start timer: "timer", "start timer", "set timer"
     if (words.includes('timer') || normalized.includes('start timer')) {
       return { action: 'timer', transcript: raw, matchedKeyword: 'timer' };
     }
@@ -435,6 +483,8 @@ export class VoiceControlService {
         return 'Repeat Step';
       case 'timer':
         return 'Start Timer';
+      case 'custom_timer':
+        return 'Start Custom Timer';
       case 'pause_timer':
         return 'Pause Timer';
       case 'resume_timer':
@@ -443,6 +493,10 @@ export class VoiceControlService {
         return 'Restart Timer';
       case 'cancel_timer':
         return 'Cancel Timer';
+      case 'show_ingredients':
+        return 'Toggle Ingredients';
+      case 'read_ingredients':
+        return 'Read Ingredients';
       case 'check':
         return 'Toggle Step Done';
       case 'help':
@@ -450,6 +504,61 @@ export class VoiceControlService {
       case 'stop':
         return 'Stop';
     }
+  }
+
+  private parseDurationSecondsFromTranscript(normalized: string): number | null {
+    const wordNumbers: Record<string, number> = {
+      a: 1,
+      an: 1,
+      one: 1,
+      two: 2,
+      three: 3,
+      four: 4,
+      five: 5,
+      six: 6,
+      seven: 7,
+      eight: 8,
+      nine: 9,
+      ten: 10,
+      eleven: 11,
+      twelve: 12,
+      fifteen: 15,
+      twenty: 20,
+      thirty: 30,
+      forty: 40,
+      'forty five': 45,
+      fifty: 50,
+      sixty: 60,
+      ninety: 90,
+    };
+
+    const parseAmount = (token: string): number | null => {
+      const num = Number(token);
+      if (Number.isFinite(num) && num > 0) return num;
+      return wordNumbers[token.toLowerCase()] ?? null;
+    };
+
+    const unitPattern =
+      /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty(?:\s+five)?|fifty|sixty|ninety|an?)\s+(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
+
+    let totalSeconds = 0;
+    let matchedAny = false;
+    let match: RegExpExecArray | null;
+    while ((match = unitPattern.exec(normalized)) !== null) {
+      const val = parseAmount(match[1].replace(/\s+/g, ' '));
+      const unit = match[2].toLowerCase();
+      if (val === null) continue;
+      matchedAny = true;
+      if (unit.startsWith('hour') || unit.startsWith('hr')) {
+        totalSeconds += Math.round(val * 3600);
+      } else if (unit.startsWith('min')) {
+        totalSeconds += Math.round(val * 60);
+      } else {
+        totalSeconds += Math.round(val);
+      }
+    }
+
+    return matchedAny && totalSeconds > 0 ? Math.min(86400, totalSeconds) : null;
   }
 
   setFeedback(message: string, durationMs = 2500): void {

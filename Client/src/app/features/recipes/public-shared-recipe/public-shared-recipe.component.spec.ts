@@ -338,4 +338,25 @@ describe('PublicSharedRecipeComponent', () => {
     expect(descEl?.classList.contains('is-expanded')).toBe(true);
     expect(toggleBtn?.textContent).toContain('Show less');
   });
+
+  it('toggles Screen Awake wake lock via public toggle button', () => {
+    const acquireSpy = vi
+      .spyOn(component['wakeLockService'], 'acquire')
+      .mockResolvedValue(undefined);
+    const releaseSpy = vi
+      .spyOn(component['wakeLockService'], 'release')
+      .mockResolvedValue(undefined);
+
+    const btn = fixture.nativeElement.querySelector(
+      '[data-testid="public-wake-lock-toggle"]',
+    ) as HTMLButtonElement | null;
+    expect(btn).toBeTruthy();
+
+    btn?.click();
+    expect(acquireSpy).toHaveBeenCalled();
+
+    vi.spyOn(component['wakeLockService'], 'status').mockReturnValue('active');
+    btn?.click();
+    expect(releaseSpy).toHaveBeenCalled();
+  });
 });

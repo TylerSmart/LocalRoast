@@ -70,6 +70,64 @@
       </div>
     </div>
 
+    @if (isPreviewing()) {
+      <div class="backup-preview-card" data-testid="backup-preview-loading">
+        <mat-spinner diameter="18"></mat-spinner>
+        <span>Inspecting backup archive...</span>
+      </div>
+    } @else if (previewError(); as pErr) {
+      <div class="alert-banner alert-error" role="alert" data-testid="backup-preview-error">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ pErr }}</span>
+      </div>
+    } @else if (preview(); as info) {
+      <div class="backup-preview-card" data-testid="backup-preview-card">
+        <div class="preview-header">
+          <strong>Archive Preview (v{{ info.formatVersion }})</strong>
+          <span class="preview-date">{{ info.exportedAtUtc | date: 'medium' }}</span>
+        </div>
+        <div class="preview-counts-grid">
+          <div class="preview-count-item">
+            <span class="count-label">Recipes</span>
+            <span class="count-value"
+              >{{ info.recipesCount }} (now {{ info.currentRecipesCount }})</span
+            >
+          </div>
+          <div class="preview-count-item">
+            <span class="count-label">Cook Logs</span>
+            <span class="count-value"
+              >{{ info.cookLogsCount }} (now {{ info.currentCookLogsCount }})</span
+            >
+          </div>
+          <div class="preview-count-item">
+            <span class="count-label">Meal Plans</span>
+            <span class="count-value"
+              >{{ info.mealPlanEntriesCount }} (now {{ info.currentMealPlanEntriesCount }})</span
+            >
+          </div>
+          <div class="preview-count-item">
+            <span class="count-label">Food Items</span>
+            <span class="count-value">{{ info.foodItemsCount }}</span>
+          </div>
+          <div class="preview-count-item">
+            <span class="count-label">Ingestion Jobs</span>
+            <span class="count-value">{{ info.ingestionJobsCount }}</span>
+          </div>
+          <div class="preview-count-item">
+            <span class="count-label">Media Files</span>
+            <span class="count-value">{{ info.mediaFilesCount }}</span>
+          </div>
+        </div>
+        @if (info.warnings.length > 0) {
+          <ul class="preview-warnings-list">
+            @for (warn of info.warnings; track warn) {
+              <li>{{ warn }}</li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
     <div class="restore-breakdown">
       <div class="breakdown-section will-replace">
         <div class="section-title">

@@ -55,6 +55,12 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.mobile-controls-toggle-btn {
+  display: none;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .recipe-title {
   font-size: 1.15rem;
   font-weight: 700;
@@ -230,6 +236,65 @@
   text-box-edge: cap alphabetic;
 }
 
+.servings-val-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.25rem 0.35rem;
+  border-radius: 6px;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-highest);
+  }
+}
+
+.cook-servings-number-input {
+  width: 56px;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--mat-sys-primary);
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+.cook-reverse-scale-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  background-color: var(--mat-sys-surface-container-low);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  font-size: 0.84rem;
+}
+
+.cook-reverse-qty-input {
+  width: 72px;
+  padding: 0.3rem 0.45rem;
+  border-radius: 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+.cook-reverse-select {
+  max-width: 100%;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+.cook-scaled-yield-hint {
+  font-weight: 600;
+  color: var(--mat-sys-primary);
+}
+
 /* Multiplier Chips */
 .multiplier-chips {
   display: flex;
@@ -275,6 +340,85 @@
 
   ::ng-deep .mat-button-toggle-label-content {
     padding: 0 0.55rem;
+  }
+}
+
+/* Multi-Dish Session Tabs Bar */
+.dish-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem max(1rem, env(safe-area-inset-left));
+  background-color: var(--mat-sys-surface-container-lowest);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.dish-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+  flex-shrink: 0;
+  max-width: 260px;
+
+  &.is-active {
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    border-color: var(--mat-sys-primary);
+  }
+}
+
+.dish-tab-select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.35rem 0.35rem 0.75rem;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.dish-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dish-tab-progress {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.1rem 0.42rem;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+  flex-shrink: 0;
+}
+
+.dish-tab-close-btn {
+  --compact-btn-size: 26px;
+  width: 26px !important;
+  height: 26px !important;
+  margin-right: 0.25rem;
+  flex-shrink: 0;
+
+  mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
   }
 }
 
@@ -687,6 +831,56 @@
   margin-top: 0.35rem;
 }
 
+.sub-recipe-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.pin-sub-recipe-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600;
+  padding: 0 0.65rem !important;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    margin-right: 0.3rem;
+  }
+}
+
+.sub-steps-section {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--mat-sys-outline-variant);
+}
+
+.sub-steps-title {
+  display: block;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mat-sys-on-surface-variant);
+  margin-bottom: 0.35rem;
+}
+
+.sub-steps-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sub-step-item {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--mat-sys-on-surface);
+}
+
 /* Steps Execution Pane */
 .cook-steps-pane {
   display: flex;
@@ -748,6 +942,124 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
     font-weight: 700;
   }
+
+  &.prep-dot-btn {
+    width: auto;
+    min-width: 52px;
+    padding: 0 0.75rem;
+    border-radius: 9999px;
+  }
+}
+
+/* Step 0 Mise en Place Card */
+.cook-prep-card {
+  background-color: var(--mat-sys-surface-container-low);
+  border-radius: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--mat-sys-primary) 45%, var(--mat-sys-outline-variant));
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.prep-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.prep-card-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.prep-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.prep-block-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.prep-chips-row,
+.prep-subrecipes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.prep-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  font-size: 0.86rem;
+  font-weight: 600;
+
+  &.prep-temp-chip {
+    background-color: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+    border-color: transparent;
+  }
+}
+
+.prep-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.prep-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 10px;
+  background-color: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  cursor: pointer;
+
+  &.is-checked {
+    opacity: 0.55;
+
+    .prep-checklist-text {
+      text-decoration: line-through;
+    }
+  }
+}
+
+.prep-checklist-text {
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+.prep-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.25rem;
 }
 
 /* Step Card */
@@ -760,6 +1072,7 @@
   flex-direction: column;
   gap: 1.25rem;
   box-shadow: 0 4px 18px color-mix(in srgb, var(--mat-sys-shadow) 8%, transparent);
+  touch-action: pan-y;
 }
 
 .step-section-tag {
@@ -1175,10 +1488,38 @@
     flex: 1 1 100%;
   }
 
+  .mobile-controls-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 0.65rem !important;
+    border-radius: 9999px !important;
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      line-height: 18px;
+      margin: 0 !important;
+    }
+  }
+
   .top-bar-controls {
+    display: none;
     width: 100%;
     justify-content: flex-start;
     gap: 0.45rem;
+
+    &.is-mobile-expanded {
+      display: flex;
+    }
   }
 
   .cook-workspace {

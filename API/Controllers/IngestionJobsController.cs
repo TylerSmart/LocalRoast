@@ -33,6 +33,8 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
         [FromQuery] bool activeWaiting = false,
         [FromQuery] IngestionJobSortBy sortBy = IngestionJobSortBy.CreatedAt,
         [FromQuery] IngestionJobSortDirection sortDirection = IngestionJobSortDirection.Desc,
+        [FromQuery] IngestionChannel? channel = null,
+        [FromQuery] string? diagnosticFilter = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -46,7 +48,9 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
                     pageSize ?? 25,
                     activeWaiting,
                     sortBy,
-                    sortDirection
+                    sortDirection,
+                    channel,
+                    diagnosticFilter
                 ),
                 cancellationToken
             );
@@ -670,6 +674,184 @@ public sealed class IngestionJobsController(IIngestionService ingestionService) 
                     Detail = ex.Message,
                 }
             );
+        }
+    }
+
+    [HttpPost("check-duplicates")]
+    [ProducesResponseType(typeof(IReadOnlyList<DuplicateUrlMatchDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CheckDuplicateUrls(
+        [FromBody] CheckDuplicateUrlsRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var matches = await ingestionService.CheckDuplicateUrlsAsync(request, cancellationToken);
+        return Ok(matches);
+    }
+
+    [HttpPost("revalidate-review")]
+    [ProducesResponseType(typeof(RevalidateReviewInboxResultDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RevalidateReviewInbox(
+        [FromBody] RevalidateReviewInboxRequest? request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await ingestionService.RevalidateReviewInboxAsync(request, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("bulk-action")]
+    [ProducesResponseType(typeof(BulkIngestionJobActionResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ExecuteBulkJobAction(
+        [FromBody] BulkIngestionJobActionRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var result = await ingestionService.ExecuteBulkJobActionAsync(
+                request,
+                cancellationToken
+            );
+            return Ok(result);
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                }
+            );
+        }
+    }
+
+    [HttpPost("claim-share/{token}")]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<IngestionJobSummaryDto>),
+        StatusCodes.Status202Accepted
+    )]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ClaimShareTarget(
+        string token,
+        [FromServices] IShareTargetStagingStore stagingStore,
+        CancellationToken cancellationToken
+    )
+    {
+        var bundle = stagingStore.TryClaimBundle(token);
+        if (bundle is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var pdfFiles = bundle
+                .Files.Where(f =>
+                    string.Equals(
+                        Path.GetExtension(f.OriginalFileName),
+                        ".pdf",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                .ToList();
+            var imageFiles = bundle.Files.Except(pdfFiles).ToList();
+            var created = new List<IngestionJobSummaryDto>();
+
+            if (imageFiles.Count > 0)
+            {
+                var streams = new List<FileStream>();
+                try
+                {
+                    var uploads = new List<IngestionUploadFileStream>();
+                    foreach (var f in imageFiles)
+                    {
+                        var fs = System.IO.File.OpenRead(f.TempPath);
+                        streams.Add(fs);
+                        uploads.Add(
+                            new IngestionUploadFileStream(
+                                fs,
+                                f.OriginalFileName,
+                                f.ContentType,
+                                f.ContentLength
+                            )
+                        );
+                    }
+
+                    var job = await ingestionService.EnqueueImagesAsync(
+                        uploads,
+                        new EnqueueImageIngestionMetadata(TitleHint: bundle.Title),
+                        cancellationToken
+                    );
+                    created.Add(job);
+                }
+                finally
+                {
+                    foreach (var s in streams)
+                    {
+                        await s.DisposeAsync();
+                    }
+                }
+            }
+
+            if (pdfFiles.Count == 1)
+            {
+                await using var fs = System.IO.File.OpenRead(pdfFiles[0].TempPath);
+                var job = await ingestionService.EnqueuePdfAsync(
+                    new IngestionUploadFileStream(
+                        fs,
+                        pdfFiles[0].OriginalFileName,
+                        pdfFiles[0].ContentType,
+                        pdfFiles[0].ContentLength
+                    ),
+                    new EnqueuePdfIngestionMetadata(TitleHint: bundle.Title),
+                    cancellationToken
+                );
+                created.Add(job);
+            }
+            else if (pdfFiles.Count > 1)
+            {
+                var streams = new List<FileStream>();
+                try
+                {
+                    var uploads = new List<IngestionUploadFileStream>();
+                    foreach (var f in pdfFiles)
+                    {
+                        var fs = System.IO.File.OpenRead(f.TempPath);
+                        streams.Add(fs);
+                        uploads.Add(
+                            new IngestionUploadFileStream(
+                                fs,
+                                f.OriginalFileName,
+                                f.ContentType,
+                                f.ContentLength
+                            )
+                        );
+                    }
+
+                    var jobs = await ingestionService.EnqueuePdfBatchAsync(
+                        uploads,
+                        new EnqueuePdfBatchMetadata(),
+                        cancellationToken
+                    );
+                    created.AddRange(jobs);
+                }
+                finally
+                {
+                    foreach (var s in streams)
+                    {
+                        await s.DisposeAsync();
+                    }
+                }
+            }
+
+            return Accepted(created);
+        }
+        finally
+        {
+            stagingStore.CleanupBundle(bundle);
         }
     }
 }

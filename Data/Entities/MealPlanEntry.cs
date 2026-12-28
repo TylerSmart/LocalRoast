@@ -30,6 +30,10 @@ public sealed class MealPlanEntry : IAuditable
 
     public string? Notes { get; set; }
 
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    public Guid? CookLogId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string CreatedBy { get; set; } = "System";
@@ -39,6 +43,8 @@ public sealed class MealPlanEntry : IAuditable
     public string ModifiedBy { get; set; } = "System";
 
     public Recipe? Recipe { get; set; }
+
+    public CookLog? CookLog { get; set; }
 
     public MealPlanEntry? SourceMealPlanEntry { get; set; }
 

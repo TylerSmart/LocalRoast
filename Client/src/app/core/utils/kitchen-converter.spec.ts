@@ -5,6 +5,7 @@ import {
   convertCulinaryMeasurement,
   convertLengthDimension,
   describeOvenTemperature,
+  detectBakingPanInRecipe,
   fahrenheitToCelsius,
   searchKitchenReference,
 } from './kitchen-converter';
@@ -87,6 +88,29 @@ describe('kitchen-converter', () => {
 
       const same = calculatePanScaling('square-8', 'square-8');
       expect(same.recommendedMultiplier).toBe(1);
+    });
+
+    it('detects common baking pans from recipe text and yield', () => {
+      expect(
+        detectBakingPanInRecipe({
+          title: 'Fudgy Brownies',
+          stepInstructions: ['Bake in a greased 8x8 inch square pan for 25 minutes.'],
+        })?.id,
+      ).toBe('square-8');
+
+      expect(
+        detectBakingPanInRecipe({
+          title: 'Sheet Pan Focaccia',
+          notes: 'Press dough into an oiled 9x13 pan.',
+        })?.id,
+      ).toBe('rect-9x13');
+
+      expect(
+        detectBakingPanInRecipe({
+          title: 'Chicken Noodle Soup',
+          stepInstructions: ['Simmer in a large soup pot for 30 minutes.'],
+        }),
+      ).toBeNull();
     });
   });
 

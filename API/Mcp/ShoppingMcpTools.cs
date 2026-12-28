@@ -1,13 +1,19 @@
 using System.ComponentModel;
 using System.Security.Claims;
+using App.Core.Exceptions;
 using App.Core.Mcp;
+using App.Core.Shopping;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace App.API.Mcp;
 
 [McpServerToolType]
-public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppingService)
+public sealed class ShoppingMcpTools(
+    IMcpMealAndShoppingService mcpMealAndShoppingService,
+    IMcpCookbookService mcpCookbookService,
+    IShoppingListService shoppingListService
+)
 {
     [McpServerTool(
         Name = "get_shopping_lists",
@@ -225,6 +231,100 @@ public sealed class ShoppingMcpTools(IMcpMealAndShoppingService mcpMealAndShoppi
                     cancellationToken
                 );
                 return result;
+            }
+        );
+    }
+
+    [McpServerTool(
+        Name = "add_recipe_to_shopping_list",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = false,
+        OpenWorld = false
+    )]
+    [Description(
+        "Add a recipe's ingredients (scaled to targetServings, with optional sub-recipes and optional ingredients) to a shopping list."
+    )]
+    public Task<CallToolResult> AddRecipeToShoppingListAsync(
+        [Description("Recipe unique ID (Guid)")] Guid? recipeId = null,
+        [Description("Recipe kebab-case URL slug")] string? slug = null,
+        [Description("Optional target servings to scale ingredients to")]
+            decimal? targetServings = null,
+        [Description("Optional target shopping list ID (Guid)")] Guid? shoppingListId = null,
+        [Description("Optional target shopping list name (defaults to household default list)")]
+            string? listName = null,
+        [Description("Include linked sub-recipe ingredients (default true)")]
+            bool includeSubRecipes = true,
+        [Description("Include optional ingredients (default true)")]
+            bool includeOptionalIngredients = true,
+        ClaimsPrincipal? user = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return McpToolResultHelper.ExecuteAsync(
+            user,
+            async () =>
+            {
+                Guid resolvedRecipeId;
+                if (recipeId.HasValue && recipeId.Value != Guid.Empty)
+                {
+                    resolvedRecipeId = recipeId.Value;
+                }
+                else if (!string.IsNullOrWhiteSpace(slug))
+                {
+                    var detail = await mcpCookbookService.GetRecipeAsync(
+                        slug: slug.Trim(),
+                        cancellationToken: cancellationToken
+                    );
+                    if (detail is null)
+                    {
+                        throw new NotFoundException($"Recipe '{slug}' not found.");
+                    }
+                    resolvedRecipeId = detail.Id;
+                }
+                else
+                {
+                    throw new DomainValidationException("Provide a recipeId or slug.");
+                }
+
+                Guid targetListId;
+                if (shoppingListId.HasValue && shoppingListId.Value != Guid.Empty)
+                {
+                    targetListId = shoppingListId.Value;
+                }
+                else
+                {
+                    var lists = await shoppingListService.GetShoppingListsAsync(cancellationToken);
+                    ShoppingListSummaryDto? matched = null;
+                    if (!string.IsNullOrWhiteSpace(listName))
+                    {
+                        matched = lists.FirstOrDefault(l =>
+                            string.Equals(
+                                l.Name,
+                                listName.Trim(),
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        );
+                    }
+                    matched ??= lists.FirstOrDefault(l => l.IsDefault) ?? lists.FirstOrDefault();
+                    if (matched is null)
+                    {
+                        throw new NotFoundException("No shopping list found.");
+                    }
+                    targetListId = matched.Id;
+                }
+
+                var result = await shoppingListService.AddRecipeIngredientsAsync(
+                    targetListId,
+                    new AddRecipeToShoppingListRequest(
+                        RecipeId: resolvedRecipeId,
+                        TargetServings: targetServings,
+                        IncludeSubRecipes: includeSubRecipes,
+                        IncludeOptionalIngredients: includeOptionalIngredients
+                    ),
+                    cancellationToken
+                );
+                return result ?? throw new NotFoundException("Shopping list or recipe not found.");
             }
         );
     }

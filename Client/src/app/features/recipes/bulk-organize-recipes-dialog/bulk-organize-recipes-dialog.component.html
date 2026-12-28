@@ -1,0 +1,96 @@
+<div class="dialog-header">
+  <div class="title-wrap">
+    <span class="dialog-icon-badge" aria-hidden="true">
+      <mat-icon>drive_file_move</mat-icon>
+    </span>
+    <div>
+      <h2 mat-dialog-title class="dialog-title">Organize {{ data.recipeIds.length }} Recipes</h2>
+      <p class="dialog-subtitle">
+        Batch-assign or remove collections and tags without leaving Cookbook.
+      </p>
+    </div>
+  </div>
+  <button
+    mat-icon-button
+    type="button"
+    (click)="close()"
+    [disabled]="isSaving()"
+    aria-label="Close dialog"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="dialog-content">
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <div class="field-group">
+    <app-searchable-select
+      [options]="collectionOptions()"
+      [multiple]="true"
+      label="Add Collections"
+      placeholder="Choose collections to add..."
+      [ngModel]="addCollectionIds()"
+      (selectionChange)="addCollectionIds.set($event)"
+      data-testid="bulk-org-add-collections"
+    />
+
+    <app-searchable-select
+      [options]="collectionOptions()"
+      [multiple]="true"
+      label="Remove Collections"
+      placeholder="Choose collections to remove..."
+      [ngModel]="removeCollectionIds()"
+      (selectionChange)="removeCollectionIds.set($event)"
+      data-testid="bulk-org-remove-collections"
+    />
+  </div>
+
+  <div class="field-group">
+    <app-searchable-select
+      [options]="tagOptions()"
+      [multiple]="true"
+      [maxOptions]="120"
+      label="Add Tags"
+      placeholder="Choose tags to add..."
+      [ngModel]="addTagIds()"
+      (selectionChange)="addTagIds.set($event)"
+      data-testid="bulk-org-add-tags"
+    />
+
+    <app-searchable-select
+      [options]="tagOptions()"
+      [multiple]="true"
+      [maxOptions]="120"
+      label="Remove Tags"
+      placeholder="Choose tags to remove..."
+      [ngModel]="removeTagIds()"
+      (selectionChange)="removeTagIds.set($event)"
+      data-testid="bulk-org-remove-tags"
+    />
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="dialog-actions">
+  <button mat-button type="button" (click)="close()" [disabled]="isSaving()">Cancel</button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="bulk-org-apply-btn"
+    (click)="onSave()"
+    [disabled]="!hasChanges() || isSaving()"
+  >
+    @if (isSaving()) {
+      <mat-spinner diameter="18"></mat-spinner>
+    } @else {
+      <mat-icon>check</mat-icon>
+    }
+    <span>Apply Changes</span>
+  </button>
+</mat-dialog-actions>

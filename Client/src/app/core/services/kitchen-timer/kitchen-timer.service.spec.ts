@@ -1,11 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_STORAGE_PREFIX } from '../../../app.branding';
 import { KitchenTimerService } from './kitchen-timer.service';
+
+const TIMERS_STORAGE_KEY = `${APP_STORAGE_PREFIX}:kitchen-timers`;
 
 describe('KitchenTimerService', () => {
   let service: KitchenTimerService;
 
   beforeEach(() => {
+    localStorage.removeItem(TIMERS_STORAGE_KEY);
     vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [KitchenTimerService],
@@ -15,6 +19,7 @@ describe('KitchenTimerService', () => {
 
   afterEach(() => {
     service.clearAll();
+    localStorage.removeItem(TIMERS_STORAGE_KEY);
     vi.useRealTimers();
   });
 
@@ -269,5 +274,52 @@ describe('KitchenTimerService', () => {
         configurable: true,
       });
     }
+  });
+
+  it('persists timers to localStorage and reconciles wall-clock elapsed and overtime on reload', () => {
+    vi.setSystemTime(new Date('2026-12-01T18:00:00.000Z'));
+    const runId = service.startTimer('rec-1', 'Soup', 'Simmer', 300, 1);
+    const doneId = service.startTimer('rec-1', 'Soup', 'Bread', 60, 2);
+
+    const raw = localStorage.getItem(TIMERS_STORAGE_KEY);
+    expect(raw).toBeTruthy();
+
+    // Simulate closing tab and reopening 90 seconds later in a fresh service instance
+    vi.setSystemTime(new Date('2026-12-01T18:01:30.000Z'));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [KitchenTimerService] });
+    const reloaded = TestBed.inject(KitchenTimerService);
+
+    const restoredSimmer = reloaded.timers().find((t) => t.id === runId);
+    const restoredBread = reloaded.timers().find((t) => t.id === doneId);
+
+    expect(restoredSimmer?.state).toBe('running');
+    expect(restoredSimmer?.remainingSeconds).toBe(210);
+    expect(restoredBread?.state).toBe('completed');
+    expect(restoredBread?.overtimeSeconds).toBe(30);
+    reloaded.clearAll();
+  });
+
+  it('syncs timer updates from another browser tab via storage event', () => {
+    const externalTimers = [
+      {
+        id: 'timer-ext-1',
+        recipeId: 'rec-9',
+        recipeTitle: 'Pizza',
+        stepNumber: 3,
+        label: 'Bake Pizza',
+        totalDurationSeconds: 480,
+        remainingSeconds: 480,
+        endsAtMs: Date.now() + 480000,
+        completedAtMs: null,
+        overtimeSeconds: 0,
+        state: 'running',
+      },
+    ];
+    localStorage.setItem(TIMERS_STORAGE_KEY, JSON.stringify(externalTimers));
+    window.dispatchEvent(new StorageEvent('storage', { key: TIMERS_STORAGE_KEY }));
+
+    expect(service.timers().length).toBe(1);
+    expect(service.timers()[0].label).toBe('Bake Pizza');
   });
 });

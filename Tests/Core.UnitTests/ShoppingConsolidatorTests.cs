@@ -291,4 +291,102 @@ public sealed class ShoppingConsolidatorTests
         Assert.AreEqual(1, b.Sources.Count);
         Assert.AreEqual("Tue: Chicken Tacos", b.Sources[0].SourceLabel);
     }
+
+    [TestMethod]
+    public void Consolidate_UnspecifiedGarnish_FoldsIntoMatchingQuantifiedBucket()
+    {
+        var foodItemId = Guid.NewGuid();
+        var recipe1 = Guid.NewGuid();
+        var recipe2 = Guid.NewGuid();
+
+        var inputs = new List<ConsolidatableIngredientInput>
+        {
+            new(
+                foodItemId,
+                "Fresh Parsley",
+                false,
+                1m,
+                null,
+                MeasurementUnit.Bunch,
+                null,
+                "chopped",
+                ShoppingListSourceKind.SingleRecipe,
+                null,
+                recipe1,
+                "Soup Base",
+                null
+            ),
+            new(
+                foodItemId,
+                "Fresh Parsley",
+                false,
+                null,
+                null,
+                null,
+                null,
+                "for garnish",
+                ShoppingListSourceKind.SingleRecipe,
+                null,
+                recipe2,
+                "Finishing",
+                null
+            ),
+        };
+
+        var buckets = ShoppingConsolidator.Consolidate(inputs);
+
+        Assert.AreEqual(1, buckets.Count);
+        var b = buckets[0];
+        Assert.AreEqual(MeasurementDimension.Discrete, b.Dimension);
+        Assert.AreEqual(MeasurementUnit.Bunch, b.Unit);
+        Assert.AreEqual(1m, b.Quantity);
+        Assert.AreEqual("chopped, for garnish", b.MergedNotes);
+        Assert.AreEqual(2, b.Sources.Count);
+    }
+
+    [TestMethod]
+    public void Consolidate_StandaloneUnspecified_RemainsUnspecifiedAndMergesNotes()
+    {
+        var inputs = new List<ConsolidatableIngredientInput>
+        {
+            new(
+                null,
+                "Kosher Salt",
+                true,
+                null,
+                null,
+                null,
+                null,
+                "to taste",
+                ShoppingListSourceKind.SingleRecipe,
+                null,
+                Guid.NewGuid(),
+                "Dish A",
+                null
+            ),
+            new(
+                null,
+                "Kosher Salt",
+                true,
+                null,
+                null,
+                null,
+                null,
+                "for pasta water",
+                ShoppingListSourceKind.SingleRecipe,
+                null,
+                Guid.NewGuid(),
+                "Dish B",
+                null
+            ),
+        };
+
+        var buckets = ShoppingConsolidator.Consolidate(inputs);
+
+        Assert.AreEqual(1, buckets.Count);
+        Assert.AreEqual(MeasurementDimension.Unspecified, buckets[0].Dimension);
+        Assert.IsNull(buckets[0].Quantity);
+        Assert.AreEqual("to taste, for pasta water", buckets[0].MergedNotes);
+        Assert.AreEqual(2, buckets[0].Sources.Count);
+    }
 }

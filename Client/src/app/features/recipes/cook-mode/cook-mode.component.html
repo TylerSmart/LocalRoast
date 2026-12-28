@@ -25,9 +25,22 @@
         </button>
 
         <h1 class="recipe-title" [title]="recipe()!.title">{{ recipe()!.title }}</h1>
+
+        <button
+          type="button"
+          mat-stroked-button
+          class="mobile-controls-toggle-btn"
+          data-testid="mobile-controls-toggle-btn"
+          [attr.aria-expanded]="isMobileControlsExpanded()"
+          (click)="toggleMobileControls()"
+          aria-label="Toggle scaling and voice controls"
+        >
+          <mat-icon>tune</mat-icon>
+          <span class="mobile-controls-label">{{ targetServings() }} srv</span>
+        </button>
       </div>
 
-      <div class="top-bar-controls">
+      <div class="top-bar-controls" [class.is-mobile-expanded]="isMobileControlsExpanded()">
         <!-- Wake Lock Indicator Pill -->
         <div
           class="wake-lock-pill"
@@ -141,17 +154,42 @@
             mat-icon-button
             class="step-btn"
             (click)="adjustServings(-0.5)"
-            [disabled]="targetServings() <= 1"
+            [disabled]="targetServings() <= 0.25"
             aria-label="Decrease servings"
           >
             <mat-icon>remove</mat-icon>
           </button>
-          <span class="servings-val">{{ targetServings() }} srv</span>
+          @if (isEditingServings()) {
+            <input
+              type="number"
+              min="0.25"
+              max="999"
+              step="any"
+              class="cook-servings-number-input"
+              data-testid="cook-servings-number-input"
+              [ngModel]="servingsInputDraft()"
+              (ngModelChange)="servingsInputDraft.set($event)"
+              (keydown.enter)="commitEditServings()"
+              (keydown.escape)="cancelEditServings()"
+              (blur)="commitEditServings()"
+              aria-label="Exact servings"
+            />
+          } @else {
+            <button
+              type="button"
+              class="servings-val servings-val-btn"
+              (click)="beginEditServings()"
+              matTooltip="Click to enter exact servings"
+              aria-label="Edit exact servings"
+            >
+              {{ targetServings() }} srv
+            </button>
+          }
           <button
             mat-icon-button
             class="step-btn"
             (click)="adjustServings(0.5)"
-            [disabled]="targetServings() >= 50"
+            [disabled]="targetServings() >= 999"
             aria-label="Increase servings"
           >
             <mat-icon>add</mat-icon>
@@ -168,6 +206,17 @@
               (click)="setMultiplier(m)"
             >
               {{ m }}x
+            </button>
+          }
+          @if (reverseScalableIngredients().length > 0) {
+            <button
+              type="button"
+              class="mult-chip"
+              [class.is-active]="showReverseScalePanel()"
+              data-testid="cook-reverse-scale-btn"
+              (click)="toggleReverseScalePanel()"
+            >
+              Ing
             </button>
           }
         </div>
@@ -197,6 +246,79 @@
         </button>
       </div>
     </header>
+
+    @if (showReverseScalePanel() && reverseScalableIngredients().length > 0) {
+      <div class="cook-reverse-scale-bar" data-testid="cook-reverse-scale-panel">
+        <span>Have:</span>
+        <input
+          type="number"
+          min="0.01"
+          step="any"
+          class="cook-reverse-qty-input"
+          [ngModel]="reverseScaleAvailableQty()"
+          (ngModelChange)="reverseScaleAvailableQty.set($event)"
+          (keydown.enter)="applyReverseScale()"
+          aria-label="Available ingredient quantity"
+        />
+        <span>{{
+          selectedReverseScaleIngredient()?.customUnitName ||
+            selectedReverseScaleIngredient()?.unit ||
+            'units'
+        }}</span>
+        <select
+          class="cook-reverse-select"
+          [ngModel]="selectedReverseScaleIngredient()?.id || ''"
+          (ngModelChange)="onReverseIngredientChanged($event)"
+          aria-label="Ingredient to scale by"
+        >
+          @for (ing of reverseScalableIngredients(); track ing.id) {
+            <option [value]="ing.id">{{ ing.displayName }} ({{ ing.quantity }})</option>
+          }
+        </select>
+        <button type="button" mat-stroked-button color="primary" (click)="applyReverseScale()">
+          Scale
+        </button>
+        @if (scaledYieldDisplay(); as sy) {
+          <span class="cook-scaled-yield-hint">Yield: {{ sy }}</span>
+        }
+      </div>
+    }
+
+    <!-- Multi-Dish Session Tabs -->
+    @if (dishSessions().length > 1) {
+      <nav class="dish-tabs-bar" aria-label="Active cooking dishes" data-testid="dish-tabs-bar">
+        @for (session of dishSessions(); track session.recipe.id) {
+          <div class="dish-tab-pill" [class.is-active]="activeDishId() === session.recipe.id">
+            <button
+              type="button"
+              class="dish-tab-select-btn"
+              data-testid="dish-tab"
+              [attr.aria-current]="activeDishId() === session.recipe.id ? 'page' : null"
+              (click)="switchDish(session.recipe.id)"
+            >
+              <span class="dish-tab-title">{{ session.recipe.title }}</span>
+              <span class="dish-tab-progress">
+                @if (activeDishId() === session.recipe.id) {
+                  {{ activeStepIndex() + 1 }}/{{ session.recipe.steps.length }}
+                } @else {
+                  {{ session.activeStepIndex + 1 }}/{{ session.recipe.steps.length }}
+                }
+              </span>
+            </button>
+            <button
+              type="button"
+              mat-icon-button
+              class="dish-tab-close-btn compact-icon-btn"
+              data-testid="close-dish-tab-btn"
+              [attr.aria-label]="'Close ' + session.recipe.title + ' tab'"
+              (click)="closeDishTab(session.recipe.id, $event)"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+      </nav>
+    }
 
     <!-- Voice Recognition Feedback / Status Pill -->
     @if (voiceControlService.lastFeedback() || voiceControlService.errorMessage()) {
@@ -264,6 +386,18 @@
           <div class="help-cmd-item">
             <code>"Done"</code> or <code>"Check"</code>
             <span>Marks active step as completed</span>
+          </div>
+          <div class="help-cmd-item">
+            <code>"Show ingredients"</code> or <code>"Hide"</code>
+            <span>Toggles the ingredients drawer</span>
+          </div>
+          <div class="help-cmd-item">
+            <code>"Read ingredients"</code>
+            <span>Reads the scaled ingredient list aloud</span>
+          </div>
+          <div class="help-cmd-item">
+            <code>"Set a 5 minute timer"</code>
+            <span>Starts a custom hands-free timer</span>
           </div>
           <div class="help-cmd-item">
             <code>"Stop"</code>
@@ -437,6 +571,18 @@
                     <mat-expansion-panel-header>
                       <mat-panel-title>{{ sub.title }}</mat-panel-title>
                     </mat-expansion-panel-header>
+                    <div class="sub-recipe-actions-row">
+                      <button
+                        type="button"
+                        mat-stroked-button
+                        class="pin-sub-recipe-btn"
+                        data-testid="pin-sub-recipe-tab-btn"
+                        (click)="pinSubRecipeAsDishTab(sub, $event)"
+                      >
+                        <mat-icon>tab</mat-icon>
+                        <span>Pin as Dish Tab</span>
+                      </button>
+                    </div>
                     <ul class="ingredient-list sub-list">
                       @for (subIng of sub.ingredients; track subIng.id) {
                         <li class="ingredient-item">
@@ -448,6 +594,27 @@
                         </li>
                       }
                     </ul>
+                    @if (sub.steps.length > 0) {
+                      <div class="sub-steps-section">
+                        <strong class="sub-steps-title">Sub-Recipe Steps</strong>
+                        <ol class="sub-steps-list">
+                          @for (subStep of sub.steps; track subStep.id) {
+                            <li class="sub-step-item">
+                              <app-step-instruction
+                                [step]="subStep"
+                                [ingredients]="sub.ingredients"
+                                [factor]="subRecipeScaledFactor(sub)"
+                                [unitSystem]="targetSystem()"
+                                [interactiveTimers]="true"
+                                (timerSelect)="
+                                  startSubRecipeInlineTimer($event, subStep.stepNumber, sub)
+                                "
+                              ></app-step-instruction>
+                            </li>
+                          }
+                        </ol>
+                      </div>
+                    }
                   </mat-expansion-panel>
                 }
               </mat-accordion>
@@ -460,14 +627,30 @@
       <main class="cook-steps-pane">
         <div class="step-progress-row">
           <span class="step-counter">
-            Step {{ activeStepIndex() + 1 }} of {{ totalStepsCount() }}
+            @if (showPrepView()) {
+              Step 0 · Mise en Place &amp; Preheat
+            } @else {
+              Step {{ activeStepIndex() + 1 }} of {{ totalStepsCount() }}
+            }
           </span>
           <div class="step-stepper-dots">
+            @if (miseEnPlaceSummary().hasContent) {
+              <button
+                type="button"
+                class="step-dot-btn prep-dot-btn"
+                data-testid="prep-step-btn"
+                [class.is-active]="showPrepView()"
+                (click)="openPrepView()"
+                aria-label="Go to step 0 Mise en Place and Preheat"
+              >
+                Prep
+              </button>
+            }
             @for (step of flattenedSteps(); track $index) {
               <button
                 type="button"
                 class="step-dot-btn"
-                [class.is-active]="$index === activeStepIndex()"
+                [class.is-active]="!showPrepView() && $index === activeStepIndex()"
                 [class.is-completed]="checkedSteps()[step.step.id]"
                 (click)="goToStep($index)"
                 [attr.aria-label]="'Go to step ' + ($index + 1)"
@@ -478,8 +661,123 @@
           </div>
         </div>
 
-        @if (currentStep()) {
-          <div class="cook-step-card is-active">
+        @if (showPrepView()) {
+          @let prep = miseEnPlaceSummary();
+          <section class="cook-prep-card" data-testid="cook-prep-card" aria-label="Mise en Place">
+            <div class="prep-card-header">
+              <div class="step-section-tag">Step 0 · Mise en Place</div>
+              <h2 class="prep-card-title">Gather &amp; Preheat Before Cooking</h2>
+            </div>
+
+            @if (prep.preheatTemps.length > 0) {
+              <div class="prep-block">
+                <h3 class="prep-block-title">
+                  <mat-icon>thermostat</mat-icon>
+                  <span>Target Temperatures</span>
+                </h3>
+                <div class="prep-chips-row">
+                  @for (temp of prep.preheatTemps; track temp) {
+                    <span class="prep-chip prep-temp-chip">{{ temp }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (prep.equipment.length > 0) {
+              <div class="prep-block">
+                <h3 class="prep-block-title">
+                  <mat-icon>soup_kitchen</mat-icon>
+                  <span>Equipment &amp; Vessels</span>
+                </h3>
+                <div class="prep-chips-row">
+                  @for (equip of prep.equipment; track equip) {
+                    <span class="prep-chip">{{ equip }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (prep.subRecipes.length > 0) {
+              <div class="prep-block">
+                <h3 class="prep-block-title">
+                  <mat-icon>restaurant_menu</mat-icon>
+                  <span>Make-Ahead Components</span>
+                </h3>
+                <div class="prep-subrecipes-row">
+                  @for (sub of prep.subRecipes; track sub.id) {
+                    <button
+                      type="button"
+                      mat-stroked-button
+                      class="prep-subrecipe-btn"
+                      (click)="pinSubRecipeAsDishTab(sub, $event)"
+                    >
+                      <mat-icon>tab</mat-icon>
+                      <span>{{ sub.title }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (prep.prepIngredients.length > 0) {
+              <div class="prep-block">
+                <h3 class="prep-block-title">
+                  <mat-icon>checklist</mat-icon>
+                  <span>Ingredient Prep Checklist</span>
+                </h3>
+                <ul class="prep-checklist">
+                  @for (item of prep.prepIngredients; track item.ingredient.id) {
+                    <li
+                      class="prep-checklist-item"
+                      [class.is-checked]="checkedIngredients()[item.ingredient.id]"
+                      (click)="toggleIngredient(item.ingredient.id)"
+                      (keydown.enter)="toggleIngredient(item.ingredient.id)"
+                      (keydown.space)="toggleIngredient(item.ingredient.id)"
+                      tabindex="0"
+                      role="button"
+                    >
+                      <mat-checkbox
+                        [checked]="checkedIngredients()[item.ingredient.id]"
+                        (click)="$event.stopPropagation()"
+                        (change)="toggleIngredient(item.ingredient.id)"
+                        [attr.aria-label]="item.ingredient.displayName"
+                      ></mat-checkbox>
+                      <span class="prep-checklist-text">
+                        @if (item.displayQuantityAndUnit) {
+                          <strong class="item-qty">{{ item.displayQuantityAndUnit }}</strong>
+                        }
+                        <span class="item-name">{{ item.ingredient.displayName }}</span>
+                        @if (cleanPrepNote(item.ingredient.preparationNote); as note) {
+                          <span class="item-prep">— {{ note }}</span>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+
+            <div class="prep-card-footer">
+              <button
+                type="button"
+                mat-flat-button
+                color="primary"
+                class="begin-step-one-btn"
+                data-testid="begin-step-one-btn"
+                (click)="beginStepOne()"
+              >
+                <mat-icon>play_arrow</mat-icon>
+                <span>Begin Step 1</span>
+              </button>
+            </div>
+          </section>
+        } @else if (currentStep()) {
+          <div
+            class="cook-step-card is-active"
+            (pointerdown)="onStepCardPointerDown($event)"
+            (pointerup)="onStepCardPointerUp($event)"
+            (pointercancel)="onStepCardPointerCancel()"
+          >
             @if (currentStep()!.step.sectionName) {
               <div class="step-section-tag">{{ currentStep()!.step.sectionName }}</div>
             }
@@ -498,8 +796,10 @@
                   [factor]="scaleFactor()"
                   [unitSystem]="targetSystem()"
                   [highlightedIngredientId]="highlightedIngredientId()"
+                  [interactiveTimers]="true"
                   (ingredientHover)="highlightIngredient($event)"
                   (ingredientSelect)="scrollToIngredient($event)"
+                  (timerSelect)="startInlineStepTimer($event, currentStep()!.step.stepNumber)"
                 ></app-step-instruction>
               </p>
               @if (speechNarrationService.isSupported()) {
@@ -585,7 +885,7 @@
             mat-stroked-button
             class="nav-step-btn prev-btn"
             (click)="prevStep()"
-            [disabled]="activeStepIndex() === 0"
+            [disabled]="showPrepView() || activeStepIndex() === 0"
           >
             <span class="step-btn-content">
               <mat-icon>arrow_back</mat-icon>
@@ -600,7 +900,10 @@
             (click)="nextStep()"
           >
             <span class="step-btn-content">
-              @if (activeStepIndex() < totalStepsCount() - 1) {
+              @if (showPrepView()) {
+                <span>Begin Step 1</span>
+                <mat-icon>arrow_forward</mat-icon>
+              } @else if (activeStepIndex() < totalStepsCount() - 1) {
                 <span>Next Step</span>
                 <mat-icon>arrow_forward</mat-icon>
               } @else {
@@ -887,6 +1190,66 @@
                   </li>
                 }
               </ul>
+            </div>
+          }
+
+          <!-- Linked Sub-Recipes Expansion (Mobile Drawer) -->
+          @if (subRecipesList().length > 0) {
+            <div class="sub-recipes-section">
+              <h4 class="section-heading">Sub-Recipes</h4>
+              <mat-accordion class="sub-recipe-accordion" multi>
+                @for (sub of subRecipesList(); track sub.id) {
+                  <mat-expansion-panel>
+                    <mat-expansion-panel-header>
+                      <mat-panel-title>{{ sub.title }}</mat-panel-title>
+                    </mat-expansion-panel-header>
+                    <div class="sub-recipe-actions-row">
+                      <button
+                        type="button"
+                        mat-stroked-button
+                        class="pin-sub-recipe-btn"
+                        data-testid="mobile-pin-sub-recipe-tab-btn"
+                        (click)="pinSubRecipeAsDishTab(sub, $event); closeMobileDrawer()"
+                      >
+                        <mat-icon>tab</mat-icon>
+                        <span>Pin as Dish Tab</span>
+                      </button>
+                    </div>
+                    <ul class="ingredient-list sub-list">
+                      @for (subIng of sub.ingredients; track subIng.id) {
+                        <li class="ingredient-item">
+                          <span class="ingredient-text">
+                            <span class="item-name">{{
+                              scaleSubRecipeIngredient(subIng, sub)
+                            }}</span>
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                    @if (sub.steps.length > 0) {
+                      <div class="sub-steps-section">
+                        <strong class="sub-steps-title">Sub-Recipe Steps</strong>
+                        <ol class="sub-steps-list">
+                          @for (subStep of sub.steps; track subStep.id) {
+                            <li class="sub-step-item">
+                              <app-step-instruction
+                                [step]="subStep"
+                                [ingredients]="sub.ingredients"
+                                [factor]="subRecipeScaledFactor(sub)"
+                                [unitSystem]="targetSystem()"
+                                [interactiveTimers]="true"
+                                (timerSelect)="
+                                  startSubRecipeInlineTimer($event, subStep.stepNumber, sub)
+                                "
+                              ></app-step-instruction>
+                            </li>
+                          }
+                        </ol>
+                      </div>
+                    }
+                  </mat-expansion-panel>
+                }
+              </mat-accordion>
             </div>
           }
         </div>

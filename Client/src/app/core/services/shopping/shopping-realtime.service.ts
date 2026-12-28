@@ -1,4 +1,4 @@
-import { Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, inject, signal } from '@angular/core';
 import {
   HubConnection,
   HubConnectionBuilder,
@@ -14,17 +14,65 @@ import {
 } from '../../models/shopping.models';
 import { AuthService } from '../auth/auth.service';
 
+const INITIAL_RETRY_DELAYS_MS = [3000, 6000, 12000, 20000] as const;
+
 @Service()
 export class ShoppingRealtimeService {
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private connection: HubConnection | null = null;
   private currentListId: string | null = null;
+  private shouldStayConnected = false;
+  private initialRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private initialRetryAttempt = 0;
 
   readonly syncState = signal<RealtimeSyncState>('disconnected');
   readonly listUpdated$ = new Subject<ShoppingListRealtimeEventDto>();
   readonly catalogChanged$ = new Subject<ShoppingListsCatalogChangedDto>();
   readonly reconnected$ = new Subject<void>();
+
+  private readonly handleWindowOnline = (): void => {
+    if (
+      this.shouldStayConnected &&
+      this.syncState() === 'disconnected' &&
+      this.authService.token()
+    ) {
+      this.initialRetryAttempt = 0;
+      void this.connect();
+    }
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'visible' &&
+      this.shouldStayConnected &&
+      this.syncState() === 'disconnected' &&
+      this.authService.token()
+    ) {
+      void this.connect();
+    }
+  };
+
+  constructor() {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('online', this.handleWindowOnline);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+
+    this.destroyRef.onDestroy(() => {
+      this.clearInitialRetryTimer();
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('online', this.handleWindowOnline);
+      }
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      }
+    });
+  }
 
   get activeWatchedListId(): string | null {
     return this.currentListId;
@@ -33,9 +81,14 @@ export class ShoppingRealtimeService {
   async connect(): Promise<void> {
     const token = this.authService.token();
     if (!token) {
+      this.shouldStayConnected = false;
+      this.clearInitialRetryTimer();
       this.syncState.set('disconnected');
       return;
     }
+
+    this.shouldStayConnected = true;
+    this.clearInitialRetryTimer();
 
     if (
       this.connection &&
@@ -98,6 +151,7 @@ export class ShoppingRealtimeService {
 
     try {
       await hub.start();
+      this.initialRetryAttempt = 0;
       this.syncState.set('live');
       if (this.currentListId && hub.state === HubConnectionState.Connected) {
         try {
@@ -107,7 +161,39 @@ export class ShoppingRealtimeService {
         }
       }
     } catch {
+      this.connection = null;
       this.syncState.set('disconnected');
+      this.scheduleInitialConnectRetry();
+    }
+  }
+
+  private scheduleInitialConnectRetry(): void {
+    if (
+      !this.shouldStayConnected ||
+      !this.authService.token() ||
+      this.initialRetryTimer !== null ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
+      return;
+    }
+
+    const delay =
+      INITIAL_RETRY_DELAYS_MS[
+        Math.min(this.initialRetryAttempt, INITIAL_RETRY_DELAYS_MS.length - 1)
+      ];
+    this.initialRetryAttempt++;
+    this.initialRetryTimer = setTimeout(() => {
+      this.initialRetryTimer = null;
+      if (this.shouldStayConnected && this.syncState() === 'disconnected') {
+        void this.connect();
+      }
+    }, delay);
+  }
+
+  private clearInitialRetryTimer(): void {
+    if (this.initialRetryTimer !== null) {
+      clearTimeout(this.initialRetryTimer);
+      this.initialRetryTimer = null;
     }
   }
 
@@ -134,6 +220,8 @@ export class ShoppingRealtimeService {
   }
 
   async disconnect(): Promise<void> {
+    this.shouldStayConnected = false;
+    this.clearInitialRetryTimer();
     this.currentListId = null;
     if (this.connection) {
       const conn = this.connection;

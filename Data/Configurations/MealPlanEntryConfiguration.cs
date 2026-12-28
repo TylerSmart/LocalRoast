@@ -36,12 +36,19 @@ public sealed class MealPlanEntryConfiguration : IEntityTypeConfiguration<MealPl
             e.SortOrder,
         });
         builder.HasIndex(e => e.RecipeId);
+        builder.HasIndex(e => e.CookLogId);
 
         builder
             .HasOne(e => e.Recipe)
             .WithMany(r => r.MealPlanEntries)
             .HasForeignKey(e => e.RecipeId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne(e => e.CookLog)
+            .WithMany()
+            .HasForeignKey(e => e.CookLogId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder
             .HasOne(e => e.SourceMealPlanEntry)

@@ -261,15 +261,10 @@ public sealed class ShoppingListService(
         var foodItemId = request.FoodItemId;
         if (!foodItemId.HasValue)
         {
-            var normName = trimmedDisplayName.ToLowerInvariant();
-            var matchedFoodItem = await dbContext
-                .FoodItems.Where(f =>
-                    f.NormalizedName == normName
-                    || f.Aliases.Any(a => a.NormalizedAlias == normName)
-                )
-                .Select(f => new { f.Id, f.Name })
-                .FirstOrDefaultAsync(cancellationToken);
-
+            var matchedFoodItem = await FindFoodItemByNameAsync(
+                trimmedDisplayName,
+                cancellationToken
+            );
             if (matchedFoodItem is not null)
             {
                 foodItemId = matchedFoodItem.Id;
@@ -349,6 +344,10 @@ public sealed class ShoppingListService(
                     match.CustomUnitName = bucket.CustomUnitName;
                     match.Dimension = bucket.Dimension;
                     match.Notes = bucket.MergedNotes;
+                    if (request.CategoryOverride.HasValue)
+                    {
+                        match.CategoryOverride = request.CategoryOverride;
+                    }
 
                     await dbContext.SaveChangesAsync(cancellationToken);
                     var updatedExisting = await GetItemDtoByIdAsync(match.Id, cancellationToken);
@@ -391,6 +390,7 @@ public sealed class ShoppingListService(
                 request.Notes,
                 ShoppingConsolidator.MaxNotesLength
             ),
+            CategoryOverride = request.CategoryOverride,
             IsPantryStapleExcluded = false,
             IsChecked = false,
             SortOrder = maxSort + 1,
@@ -460,6 +460,7 @@ public sealed class ShoppingListService(
             request.Unit == MeasurementUnit.Custom ? request.CustomUnitName?.Trim() : null;
         item.Dimension = ShoppingConsolidator.GetDimension(request.Unit, request.Quantity);
         item.Notes = request.Notes?.Trim();
+        item.CategoryOverride = request.CategoryOverride;
         item.IsPantryStapleExcluded = request.IsPantryStapleExcluded;
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -796,7 +797,7 @@ public sealed class ShoppingListService(
         }
 
         var extraction = await ExtractMealPlanDataAsync(shoppingListId, request, cancellationToken);
-        return BuildPreviewDto(request, extraction);
+        return await BuildPreviewDtoAsync(request, extraction, cancellationToken);
     }
 
     public async Task<ShoppingListGenerationPreviewDto> PreviewGenerateFromNewListAsync(
@@ -808,7 +809,7 @@ public sealed class ShoppingListService(
         ValidateDateRange(request.StartDate, request.EndDate);
 
         var extraction = await ExtractMealPlanDataAsync(null, request, cancellationToken);
-        return BuildPreviewDto(request, extraction);
+        return await BuildPreviewDtoAsync(request, extraction, cancellationToken);
     }
 
     public async Task<ShoppingListGenerationResultDto> CreateAndGenerateFromMealPlanAsync(
@@ -838,19 +839,25 @@ public sealed class ShoppingListService(
         return result!;
     }
 
-    private static ShoppingListGenerationPreviewDto BuildPreviewDto(
+    private async Task<ShoppingListGenerationPreviewDto> BuildPreviewDtoAsync(
         GenerateFromMealPlanRequest request,
-        MealPlanExtractionResult extraction
+        MealPlanExtractionResult extraction,
+        CancellationToken cancellationToken
     )
     {
+        var categoryMap = await ResolveBucketCategoriesAsync(
+            extraction.ConsolidatedBuckets,
+            cancellationToken
+        );
+
         var activeCandidates = extraction
             .ConsolidatedBuckets.Where(b => !extraction.IsPantryStapleExcluded(b))
-            .Select(MapCandidateDto)
+            .Select(b => MapCandidateDto(b, categoryMap))
             .ToList();
 
         var excludedPantryCandidates = extraction
             .ConsolidatedBuckets.Where(extraction.IsPantryStapleExcluded)
-            .Select(MapCandidateDto)
+            .Select(b => MapCandidateDto(b, categoryMap))
             .ToList();
 
         return new ShoppingListGenerationPreviewDto(
@@ -927,6 +934,7 @@ public sealed class ShoppingListService(
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        var excludedKeys = BuildExcludedKeySet(request.ExcludeConsolidationKeys);
         var activeCount = 0;
         var excludedCount = 0;
         var bucketsToMerge = new List<(ConsolidatedShoppingBucket Bucket, bool IsExcluded)>(
@@ -936,6 +944,15 @@ public sealed class ShoppingListService(
         foreach (var bucket in extraction.ConsolidatedBuckets)
         {
             var isExcluded = extraction.IsPantryStapleExcluded(bucket);
+            if (
+                !isExcluded
+                && excludedKeys is not null
+                && excludedKeys.Contains(bucket.ConsolidationKey)
+            )
+            {
+                continue;
+            }
+
             if (isExcluded)
             {
                 excludedCount++;
@@ -1009,6 +1026,64 @@ public sealed class ShoppingListService(
         return result!;
     }
 
+    public async Task<ShoppingListGenerationPreviewDto?> PreviewAddRecipeIngredientsAsync(
+        Guid shoppingListId,
+        AddRecipeToShoppingListRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TargetServings is <= 0m)
+        {
+            throw new DomainValidationException("Target servings must be greater than zero.");
+        }
+
+        if (shoppingListId != Guid.Empty)
+        {
+            var listExists = await dbContext.ShoppingLists.AnyAsync(
+                l => l.Id == shoppingListId,
+                cancellationToken
+            );
+            if (!listExists)
+            {
+                return null;
+            }
+        }
+
+        var consolidated = await ExtractSingleRecipeBucketsAsync(request, cancellationToken);
+        var categoryMap = await ResolveBucketCategoriesAsync(consolidated, cancellationToken);
+
+        bool IsExcluded(ConsolidatedShoppingBucket b) =>
+            b.IsPantryStaple
+            && !(request.PromotePantryFoodItemIds?.Contains(b.FoodItemId ?? Guid.Empty) ?? false);
+
+        var activeCandidates = consolidated
+            .Where(b => !IsExcluded(b))
+            .Select(b => MapCandidateDto(b, categoryMap))
+            .ToList();
+
+        var excludedPantryCandidates = consolidated
+            .Where(IsExcluded)
+            .Select(b => MapCandidateDto(b, categoryMap))
+            .ToList();
+
+        var today = DateOnly.FromDateTime(
+            (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime
+        );
+        return new ShoppingListGenerationPreviewDto(
+            today,
+            today,
+            1,
+            1,
+            0,
+            0,
+            [],
+            activeCandidates,
+            excludedPantryCandidates
+        );
+    }
+
     public async Task<ShoppingListGenerationResultDto?> AddRecipeIngredientsAsync(
         Guid shoppingListId,
         AddRecipeToShoppingListRequest request,
@@ -1031,38 +1106,8 @@ public sealed class ShoppingListService(
             return null;
         }
 
-        var recipe = await dbContext
-            .Recipes.AsNoTracking()
-            .Include(r => r.Ingredients)
-                .ThenInclude(i => i.FoodItem)
-            .FirstOrDefaultAsync(r => r.Id == request.RecipeId, cancellationToken);
-
-        if (recipe is null)
-        {
-            throw new DomainValidationException("Referenced recipe not found.");
-        }
-
-        var targetServings = request.TargetServings ?? recipe.BaseServings;
-        var scale = recipe.BaseServings > 0m ? targetServings / recipe.BaseServings : 1m;
-
-        var allInputs = new List<ConsolidatableIngredientInput>();
-        var visitedRecipes = new HashSet<Guid> { recipe.Id };
-
-        await CollectRecipeInputsAsync(
-            recipe,
-            scale,
-            request.IncludeSubRecipes,
-            request.IncludeOptionalIngredients,
-            recipe.Title,
-            null,
-            null,
-            ShoppingListSourceKind.SingleRecipe,
-            visitedRecipes,
-            allInputs,
-            cancellationToken
-        );
-
-        var consolidated = ShoppingConsolidator.Consolidate(allInputs);
+        var consolidated = await ExtractSingleRecipeBucketsAsync(request, cancellationToken);
+        var excludedKeys = BuildExcludedKeySet(request.ExcludeConsolidationKeys);
         var activeCount = 0;
         var excludedCount = 0;
         var bucketsToMerge = new List<(ConsolidatedShoppingBucket Bucket, bool IsExcluded)>(
@@ -1077,6 +1122,15 @@ public sealed class ShoppingListService(
                     request.PromotePantryFoodItemIds?.Contains(bucket.FoodItemId ?? Guid.Empty)
                     ?? false
                 );
+
+            if (
+                !isExcluded
+                && excludedKeys is not null
+                && excludedKeys.Contains(bucket.ConsolidationKey)
+            )
+            {
+                continue;
+            }
 
             if (isExcluded)
             {
@@ -1110,6 +1164,172 @@ public sealed class ShoppingListService(
             activeCount,
             excludedCount
         );
+    }
+
+    public async Task<IReadOnlyList<FrequentShoppingItemDto>> GetFrequentItemsAsync(
+        int limit = 12,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var safeLimit = Math.Clamp(limit, 1, 30);
+
+        var rows = await dbContext
+            .ShoppingListItems.AsNoTracking()
+            .Where(i =>
+                !i.IsPantryStapleExcluded && (i.FoodItem == null || !i.FoodItem.IsPantryStaple)
+            )
+            .Select(i => new
+            {
+                i.FoodItemId,
+                FoodItemName = i.FoodItem != null ? i.FoodItem.Name : null,
+                FoodItemCategory = i.FoodItem != null ? (FoodCategory?)i.FoodItem.Category : null,
+                i.DisplayName,
+                i.CategoryOverride,
+                IsManual = !i.Sources.Any(),
+                i.CreatedAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        return rows.GroupBy(
+                r =>
+                    r.FoodItemId.HasValue
+                        ? $"fi:{r.FoodItemId.Value:N}"
+                        : $"name:{r.DisplayName.Trim().ToLowerInvariant()}",
+                StringComparer.OrdinalIgnoreCase
+            )
+            .Select(g =>
+            {
+                var latest = g.OrderByDescending(x => x.IsManual)
+                    .ThenByDescending(x => x.CreatedAt)
+                    .First();
+                var name = latest.FoodItemName ?? latest.DisplayName.Trim();
+                var category =
+                    latest.CategoryOverride
+                    ?? latest.FoodItemCategory
+                    ?? FoodCategoryClassifier.Classify(name);
+                var score = g.Sum(x => x.IsManual ? 2 : 1);
+                return new
+                {
+                    Dto = new FrequentShoppingItemDto(latest.FoodItemId, name, category, g.Count()),
+                    Score = score,
+                    HasManual = g.Any(x => x.IsManual),
+                    LatestCreated = g.Max(x => x.CreatedAt),
+                };
+            })
+            .Where(x => x.HasManual || x.Dto.OccurrenceCount >= 2)
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => x.LatestCreated)
+            .ThenBy(x => x.Dto.DisplayName)
+            .Take(safeLimit)
+            .Select(x => x.Dto)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<RecentPurchasedFoodDto>> GetRecentPurchasedFoodItemsAsync(
+        int limit = 12,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var safeLimit = Math.Clamp(limit, 1, 30);
+
+        var checkedRows = await dbContext
+            .ShoppingListItems.AsNoTracking()
+            .Where(i =>
+                i.IsChecked
+                && i.FoodItemId.HasValue
+                && i.FoodItem != null
+                && !i.FoodItem.IsPantryStaple
+            )
+            .OrderByDescending(i => i.ModifiedAt)
+            .Select(i => new
+            {
+                FoodItemId = i.FoodItemId!.Value,
+                Name = i.FoodItem!.Name,
+                LastSeenAt = i.ModifiedAt,
+            })
+            .Take(120)
+            .ToListAsync(cancellationToken);
+
+        var sourceRows = checkedRows;
+        if (sourceRows.Count == 0)
+        {
+            sourceRows = await dbContext
+                .ShoppingListItems.AsNoTracking()
+                .Where(i =>
+                    i.FoodItemId.HasValue && i.FoodItem != null && !i.FoodItem.IsPantryStaple
+                )
+                .OrderByDescending(i => i.ModifiedAt)
+                .Select(i => new
+                {
+                    FoodItemId = i.FoodItemId!.Value,
+                    Name = i.FoodItem!.Name,
+                    LastSeenAt = i.ModifiedAt,
+                })
+                .Take(120)
+                .ToListAsync(cancellationToken);
+        }
+
+        return sourceRows
+            .GroupBy(x => x.FoodItemId)
+            .Select(g =>
+            {
+                var latest = g.OrderByDescending(x => x.LastSeenAt).First();
+                return new RecentPurchasedFoodDto(
+                    latest.FoodItemId,
+                    latest.Name,
+                    latest.LastSeenAt
+                );
+            })
+            .OrderByDescending(x => x.LastSeenAt)
+            .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(safeLimit)
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<ConsolidatedShoppingBucket>> ExtractSingleRecipeBucketsAsync(
+        AddRecipeToShoppingListRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var recipe = await dbContext
+            .Recipes.AsNoTracking()
+            .Include(r => r.Ingredients)
+                .ThenInclude(i => i.FoodItem)
+            .FirstOrDefaultAsync(r => r.Id == request.RecipeId, cancellationToken);
+
+        if (recipe is null)
+        {
+            throw new DomainValidationException("Referenced recipe not found.");
+        }
+
+        var targetServings = request.TargetServings ?? recipe.BaseServings;
+        var scale = recipe.BaseServings > 0m ? targetServings / recipe.BaseServings : 1m;
+
+        var allInputs = new List<ConsolidatableIngredientInput>();
+        var visitedRecipes = new HashSet<Guid> { recipe.Id };
+        var foodFamilyLookup = await LoadFoodHierarchyLookupAsync(cancellationToken);
+
+        await CollectRecipeInputsAsync(
+            recipe,
+            scale,
+            request.IncludeSubRecipes,
+            request.IncludeOptionalIngredients,
+            recipe.Title,
+            null,
+            null,
+            ShoppingListSourceKind.SingleRecipe,
+            visitedRecipes,
+            allInputs,
+            foodFamilyLookup,
+            cancellationToken
+        );
+
+        return ShoppingConsolidator.Consolidate(allInputs);
     }
 
     private static void ValidateDateRange(DateOnly startDate, DateOnly endDate)
@@ -1226,6 +1446,7 @@ public sealed class ShoppingListService(
 
         var allInputs = new List<ConsolidatableIngredientInput>();
         var recipeIds = entriesToProcess.Select(e => e.RecipeId!.Value).Distinct().ToList();
+        var foodFamilyLookup = await LoadFoodHierarchyLookupAsync(cancellationToken);
 
         var recipesMap = await dbContext
             .Recipes.AsNoTracking()
@@ -1262,6 +1483,7 @@ public sealed class ShoppingListService(
                 ShoppingListSourceKind.MealPlanEntry,
                 visited,
                 allInputs,
+                foodFamilyLookup,
                 cancellationToken
             );
         }
@@ -1284,6 +1506,65 @@ public sealed class ShoppingListService(
         );
     }
 
+    private sealed record FoodHierarchyNode(
+        Guid Id,
+        string Name,
+        bool IsPantryStaple,
+        Guid? ParentFoodItemId
+    );
+
+    private async Task<Dictionary<Guid, FoodHierarchyNode>> LoadFoodHierarchyLookupAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        var hasParents = await dbContext
+            .FoodItems.AsNoTracking()
+            .AnyAsync(f => f.ParentFoodItemId != null, cancellationToken);
+        if (!hasParents)
+        {
+            return [];
+        }
+
+        return await dbContext
+            .FoodItems.AsNoTracking()
+            .Select(f => new FoodHierarchyNode(f.Id, f.Name, f.IsPantryStaple, f.ParentFoodItemId))
+            .ToDictionaryAsync(f => f.Id, cancellationToken);
+    }
+
+    private static (Guid Id, string Name, bool IsPantryStaple, string? ChildNote) ResolveRootFood(
+        Guid foodItemId,
+        string currentName,
+        bool currentIsPantryStaple,
+        IReadOnlyDictionary<Guid, FoodHierarchyNode> hierarchy
+    )
+    {
+        if (hierarchy.Count == 0 || !hierarchy.TryGetValue(foodItemId, out var node))
+        {
+            return (foodItemId, currentName, currentIsPantryStaple, null);
+        }
+
+        if (!node.ParentFoodItemId.HasValue)
+        {
+            return (foodItemId, currentName, currentIsPantryStaple, null);
+        }
+
+        var originalChildName = node.Name;
+        var visited = new HashSet<Guid> { node.Id };
+        var cursor = node;
+        while (
+            cursor.ParentFoodItemId.HasValue
+            && hierarchy.TryGetValue(cursor.ParentFoodItemId.Value, out var parent)
+            && visited.Add(parent.Id)
+        )
+        {
+            cursor = parent;
+        }
+
+        return cursor.Id == foodItemId
+            ? (foodItemId, currentName, currentIsPantryStaple, null)
+            : (cursor.Id, cursor.Name, cursor.IsPantryStaple, originalChildName);
+    }
+
     private async Task CollectRecipeInputsAsync(
         Recipe recipe,
         decimal scaleFactor,
@@ -1295,6 +1576,7 @@ public sealed class ShoppingListService(
         ShoppingListSourceKind sourceKind,
         HashSet<Guid> visitedRecipes,
         List<ConsolidatableIngredientInput> targetInputs,
+        IReadOnlyDictionary<Guid, FoodHierarchyNode> foodFamilyLookup,
         CancellationToken cancellationToken
     )
     {
@@ -1360,6 +1642,7 @@ public sealed class ShoppingListService(
                             sourceKind,
                             visitedRecipes,
                             targetInputs,
+                            foodFamilyLookup,
                             cancellationToken
                         );
                     }
@@ -1376,26 +1659,38 @@ public sealed class ShoppingListService(
 
             if (foodItemId is null && !isUnresolvedRecipeReference)
             {
-                var normName = ing.DisplayName.Trim().ToLowerInvariant();
-                var matched = await dbContext
-                    .FoodItems.AsNoTracking()
-                    .Where(f =>
-                        f.NormalizedName == normName
-                        || f.Aliases.Any(a => a.NormalizedAlias == normName)
-                    )
-                    .Select(f => new
-                    {
-                        f.Id,
-                        f.Name,
-                        f.IsPantryStaple,
-                    })
-                    .FirstOrDefaultAsync(cancellationToken);
-
+                var matched = await FindFoodItemByNameAsync(ing.DisplayName, cancellationToken);
                 if (matched is not null)
                 {
                     foodItemId = matched.Id;
                     foodItemName = matched.Name;
                     isPantryStaple = matched.IsPantryStaple;
+                }
+            }
+
+            var effectiveNotes = ing.PreparationNote;
+            if (foodItemId.HasValue && !isUnresolvedRecipeReference)
+            {
+                var (rootId, rootName, rootStaple, childNote) = ResolveRootFood(
+                    foodItemId.Value,
+                    foodItemName ?? ing.DisplayName,
+                    isPantryStaple,
+                    foodFamilyLookup
+                );
+                if (rootId != foodItemId.Value)
+                {
+                    foodItemId = rootId;
+                    foodItemName = rootName;
+                    isPantryStaple = rootStaple;
+                    if (
+                        !string.IsNullOrWhiteSpace(childNote)
+                        && !string.Equals(childNote, rootName, StringComparison.OrdinalIgnoreCase)
+                    )
+                    {
+                        effectiveNotes = string.IsNullOrWhiteSpace(effectiveNotes)
+                            ? childNote
+                            : $"{effectiveNotes}; {childNote}";
+                    }
                 }
             }
 
@@ -1416,7 +1711,7 @@ public sealed class ShoppingListService(
                     maxQty,
                     measurement.Unit,
                     measurement.CustomUnitName,
-                    ing.PreparationNote,
+                    effectiveNotes,
                     sourceKind,
                     mealPlanEntryId,
                     recipe.Id,
@@ -1667,12 +1962,125 @@ public sealed class ShoppingListService(
             sources,
             i.CreatedAt,
             i.ModifiedAt,
-            i.FoodItem?.Category
-                ?? FoodCategoryClassifier.Classify(i.FoodItem?.Name ?? i.DisplayName)
+            i.CategoryOverride
+                ?? i.FoodItem?.Category
+                ?? FoodCategoryClassifier.Classify(i.FoodItem?.Name ?? i.DisplayName),
+            i.CategoryOverride
         );
     }
 
-    private static ShoppingListCandidateItemDto MapCandidateDto(ConsolidatedShoppingBucket b)
+    private static HashSet<string>? BuildExcludedKeySet(IReadOnlyList<string>? keys)
+    {
+        if (keys is null || keys.Count == 0)
+        {
+            return null;
+        }
+
+        var set = keys.Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return set.Count > 0 ? set : null;
+    }
+
+    private sealed record MatchedFoodItemSummary(
+        Guid Id,
+        string Name,
+        string NormalizedName,
+        bool IsPantryStaple
+    );
+
+    private async Task<MatchedFoodItemSummary?> FindFoodItemByNameAsync(
+        string rawName,
+        CancellationToken cancellationToken
+    )
+    {
+        var trimmed = rawName?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return null;
+        }
+
+        var norm = trimmed.ToLowerInvariant();
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { norm };
+
+        var lookupNorm = RecipeUnitAndSectionHelpers.NormalizeLookupKey(norm);
+        if (!string.IsNullOrWhiteSpace(lookupNorm))
+        {
+            candidates.Add(lookupNorm);
+            var words = lookupNorm.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length > 0)
+            {
+                words[^1] = RecipeUnitAndSectionHelpers.Singularize(words[^1]);
+                var singularPhrase = string.Join(' ', words);
+                if (!string.IsNullOrWhiteSpace(singularPhrase))
+                {
+                    candidates.Add(singularPhrase);
+                }
+            }
+        }
+
+        var normWords = norm.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (normWords.Length > 0)
+        {
+            normWords[^1] = RecipeUnitAndSectionHelpers.Singularize(normWords[^1]);
+            var singularDirect = string.Join(' ', normWords);
+            if (!string.IsNullOrWhiteSpace(singularDirect))
+            {
+                candidates.Add(singularDirect);
+            }
+        }
+
+        var candidateList = candidates.ToList();
+        var matches = await dbContext
+            .FoodItems.AsNoTracking()
+            .Where(f =>
+                candidateList.Contains(f.NormalizedName)
+                || f.Aliases.Any(a => candidateList.Contains(a.NormalizedAlias))
+            )
+            .Select(f => new MatchedFoodItemSummary(
+                f.Id,
+                f.Name,
+                f.NormalizedName,
+                f.IsPantryStaple
+            ))
+            .ToListAsync(cancellationToken);
+
+        if (matches.Count == 0)
+        {
+            return null;
+        }
+
+        return matches.FirstOrDefault(m =>
+                string.Equals(m.NormalizedName, norm, StringComparison.OrdinalIgnoreCase)
+            ) ?? matches[0];
+    }
+
+    private async Task<Dictionary<Guid, FoodCategory>> ResolveBucketCategoriesAsync(
+        IEnumerable<ConsolidatedShoppingBucket> buckets,
+        CancellationToken cancellationToken
+    )
+    {
+        var ids = buckets
+            .Where(b => b.FoodItemId.HasValue)
+            .Select(b => b.FoodItemId!.Value)
+            .Distinct()
+            .ToList();
+
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await dbContext
+            .FoodItems.AsNoTracking()
+            .Where(f => ids.Contains(f.Id) && f.Category.HasValue)
+            .ToDictionaryAsync(f => f.Id, f => f.Category!.Value, cancellationToken);
+    }
+
+    private static ShoppingListCandidateItemDto MapCandidateDto(
+        ConsolidatedShoppingBucket b,
+        IReadOnlyDictionary<Guid, FoodCategory> categoryMap
+    )
     {
         var formatted = CulinaryMath.ScaleAndConvert(
             b.Quantity,
@@ -1684,6 +2092,10 @@ public sealed class ShoppingListService(
         );
 
         var labels = b.Sources.Select(s => s.SourceLabel).Distinct().ToList();
+        var category =
+            b.FoodItemId.HasValue && categoryMap.TryGetValue(b.FoodItemId.Value, out var cat)
+                ? cat
+                : FoodCategoryClassifier.Classify(b.DisplayName);
 
         return new ShoppingListCandidateItemDto(
             b.FoodItemId,
@@ -1697,7 +2109,9 @@ public sealed class ShoppingListService(
             formatted.FormattedAmount,
             b.Dimension,
             b.MergedNotes,
-            labels
+            labels,
+            b.ConsolidationKey,
+            category
         );
     }
 

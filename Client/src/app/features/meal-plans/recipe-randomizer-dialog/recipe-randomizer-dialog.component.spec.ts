@@ -7,6 +7,7 @@ import { MealPlanEntryDto } from '../../../core/models/meal-plan.models';
 import { RecipeDetailDto } from '../../../core/models/recipe.models';
 import { MealPlanService } from '../../../core/services/meal-plan/meal-plan.service';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import {
   RecipeRandomizerDialogComponent,
   RecipeRandomizerDialogData,
@@ -155,10 +156,32 @@ describe('RecipeRandomizerDialogComponent', () => {
     createEntry: vi.fn(),
   };
 
+  const mockTaxonomyService = {
+    getCollections: vi.fn(),
+    getTags: vi.fn(),
+  };
+
   async function setupComponent(initialDeck: RecipeDetailDto[] = [recipeOne, recipeTwo]) {
     mockRecipeService.getRandomRecipes.mockReturnValue(of(initialDeck));
     mockMealPlanService.createEntry.mockReturnValue(
       of({ id: 'entry-1', displayTitle: 'Smoky Chili' } as MealPlanEntryDto),
+    );
+    mockTaxonomyService.getCollections.mockReturnValue(
+      of([
+        {
+          id: 'col-1',
+          name: 'Weeknight Dinners',
+          slug: 'weeknight-dinners',
+          description: null,
+          sortOrder: 0,
+          isPinned: true,
+          isSystemSeeded: false,
+          recipeCount: 4,
+        },
+      ]),
+    );
+    mockTaxonomyService.getTags.mockReturnValue(
+      of([{ id: 'tag-1', name: 'Vegetarian', slug: 'vegetarian', category: 'Dietary' }]),
     );
 
     await TestBed.configureTestingModule({
@@ -170,6 +193,7 @@ describe('RecipeRandomizerDialogComponent', () => {
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: RecipeService, useValue: mockRecipeService },
         { provide: MealPlanService, useValue: mockMealPlanService },
+        { provide: TaxonomyService, useValue: mockTaxonomyService },
       ],
     }).compileComponents();
 
@@ -182,6 +206,8 @@ describe('RecipeRandomizerDialogComponent', () => {
     vi.clearAllMocks();
     mockRecipeService.getRandomRecipes.mockReset();
     mockMealPlanService.createEntry.mockReset();
+    mockTaxonomyService.getCollections.mockReset();
+    mockTaxonomyService.getTags.mockReset();
   });
 
   it('loads random recipes on init and renders image, shortened description, ingredients, and steps', async () => {
@@ -287,6 +313,7 @@ describe('RecipeRandomizerDialogComponent', () => {
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: RecipeService, useValue: mockRecipeService },
         { provide: MealPlanService, useValue: mockMealPlanService },
+        { provide: TaxonomyService, useValue: mockTaxonomyService },
       ],
     }).compileComponents();
 
@@ -487,6 +514,7 @@ describe('RecipeRandomizerDialogComponent', () => {
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: RecipeService, useValue: mockRecipeService },
         { provide: MealPlanService, useValue: mockMealPlanService },
+        { provide: TaxonomyService, useValue: mockTaxonomyService },
       ],
     }).compileComponents();
 
@@ -638,5 +666,29 @@ describe('RecipeRandomizerDialogComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('[data-testid="randomizer-taxonomy-row"]')).toBeNull();
+  });
+
+  it('toggles filter panel and applies collection, time, never-cooked, and forgotten filters on reload', async () => {
+    await setupComponent();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="randomizer-filters-panel"]')).toBeNull();
+    (el.querySelector('[data-testid="randomizer-filters-toggle"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="randomizer-filters-panel"]')).toBeTruthy();
+
+    component['filterCollectionId'].set('col-1');
+    component['filterMaxActiveTimeMinutes'].set(25);
+    component['filterNeverCookedOnly'].set(true);
+    component['applyFilterAndReload']();
+    fixture.detectChanges();
+
+    expect(mockRecipeService.getRandomRecipes).toHaveBeenLastCalledWith({
+      count: 10,
+      collectionId: 'col-1',
+      maxActiveTimeMinutes: 25,
+      neverCookedOnly: true,
+    });
   });
 });

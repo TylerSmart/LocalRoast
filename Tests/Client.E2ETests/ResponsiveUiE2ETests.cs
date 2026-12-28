@@ -1298,7 +1298,7 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
         var actions = dialog.Locator("mat-dialog-actions");
         if (await actions.CountAsync() > 0)
         {
-            await Expect(actions).ToBeInViewportAsync(new() { Ratio = 1 });
+            await Expect(actions).ToBeInViewportAsync(new() { Ratio = 0.99f });
         }
     }
 

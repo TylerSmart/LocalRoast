@@ -528,4 +528,16 @@ describe('culinary-math', () => {
       ).toBe('+01:05');
     });
   });
+
+  describe('scaleYieldDisplay', () => {
+    it('scales cookie, loaf, and range counts while preserving container dimensions', async () => {
+      const { scaleYieldDisplay } = await import('./culinary-math');
+      expect(scaleYieldDisplay('Makes 12 cookies', 2)).toBe('Makes 24 cookies');
+      expect(scaleYieldDisplay('2 loaves', 0.5)).toBe('1 loaf');
+      expect(scaleYieldDisplay('2 (9-inch) loaves', 0.5)).toBe('1 (9-inch) loaves');
+      expect(scaleYieldDisplay('12–16 brownies', 1.5)).toBe('18–24 brownies');
+      expect(scaleYieldDisplay('Serves 4', 1)).toBe('Serves 4');
+      expect(scaleYieldDisplay(null, 2)).toBeNull();
+    });
+  });
 });

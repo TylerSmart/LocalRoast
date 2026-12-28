@@ -202,6 +202,13 @@
       height: 16px;
     }
   }
+
+  .collection-pin-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+    color: var(--mat-sys-primary);
+  }
 }
 
 /* Filter Card */
@@ -255,7 +262,8 @@
 }
 
 .filter-toggle-btn,
-.manage-tags-toggle-btn {
+.manage-tags-toggle-btn,
+.bulk-select-toggle-btn {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -271,6 +279,99 @@
     color: var(--mat-sys-on-secondary-container);
     border-color: var(--mat-sys-primary);
     font-weight: 600;
+  }
+}
+
+.cookbook-sort-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cookbook-sort-field {
+  width: 175px;
+
+  ::ng-deep .mat-mdc-form-field-subscript-wrapper {
+    display: none;
+  }
+}
+
+.sort-direction-btn {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  mat-icon {
+    margin: 0;
+  }
+
+  ::ng-deep .mdc-button__label {
+    display: none;
+  }
+}
+
+.bulk-org-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.65rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--mat-sys-primary);
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-primary-container) 45%,
+    var(--mat-sys-surface)
+  );
+
+  .bulk-org-left,
+  .bulk-org-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .bulk-org-count {
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+}
+
+.card-select-overlay {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 3;
+  background-color: color-mix(in srgb, var(--mat-sys-surface) 92%, transparent);
+  border-radius: 8px;
+  padding: 0.1rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.recipe-card.is-selected {
+  border-color: var(--mat-sys-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mat-sys-primary) 35%, transparent) !important;
+}
+
+.clickable-badge-chip {
+  position: relative;
+  z-index: 2;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: filter 0.15s ease;
+
+  &:hover {
+    filter: brightness(0.92);
   }
 }
 
@@ -997,10 +1098,19 @@
     width: 100%;
 
     .filter-toggle-btn,
-    .manage-tags-toggle-btn {
+    .manage-tags-toggle-btn,
+    .bulk-select-toggle-btn {
       flex: 1 1 auto;
       min-height: 44px;
       height: auto;
+    }
+
+    .cookbook-sort-controls {
+      width: 100%;
+      .cookbook-sort-field {
+        flex: 1 1 auto;
+        width: auto;
+      }
     }
   }
 

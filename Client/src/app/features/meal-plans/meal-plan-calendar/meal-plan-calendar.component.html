@@ -104,7 +104,7 @@
         <span>Add Meal</span>
       </button>
 
-      @if (viewMode() === 'week') {
+      @if (viewMode() !== 'month') {
         <button
           type="button"
           mat-icon-button
@@ -128,7 +128,7 @@
             <span>Templates</span>
           </button>
 
-          @if (totalWeekMealsCount() > 0) {
+          @if (viewMode() === 'week' && totalWeekMealsCount() > 0) {
             <mat-divider></mat-divider>
             <button
               mat-menu-item
@@ -145,6 +145,82 @@
       }
     </div>
   </header>
+
+  @if (!isLoading() && viewMode() !== 'month') {
+    @if (showPrepTonightBanner() && prepCuesData()) {
+      <section
+        class="plan-alert-banner is-prep"
+        data-testid="prep-tonight-banner"
+        aria-label="Prep tonight reminders"
+      >
+        <div class="banner-main">
+          <mat-icon class="banner-icon">schedule</mat-icon>
+          <div class="banner-copy">
+            <strong>Prep tonight for {{ prepCuesData()!.targetDate }}</strong>
+            <div class="prep-cue-chips">
+              @for (item of prepCuesData()!.items; track item.mealPlanEntryId) {
+                <a
+                  [routerLink]="['/recipes', item.recipeId]"
+                  class="prep-cue-chip"
+                  data-testid="prep-cue-chip"
+                >
+                  <span class="cue-recipe">{{ item.recipeTitle }}:</span>
+                  <span>{{ item.cues.join(' · ') }}</span>
+                </a>
+              }
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          mat-button
+          data-testid="dismiss-prep-banner-btn"
+          (click)="dismissPrepBanner()"
+        >
+          Dismiss
+        </button>
+      </section>
+    }
+
+    @if (carryoverOnDeckEntries().length > 0) {
+      <section
+        class="plan-alert-banner is-carryover"
+        data-testid="ondeck-carryover-banner"
+        aria-label="Carryover on-deck meals"
+      >
+        <div class="banner-main">
+          <mat-icon class="banner-icon">move_down</mat-icon>
+          <div class="banner-copy">
+            <strong
+              >{{ carryoverOnDeckEntries().length }} On-Deck meal(s) left from prior weeks</strong
+            >
+            <span class="banner-subtext">
+              @for (
+                entry of carryoverOnDeckEntries().slice(0, 3);
+                track entry.id;
+                let isLast = $last
+              ) {
+                {{ entry.displayTitle }}{{ isLast ? '' : ', ' }}
+              }
+              @if (carryoverOnDeckEntries().length > 3) {
+                +{{ carryoverOnDeckEntries().length - 3 }} more
+              }
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          mat-stroked-button
+          color="primary"
+          data-testid="rollover-ondeck-btn"
+          (click)="rolloverCarryoverOnDeck()"
+        >
+          <mat-icon>redo</mat-icon>
+          <span>Roll Over to This Week</span>
+        </button>
+      </section>
+    }
+  }
 
   <!-- Loading State -->
   @if (isLoading()) {
@@ -227,6 +303,10 @@
                                   <span>Log a Cook</span>
                                 </button>
                               }
+                              <button mat-menu-item (click)="openQuickScheduleDialog(entry)">
+                                <mat-icon>calendar_add_on</mat-icon>
+                                <span>Schedule Day & Slot...</span>
+                              </button>
                               <button mat-menu-item (click)="cookTonight(entry)">
                                 <mat-icon>dinner_dining</mat-icon>
                                 <span>Cook Tonight (Dinner)</span>
@@ -256,18 +336,31 @@
                           }
                         </div>
 
-                        <!-- 1-Tap Cook Tonight Button on On-Deck card -->
-                        <button
-                          type="button"
-                          mat-stroked-button
-                          color="primary"
-                          class="cook-tonight-btn"
-                          (click)="cookTonight(entry)"
-                          aria-label="Schedule for tonight's dinner"
-                        >
-                          <mat-icon>local_fire_department</mat-icon>
-                          <span>Cook Tonight</span>
-                        </button>
+                        <!-- 1-Tap Cook Tonight & 2-Tap Quick Schedule CTAs -->
+                        <div class="ondeck-card-cta-row">
+                          <button
+                            type="button"
+                            mat-stroked-button
+                            color="primary"
+                            class="cook-tonight-btn"
+                            (click)="cookTonight(entry)"
+                            aria-label="Schedule for tonight's dinner"
+                          >
+                            <mat-icon>local_fire_department</mat-icon>
+                            <span>Cook Tonight</span>
+                          </button>
+                          <button
+                            type="button"
+                            mat-stroked-button
+                            class="quick-schedule-btn"
+                            data-testid="quick-schedule-btn"
+                            (click)="openQuickScheduleDialog(entry)"
+                            aria-label="Quick schedule day and slot"
+                          >
+                            <mat-icon>calendar_add_on</mat-icon>
+                            <span>Schedule...</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   }
@@ -325,15 +418,39 @@
                     >
                       <div class="slot-bucket-header">
                         <span class="slot-label">{{ slot.shortLabel }}</span>
-                        <button
-                          type="button"
-                          mat-icon-button
-                          class="slot-add-btn compact-icon-btn"
-                          (click)="openAddEntryDialog({ date: day.date, slot: slot.value })"
-                          [attr.aria-label]="'Add to ' + header.dayShort + ' ' + slot.label"
-                        >
-                          <mat-icon>add</mat-icon>
-                        </button>
+                        <div class="slot-header-actions">
+                          @if (getCookableSlotEntries(slotEntries).length >= 2) {
+                            <button
+                              type="button"
+                              mat-button
+                              class="cook-all-slot-btn"
+                              data-testid="cook-all-slot-btn"
+                              (click)="startCookingSlot(slotEntries)"
+                              [attr.aria-label]="
+                                'Cook all ' +
+                                getCookableSlotEntries(slotEntries).length +
+                                ' dishes in ' +
+                                header.dayShort +
+                                ' ' +
+                                slot.label
+                              "
+                            >
+                              <mat-icon>skillet</mat-icon>
+                              <span
+                                >Cook All ({{ getCookableSlotEntries(slotEntries).length }})</span
+                              >
+                            </button>
+                          }
+                          <button
+                            type="button"
+                            mat-icon-button
+                            class="slot-add-btn compact-icon-btn"
+                            (click)="openAddEntryDialog({ date: day.date, slot: slot.value })"
+                            [attr.aria-label]="'Add to ' + header.dayShort + ' ' + slot.label"
+                          >
+                            <mat-icon>add</mat-icon>
+                          </button>
+                        </div>
                       </div>
 
                       <div class="slot-items">
@@ -345,9 +462,17 @@
                             (cdkDragStarted)="onDragStarted($event)"
                             (cdkDragEnded)="onDragEnded()"
                             class="meal-entry-card"
+                            [class.is-completed]="!!entry.completedAt"
                           >
                             <div class="meal-card-content">
                               <div class="meal-title-row">
+                                @if (entry.completedAt) {
+                                  <mat-icon
+                                    class="meal-complete-icon"
+                                    data-testid="meal-completed-icon"
+                                    >check_circle</mat-icon
+                                  >
+                                }
                                 @if (entry.recipe) {
                                   <a
                                     [routerLink]="['/recipes', entry.recipe.id]"
@@ -379,13 +504,35 @@
                                         <span>Log a Cook</span>
                                       </button>
                                     }
+                                    <button
+                                      mat-menu-item
+                                      data-testid="toggle-complete-menu-item"
+                                      (click)="toggleEntryCompleted(entry)"
+                                    >
+                                      <mat-icon>{{
+                                        entry.completedAt ? 'undo' : 'check_circle'
+                                      }}</mat-icon>
+                                      <span>{{
+                                        entry.completedAt ? 'Mark Incomplete' : 'Mark Completed'
+                                      }}</span>
+                                    </button>
                                     <button mat-menu-item (click)="editEntry(entry)">
                                       <mat-icon>edit</mat-icon>
                                       <span>Edit Meal</span>
                                     </button>
+                                    @if (!entry.isLeftovers) {
+                                      <button
+                                        mat-menu-item
+                                        data-testid="quick-leftovers-next-day-btn"
+                                        (click)="quickScheduleLeftoversNextDay(entry)"
+                                      >
+                                        <mat-icon>lunch_dining</mat-icon>
+                                        <span>Leftovers Next Day (+Lunch)</span>
+                                      </button>
+                                    }
                                     <button mat-menu-item (click)="scheduleLeftoversFrom(entry)">
                                       <mat-icon>takeout_dining</mat-icon>
-                                      <span>Schedule Leftovers (+1 Day)</span>
+                                      <span>Schedule Leftovers...</span>
                                     </button>
                                     <button mat-menu-item (click)="moveToOnDeck(entry)">
                                       <mat-icon>view_sidebar</mat-icon>
@@ -404,6 +551,25 @@
                               </div>
 
                               <div class="meal-badges-row">
+                                <button
+                                  type="button"
+                                  mat-icon-button
+                                  class="compact-icon-btn meal-complete-btn"
+                                  data-testid="toggle-meal-complete-btn"
+                                  (click)="toggleEntryCompleted(entry)"
+                                  [attr.aria-label]="
+                                    entry.completedAt
+                                      ? 'Mark meal incomplete'
+                                      : 'Mark meal completed'
+                                  "
+                                  [matTooltip]="
+                                    entry.completedAt ? 'Mark incomplete' : 'Mark cooked / complete'
+                                  "
+                                >
+                                  <mat-icon>{{
+                                    entry.completedAt ? 'check_circle' : 'radio_button_unchecked'
+                                  }}</mat-icon>
+                                </button>
                                 @if (header.isToday && entry.recipe?.id && !entry.isLeftovers) {
                                   <button
                                     type="button"
@@ -420,6 +586,14 @@
                                 @if (entry.entryType === 'Recipe' && entry.targetServings) {
                                   <span class="badge servings-badge"
                                     >{{ entry.targetServings }} srv</span
+                                  >
+                                }
+                                @let leftoverHint = getLeftoverPortionsLabel(entry);
+                                @if (leftoverHint) {
+                                  <span
+                                    class="badge batch-badge"
+                                    data-testid="leftover-portions-badge"
+                                    >{{ leftoverHint }}</span
                                   >
                                 }
                                 @if (entry.isLeftovers) {
@@ -526,6 +700,10 @@
                                   <span>Log a Cook</span>
                                 </button>
                               }
+                              <button mat-menu-item (click)="openQuickScheduleDialog(entry)">
+                                <mat-icon>calendar_add_on</mat-icon>
+                                <span>Schedule Day & Slot...</span>
+                              </button>
                               <button mat-menu-item (click)="cookTonight(entry)">
                                 <mat-icon>dinner_dining</mat-icon>
                                 <span>Cook Tonight (Dinner)</span>
@@ -555,17 +733,30 @@
                           }
                         </div>
 
-                        <button
-                          type="button"
-                          mat-stroked-button
-                          color="primary"
-                          class="cook-tonight-btn"
-                          (click)="cookTonight(entry)"
-                          aria-label="Schedule for tonight's dinner"
-                        >
-                          <mat-icon>local_fire_department</mat-icon>
-                          <span>Cook Tonight</span>
-                        </button>
+                        <div class="ondeck-card-cta-row">
+                          <button
+                            type="button"
+                            mat-stroked-button
+                            color="primary"
+                            class="cook-tonight-btn"
+                            (click)="cookTonight(entry)"
+                            aria-label="Schedule for tonight's dinner"
+                          >
+                            <mat-icon>local_fire_department</mat-icon>
+                            <span>Cook Tonight</span>
+                          </button>
+                          <button
+                            type="button"
+                            mat-stroked-button
+                            class="quick-schedule-btn"
+                            data-testid="quick-schedule-btn"
+                            (click)="openQuickScheduleDialog(entry)"
+                            aria-label="Quick schedule day and slot"
+                          >
+                            <mat-icon>calendar_add_on</mat-icon>
+                            <span>Schedule...</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   }

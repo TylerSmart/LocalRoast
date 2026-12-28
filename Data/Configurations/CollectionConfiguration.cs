@@ -21,6 +21,7 @@ public sealed class CollectionConfiguration : IEntityTypeConfiguration<Collectio
         builder.HasIndex(c => c.Slug).IsUnique();
 
         builder.Property(c => c.Description).HasMaxLength(500);
+        builder.Property(c => c.IsPinned).HasDefaultValue(false);
 
         builder.Property(c => c.CreatedBy).IsRequired().HasMaxLength(256);
         builder.Property(c => c.ModifiedBy).IsRequired().HasMaxLength(256);

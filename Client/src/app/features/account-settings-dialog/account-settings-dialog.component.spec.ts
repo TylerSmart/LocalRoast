@@ -5,7 +5,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { AccountDto } from '../../core/models/account.models';
+import { AccountDto, BackfillRecipeTimesResultDto } from '../../core/models/account.models';
 import { AuthResponse } from '../../core/models/auth.models';
 import { AccountService } from '../../core/services/account/account.service';
 import { AuthService } from '../../core/services/auth/auth.service';
@@ -30,6 +30,9 @@ describe('AccountSettingsDialogComponent', () => {
     changePassword: ReturnType<typeof vi.fn>;
     exportBackup: ReturnType<typeof vi.fn>;
     importBackup: ReturnType<typeof vi.fn>;
+    backfillRecipeTimes: ReturnType<typeof vi.fn>;
+    getScheduledBackups: ReturnType<typeof vi.fn>;
+    runScheduledBackupNow: ReturnType<typeof vi.fn>;
   };
 
   let mockAuthService: {
@@ -91,6 +94,18 @@ describe('AccountSettingsDialogComponent', () => {
       changePassword: vi.fn(),
       exportBackup: vi.fn(),
       importBackup: vi.fn(),
+      backfillRecipeTimes: vi.fn(),
+      getScheduledBackups: vi.fn().mockReturnValue(
+        of({
+          enabled: true,
+          intervalHours: 24,
+          retentionCount: 7,
+          includeMedia: false,
+          directoryPath: '/data/backups',
+          backups: [],
+        }),
+      ),
+      runScheduledBackupNow: vi.fn(),
     };
 
     mockAuthService = {
@@ -185,6 +200,8 @@ describe('AccountSettingsDialogComponent', () => {
                 notifyOnRecipeReviewNeeded: true,
                 notifyOnRecipeImportFailed: true,
                 notifyOnSystem: true,
+                notifyOnPrepReminder: false,
+                prepReminderLocalHour: 18,
                 enableWebPush: true,
                 quietHoursStartUtc: null,
                 quietHoursEndUtc: null,
@@ -453,5 +470,83 @@ describe('AccountSettingsDialogComponent', () => {
     expect(component['isAdmin']()).toBe(true);
     expect(component['selectedTabIndex']()).toBe(5);
     expect(fixture.nativeElement.querySelector('app-users-management-panel')).toBeTruthy();
+  });
+
+  it('runs backfillRecipeTimes in Data Management tab and displays summary banner', () => {
+    mockAccountService.getAccount.mockReturnValue(
+      of({ ...defaultAccount, isAdmin: true, role: 'Admin' } satisfies AccountDto),
+    );
+    const backfillResult: BackfillRecipeTimesResultDto = {
+      scannedCount: 25,
+      updatedCount: 12,
+      skippedAlreadyTimedCount: 8,
+      skippedNoTimersCount: 5,
+    };
+    mockAccountService.backfillRecipeTimes.mockReturnValue(of(backfillResult));
+    dialogData = { initialTab: 'data' };
+    createComponent();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const btn = el.querySelector('[data-testid="backfill-recipe-times-btn"]') as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    btn.click();
+    fixture.detectChanges();
+
+    expect(mockAccountService.backfillRecipeTimes).toHaveBeenCalledTimes(1);
+    const summary = el.querySelector('[data-testid="backfill-times-summary"]') as HTMLElement;
+    expect(summary?.textContent).toContain('Updated 12 of 25 recipes');
+    expect(mockSnackBar.open).toHaveBeenCalledWith('Backfilled times for 12 recipe(s).', 'Close', {
+      duration: 4000,
+    });
+  });
+
+  it('creates an on-demand scheduled backup snapshot and refreshes the list', () => {
+    const snapshot = {
+      fileName: 'localroast-auto-20261228.zip',
+      sizeBytes: 4096,
+      createdAtUtc: '2026-12-28T05:00:00Z',
+    };
+    mockAccountService.getAccount.mockReturnValue(
+      of({ ...defaultAccount, isAdmin: true, role: 'Admin' } satisfies AccountDto),
+    );
+    mockAccountService.runScheduledBackupNow.mockReturnValue(of(snapshot));
+    mockAccountService.getScheduledBackups
+      .mockReturnValueOnce(
+        of({
+          enabled: true,
+          intervalHours: 24,
+          retentionCount: 7,
+          includeMedia: false,
+          directoryPath: '/data/backups',
+          backups: [],
+        }),
+      )
+      .mockReturnValueOnce(
+        of({
+          enabled: true,
+          intervalHours: 24,
+          retentionCount: 7,
+          includeMedia: false,
+          directoryPath: '/data/backups',
+          backups: [snapshot],
+        }),
+      );
+    dialogData = { initialTab: 'data' };
+    createComponent();
+
+    const btn = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="run-scheduled-backup-btn"]',
+    ) as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+    btn.click();
+    fixture.detectChanges();
+
+    expect(mockAccountService.runScheduledBackupNow).toHaveBeenCalledTimes(1);
+    expect(mockAccountService.getScheduledBackups).toHaveBeenCalledTimes(2);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="scheduled-backups-panel"]',
+      )?.textContent,
+    ).toContain(snapshot.fileName);
   });
 });

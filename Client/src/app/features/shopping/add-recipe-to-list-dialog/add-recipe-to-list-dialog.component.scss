@@ -105,6 +105,68 @@
   border-radius: 10px;
 }
 
+.preview-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  color: var(--mat-sys-on-surface-variant);
+  padding: 0.35rem 0;
+}
+
+.candidates-panel,
+.pantry-panel {
+  background-color: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px !important;
+  box-shadow: none !important;
+
+  mat-panel-title {
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  mat-panel-description {
+    font-size: 0.76rem;
+  }
+}
+
+.candidates-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.candidates-bulk-btn {
+  min-height: 28px;
+  height: 28px;
+  font-size: 0.76rem;
+}
+
+.candidates-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.candidate-check-row {
+  font-size: 0.84rem;
+}
+
+.cand-name {
+  font-weight: 500;
+}
+
+.cand-amt {
+  color: var(--mat-sys-on-surface-variant);
+  margin-left: 0.35rem;
+}
+
 .error-banner {
   display: flex;
   align-items: center;

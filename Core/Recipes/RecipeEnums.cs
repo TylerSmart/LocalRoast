@@ -82,3 +82,30 @@ public enum RecipeRefinementStatus
     Running = 2,
     Failed = 3,
 }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum RecipeSortBy
+{
+    Relevance = 0,
+    ModifiedAt = 1,
+    Title = 2,
+    TotalTimeMinutes = 3,
+    ActiveTimeMinutes = 4,
+    AverageRating = 5,
+    TimesCooked = 6,
+    CreatedAt = 7,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum RecipeSortDirection
+{
+    Desc = 0,
+    Asc = 1,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum IngredientMatchSortBy
+{
+    MatchedCount = 0,
+    Readiness = 1,
+}

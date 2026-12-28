@@ -14,6 +14,12 @@ public sealed class FoodItem : IAuditable
 
     public FoodCategory? Category { get; set; }
 
+    public Guid? ParentFoodItemId { get; set; }
+
+    public FoodItem? ParentFoodItem { get; set; }
+
+    public ICollection<FoodItem> ChildFoodItems { get; set; } = new List<FoodItem>();
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string CreatedBy { get; set; } = "System";

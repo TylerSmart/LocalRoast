@@ -32,6 +32,7 @@ import {
   MealPlanRangeResponseDto,
   MealPlanWeekDto,
   MealSlot,
+  UpcomingPrepCuesDto,
 } from '../../../core/models/meal-plan.models';
 import { MealPlanService } from '../../../core/services/meal-plan/meal-plan.service';
 import {
@@ -155,6 +156,23 @@ export class MealPlanCalendarComponent implements OnInit {
   protected readonly weekData = signal<MealPlanWeekDto | null>(null);
   protected readonly monthRangeData = signal<MealPlanRangeResponseDto | null>(null);
   protected readonly mobileOnDeckOpen = signal<boolean>(false);
+  protected readonly prepCuesData = signal<UpcomingPrepCuesDto | null>(null);
+  protected readonly dismissedPrepDate = signal<string | null>(this.readDismissedPrepDate());
+
+  protected readonly carryoverOnDeckEntries = computed<MealPlanEntryDto[]>(
+    () => this.weekData()?.carryoverOnDeckEntries ?? [],
+  );
+
+  protected readonly allScheduledEntries = computed<MealPlanEntryDto[]>(() => {
+    const w = this.weekData();
+    return w ? w.days.flatMap((d) => d.entries) : [];
+  });
+
+  protected readonly showPrepTonightBanner = computed<boolean>(() => {
+    const data = this.prepCuesData();
+    if (!data || data.items.length === 0) return false;
+    return this.dismissedPrepDate() !== data.targetDate;
+  });
 
   protected readonly periodTitle = computed(() => {
     if (this.viewMode() !== 'month') {
@@ -298,6 +316,7 @@ export class MealPlanCalendarComponent implements OnInit {
   }
 
   loadCurrentView(): void {
+    this.loadPrepCuesForTomorrow();
     if (this.viewMode() === 'next7') {
       this.loadRolling();
     } else if (this.viewMode() === 'week') {
@@ -305,6 +324,40 @@ export class MealPlanCalendarComponent implements OnInit {
     } else {
       this.loadMonth();
     }
+  }
+
+  private readDismissedPrepDate(): string | null {
+    try {
+      return typeof localStorage !== 'undefined'
+        ? localStorage.getItem('localroast-dismissed-prep-date')
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  protected dismissPrepBanner(): void {
+    const target = this.prepCuesData()?.targetDate;
+    if (!target) return;
+    this.dismissedPrepDate.set(target);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('localroast-dismissed-prep-date', target);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private loadPrepCuesForTomorrow(): void {
+    const tomorrowIso = addDaysIso(this.todayIso, 1);
+    this.mealPlanService
+      .getPrepCues?.(tomorrowIso)
+      ?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (cues) => this.prepCuesData.set(cues),
+        error: () => this.prepCuesData.set(null),
+      });
   }
 
   private loadRolling(): void {
@@ -329,6 +382,7 @@ export class MealPlanCalendarComponent implements OnInit {
               };
             }),
             onDeckEntries: data.onDeckEntries,
+            carryoverOnDeckEntries: data.carryoverOnDeckEntries ?? [],
           });
           this.isLoading.set(false);
         },
@@ -456,6 +510,7 @@ export class MealPlanCalendarComponent implements OnInit {
     slot?: MealSlot;
     isOnDeck?: boolean;
     entryType?: 'Recipe' | 'Leftovers' | 'FreeformNote';
+    sourceMealPlanEntryId?: string | null;
   }): void {
     const week = this.weekData();
     const allWeekScheduled: MealPlanEntryDto[] = week ? week.days.flatMap((d) => d.entries) : [];
@@ -479,6 +534,7 @@ export class MealPlanCalendarComponent implements OnInit {
         initialIsOnDeck: prefill?.isOnDeck ?? false,
         initialWeekStartDate: weekStart,
         initialEntryType: prefill?.entryType ?? 'Recipe',
+        initialSourceMealPlanEntryId: prefill?.sourceMealPlanEntryId ?? null,
         weekScheduledEntries: allWeekScheduled,
       },
     });
@@ -489,6 +545,118 @@ export class MealPlanCalendarComponent implements OnInit {
         this.loadCurrentView();
       }
     });
+  }
+
+  protected async openQuickScheduleDialog(entry: MealPlanEntryDto): Promise<void> {
+    const dayIsos =
+      this.weekData()?.days.map((d) => d.date) ??
+      Array.from({ length: 7 }, (_, i) => addDaysIso(this.activePeriodStart(), i));
+    const { QuickScheduleDialogComponent } =
+      await import('../quick-schedule-dialog/quick-schedule-dialog.component');
+    const ref = this.dialog.open(QuickScheduleDialogComponent, {
+      width: '460px',
+      maxWidth: '95vw',
+      data: { entry, dayIsos },
+    });
+    ref.afterClosed().subscribe((moved?: MealPlanEntryDto) => {
+      if (moved) {
+        this.loadCurrentView();
+      }
+    });
+  }
+
+  protected rolloverCarryoverOnDeck(): void {
+    const targetWeekStartDate = normalizeToSundayIso(this.activePeriodStart());
+    this.mealPlanService.rolloverOnDeck({ targetWeekStartDate }).subscribe({
+      next: (res) => {
+        this.snackBar.open(
+          res.movedCount > 0
+            ? `Rolled over ${res.movedCount} On-Deck meal(s) to this week.`
+            : 'No carryover On-Deck meals left to move.',
+          'Close',
+          { duration: 3000 },
+        );
+        this.loadCurrentView();
+      },
+      error: (err) => {
+        this.snackBar.open(err?.error?.detail || 'Failed to roll over On-Deck meals.', 'Close', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  protected toggleEntryCompleted(entry: MealPlanEntryDto): void {
+    const nextCompleted = !entry.completedAt;
+    this.mealPlanService.setEntryCompletion(entry.id, { isCompleted: nextCompleted }).subscribe({
+      next: (updated) => {
+        this.snackBar.open(
+          updated.completedAt
+            ? `Marked "${updated.displayTitle}" complete.`
+            : `Reopened "${updated.displayTitle}".`,
+          'Close',
+          { duration: 2500 },
+        );
+        this.loadCurrentView();
+      },
+      error: (err) => {
+        this.snackBar.open(err?.error?.detail || 'Failed to update meal status.', 'Close', {
+          duration: 4000,
+        });
+      },
+    });
+  }
+
+  protected quickScheduleLeftoversNextDay(source: MealPlanEntryDto): void {
+    const nextDay = source.scheduledDate
+      ? addDaysIso(source.scheduledDate, 1)
+      : addDaysIso(this.todayIso, 1);
+    const title = source.displayTitle.startsWith('Leftovers:')
+      ? source.displayTitle
+      : `Leftovers: ${source.displayTitle}`;
+
+    this.mealPlanService
+      .createEntry({
+        entryType: 'Leftovers',
+        isOnDeck: false,
+        scheduledDate: nextDay,
+        slot: 'Lunch',
+        recipeId: source.recipe?.id ?? null,
+        targetServings: source.targetServings,
+        sourceMealPlanEntryId: source.id,
+        customTitle: title.slice(0, 200),
+      })
+      .subscribe({
+        next: (created) => {
+          this.snackBar.open(
+            `Scheduled "${created.displayTitle}" for ${nextDay} (Lunch).`,
+            'Close',
+            { duration: 3000 },
+          );
+          this.loadCurrentView();
+        },
+        error: (err) => {
+          this.snackBar.open(err?.error?.detail || 'Failed to schedule leftovers.', 'Close', {
+            duration: 4000,
+          });
+        },
+      });
+  }
+
+  protected getLeftoverPortionsLabel(entry: MealPlanEntryDto): string | null {
+    if (entry.isLeftovers || entry.entryType !== 'Recipe' || !entry.recipe) {
+      return null;
+    }
+    const hasLinkedLeftover = this.allScheduledEntries().some(
+      (other) => other.sourceMealPlanEntryId === entry.id,
+    );
+    const target = entry.targetServings ?? entry.recipe.baseServings;
+    const base = entry.recipe.baseServings;
+    if (target > base && base > 0) {
+      const ratio = Math.round((target / base) * 10) / 10;
+      return hasLinkedLeftover ? `${ratio}x batch · leftovers linked` : `${ratio}x batch prep`;
+    }
+    return hasLinkedLeftover ? 'Leftovers planned' : null;
   }
 
   protected openRandomizerDialog(): void {
@@ -545,13 +713,16 @@ export class MealPlanCalendarComponent implements OnInit {
   }
 
   protected scheduleLeftoversFrom(source: MealPlanEntryDto): void {
-    const nextDay = source.scheduledDate ? addDaysIso(source.scheduledDate, 1) : this.todayIso;
+    const nextDay = source.scheduledDate
+      ? addDaysIso(source.scheduledDate, 1)
+      : addDaysIso(this.todayIso, 1);
 
     this.openAddEntryDialog({
       date: nextDay,
       slot: 'Lunch',
       isOnDeck: false,
       entryType: 'Leftovers',
+      sourceMealPlanEntryId: source.id,
     });
   }
 
@@ -594,11 +765,38 @@ export class MealPlanCalendarComponent implements OnInit {
       });
   }
 
+  protected getCookableSlotEntries(entries: MealPlanEntryDto[]): MealPlanEntryDto[] {
+    return entries.filter((e) => !e.isLeftovers && !!e.recipe?.id);
+  }
+
   protected startCooking(entry: MealPlanEntryDto): void {
     if (!entry.recipe?.id) return;
     void this.router.navigate(['/recipes', entry.recipe.id, 'cook'], {
       queryParams: {
         servings: entry.targetServings,
+        from: 'meal-plan',
+        mealPlanEntryId: entry.id,
+      },
+    });
+  }
+
+  protected startCookingSlot(entries: MealPlanEntryDto[]): void {
+    const cookable = this.getCookableSlotEntries(entries);
+    if (cookable.length === 0) return;
+    if (cookable.length === 1) {
+      this.startCooking(cookable[0]);
+      return;
+    }
+
+    const first = cookable[0];
+    const dishes = cookable.map((e) => e.recipe!.id).join(',');
+    const servingsMap = cookable.map((e) => `${e.recipe!.id}:${e.targetServings ?? 4}`).join(',');
+
+    void this.router.navigate(['/recipes', first.recipe!.id, 'cook'], {
+      queryParams: {
+        servings: first.targetServings,
+        dishes,
+        servingsMap,
         from: 'meal-plan',
       },
     });
@@ -606,14 +804,20 @@ export class MealPlanCalendarComponent implements OnInit {
 
   protected logCook(entry: MealPlanEntryDto): void {
     if (!entry.recipe?.id) return;
-    this.dialog.open(CookLogDialogComponent, {
+    const ref = this.dialog.open(CookLogDialogComponent, {
       data: {
         recipeId: entry.recipe.id,
         recipeTitle: entry.displayTitle,
         targetServings: entry.targetServings,
+        mealPlanEntryId: entry.id,
       },
       width: '520px',
       maxWidth: '96vw',
+    });
+    ref.afterClosed().subscribe((result) => {
+      if (result) {
+        this.loadCurrentView();
+      }
     });
   }
 
@@ -700,6 +904,7 @@ export class MealPlanCalendarComponent implements OnInit {
   }
 
   protected openTemplatesDialog(): void {
+    const targetWeekSunday = normalizeToSundayIso(this.activePeriodStart());
     const ref = this.dialog.open<
       MealPlanTemplatesDialogComponent,
       MealPlanTemplatesDialogData,
@@ -708,15 +913,15 @@ export class MealPlanCalendarComponent implements OnInit {
       width: '680px',
       maxWidth: '95vw',
       data: {
-        currentWeekStartDate: this.activeWeekStart(),
-        currentWeekLabel: formatWeekRangeLabel(this.activeWeekStart()),
+        currentWeekStartDate: targetWeekSunday,
+        currentWeekLabel: formatWeekRangeLabel(targetWeekSunday),
         currentWeekEntryCount: this.totalWeekMealsCount(),
       },
     });
 
     ref.afterClosed().subscribe((updatedWeek) => {
       if (updatedWeek) {
-        this.weekData.set(updatedWeek);
+        this.loadCurrentView();
       }
     });
   }

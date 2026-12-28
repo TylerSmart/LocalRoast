@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { FoodItemDto } from '../../../core/models/food-catalog.models';
 import { IngredientMatchResultDto } from '../../../core/models/recipe.models';
 import { FoodCatalogService } from '../../../core/services/food-catalog/food-catalog.service';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
+import { ShoppingService } from '../../../core/services/shopping/shopping.service';
+import { TaxonomyService } from '../../../core/services/taxonomy/taxonomy.service';
 import { FridgeMatcherComponent } from './fridge-matcher.component';
 
 describe('FridgeMatcherComponent', () => {
@@ -49,9 +52,46 @@ describe('FridgeMatcherComponent', () => {
     matchRecipesByIngredients: vi.fn(),
   };
 
+  const mockShoppingService = {
+    getRecentPurchasedFoods: vi
+      .fn()
+      .mockReturnValue(
+        of([{ foodItemId: 'fi-2', name: 'Lime', lastSeenAt: '2026-12-20T00:00:00Z' }]),
+      ),
+    getShoppingLists: vi.fn().mockReturnValue(of([{ id: 'list-1', name: 'Groceries' }])),
+    createShoppingList: vi.fn().mockReturnValue(of({ id: 'list-created', name: 'Shopping List' })),
+    addItem: vi.fn().mockReturnValue(of({ id: 'item-1', displayName: 'Cilantro' })),
+  };
+
+  const mockTaxonomyService = {
+    getCollections: vi
+      .fn()
+      .mockReturnValue(
+        of([{ id: 'col-1', name: 'Quick Dinners', slug: 'quick-dinners', recipeCount: 2 }]),
+      ),
+    getTags: vi
+      .fn()
+      .mockReturnValue(
+        of([{ id: 'tag-1', name: 'Spicy', slug: 'spicy', category: 'Cuisine', recipeCount: 1 }]),
+      ),
+  };
+
+  const mockSnackBar = {
+    open: vi.fn().mockReturnValue({ onAction: () => of(undefined) }),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     mockCatalogService.getFoodItems.mockReturnValue(of(mockFoodItems));
+    mockShoppingService.getRecentPurchasedFoods.mockReturnValue(
+      of([{ foodItemId: 'fi-2', name: 'Lime', lastSeenAt: '2026-12-20T00:00:00Z' }]),
+    );
+    mockTaxonomyService.getCollections.mockReturnValue(
+      of([{ id: 'col-1', name: 'Quick Dinners', slug: 'quick-dinners', recipeCount: 2 }]),
+    );
+    mockTaxonomyService.getTags.mockReturnValue(
+      of([{ id: 'tag-1', name: 'Spicy', slug: 'spicy', category: 'Cuisine', recipeCount: 1 }]),
+    );
     mockRecipeService.matchRecipesByIngredients.mockReset();
 
     await TestBed.configureTestingModule({
@@ -60,6 +100,9 @@ describe('FridgeMatcherComponent', () => {
         provideRouter([]),
         { provide: FoodCatalogService, useValue: mockCatalogService },
         { provide: RecipeService, useValue: mockRecipeService },
+        { provide: ShoppingService, useValue: mockShoppingService },
+        { provide: TaxonomyService, useValue: mockTaxonomyService },
+        { provide: MatSnackBar, useValue: mockSnackBar },
       ],
     }).compileComponents();
 
@@ -247,6 +290,9 @@ describe('FridgeMatcherComponent', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap } } },
         { provide: FoodCatalogService, useValue: mockCatalogService },
         { provide: RecipeService, useValue: mockRecipeService },
+        { provide: ShoppingService, useValue: mockShoppingService },
+        { provide: TaxonomyService, useValue: mockTaxonomyService },
+        { provide: MatSnackBar, useValue: mockSnackBar },
       ],
     }).compileComponents();
 
@@ -270,5 +316,85 @@ describe('FridgeMatcherComponent', () => {
         replaceUrl: true,
       }),
     );
+  });
+
+  it('renders recently bought chips, forwards Readiness sort + filters, and adds missing ingredients to shopping list', () => {
+    mockRecipeService.matchRecipesByIngredients.mockReturnValue(
+      of([
+        {
+          recipe: {
+            id: 'r-Shop',
+            title: 'Citrus Chicken',
+            slug: 'citrus-chicken',
+            description: null,
+            status: 'Published',
+            baseServings: 4,
+            yieldDisplay: null,
+            prepTimeMinutes: 10,
+            cookTimeMinutes: 15,
+            totalTimeMinutes: 25,
+            difficulty: 'Easy',
+            sourceName: null,
+            thumbnailImagePath: null,
+            collections: [],
+            tags: [],
+            ingredientCount: 3,
+            stepCount: 2,
+            timesCooked: 0,
+            averageRating: null,
+            createdAt: '2026-01-01T00:00:00Z',
+            modifiedAt: '2026-01-01T00:00:00Z',
+          },
+          matchedCount: 1,
+          selectedOnHandCount: 1,
+          additionalNonStapleCount: 1,
+          pantryStaplesUsedCount: 0,
+          matchedIngredientNames: ['Lime'],
+          missingNonStapleNames: ['Cilantro'],
+          missingNonStapleItems: [
+            { foodItemId: 'fi-cilantro', displayName: 'Cilantro', quantity: 1, unit: 'Bunch' },
+          ],
+        },
+      ]),
+    );
+
+    const recentChips = fixture.nativeElement.querySelectorAll(
+      '[data-testid="matcher-recent-chip"]',
+    );
+    expect(recentChips.length).toBe(1);
+    expect(recentChips[0].textContent).toContain('Lime');
+
+    component.addFoodItem(mockFoodItems[1]);
+    component.onSortChange('Readiness');
+    component.onMaxTimeChange('30');
+    component.onCollectionFilterChange('col-1');
+    component.addExcludedFoodItem(mockFoodItems[0]);
+
+    expect(mockRecipeService.matchRecipesByIngredients).toHaveBeenLastCalledWith({
+      foodItemIds: ['fi-2'],
+      excludeFoodItemIds: ['fi-1'],
+      maxTotalTimeMinutes: 30,
+      collectionId: 'col-1',
+      sortBy: 'Readiness',
+    });
+
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const addBtn = fixture.nativeElement.querySelector(
+      '[data-testid="matcher-add-missing-btn"]',
+    ) as HTMLButtonElement;
+    expect(addBtn).toBeTruthy();
+    addBtn.click();
+
+    expect(navSpy).toHaveBeenCalledWith(['/shopping'], { queryParams: { listId: 'list-1' } });
+    expect(mockShoppingService.addItem).toHaveBeenCalledWith('list-1', {
+      displayName: 'Cilantro',
+      quantity: 1,
+      unit: 'Bunch',
+      customUnitName: null,
+      foodItemId: 'fi-cilantro',
+      consolidateIfCompatible: true,
+    });
   });
 });

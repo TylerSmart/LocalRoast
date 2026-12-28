@@ -47,6 +47,8 @@ export interface MealPlanEntryDto {
   createdBy: string;
   modifiedAt: string;
   modifiedBy: string;
+  completedAt?: string | null;
+  cookLogId?: string | null;
 }
 
 export interface MealPlanDayDto {
@@ -60,6 +62,7 @@ export interface MealPlanWeekDto {
   weekEndDate: string;
   days: MealPlanDayDto[];
   onDeckEntries: MealPlanEntryDto[];
+  carryoverOnDeckEntries?: MealPlanEntryDto[];
 }
 
 export interface MealPlanRangeResponseDto {
@@ -67,6 +70,7 @@ export interface MealPlanRangeResponseDto {
   endDate: string;
   scheduledEntries: MealPlanEntryDto[];
   onDeckEntries: MealPlanEntryDto[];
+  carryoverOnDeckEntries?: MealPlanEntryDto[];
 }
 
 export interface CreateMealPlanEntryRequest {
@@ -178,4 +182,32 @@ export interface ApplyMealPlanTemplateRequest {
 export interface ApplyDraftMealPlanRequest {
   weekStartDate: string;
   entries: CreateMealPlanEntryRequest[];
+}
+
+export interface RolloverOnDeckRequest {
+  targetWeekStartDate: string;
+  entryIds?: string[] | null;
+}
+
+export interface RolloverOnDeckResultDto {
+  movedCount: number;
+}
+
+export interface SetMealPlanEntryCompletionRequest {
+  isCompleted: boolean;
+  cookLogId?: string | null;
+}
+
+export interface PrepCueItemDto {
+  mealPlanEntryId: string;
+  recipeId: string;
+  recipeTitle: string;
+  scheduledDate: string;
+  slot: MealSlot;
+  cues: string[];
+}
+
+export interface UpcomingPrepCuesDto {
+  targetDate: string;
+  items: PrepCueItemDto[];
 }
