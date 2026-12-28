@@ -137,7 +137,8 @@ body {
   font-family: var(--app-font-family);
 
   margin: 0;
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   max-width: 100%;
@@ -895,8 +896,43 @@ textarea,
     --app-top-bar-height: 54px;
   }
 
+  /* Prevent iOS WebKit auto-zoom visualViewport panning on compact Material inputs */
+  @supports (-webkit-touch-callout: none) {
+    input,
+    textarea,
+    select,
+    .mat-mdc-form-field .mat-mdc-input-element,
+    .compact-mat-field .mat-mdc-input-element {
+      font-size: max(16px, 1rem) !important;
+    }
+  }
+
   .cdk-overlay-container .cdk-overlay-pane .mat-mdc-snack-bar-container {
     margin-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  html.app-virtual-keyboard-open
+    .cdk-overlay-container
+    .cdk-overlay-pane
+    .mat-mdc-snack-bar-container {
+    margin-bottom: 1rem;
+  }
+
+  html.app-virtual-keyboard-open app-shell .mobile-bottom-nav,
+  html.app-virtual-keyboard-open .mobile-bottom-nav {
+    display: none !important;
+  }
+
+  html[data-vv-offset='true'] app-shell .mobile-bottom-nav,
+  html[data-vv-offset='true'] .mobile-bottom-nav {
+    transform: translate3d(0, var(--app-vv-bottom-offset, 0px), 0);
+    will-change: transform;
+  }
+
+  html[data-vv-offset='true'] app-shell .top-bar,
+  html[data-vv-offset='true'] .top-bar {
+    transform: translate3d(0, var(--app-vv-top-offset, 0px), 0);
+    will-change: transform;
   }
 }
 

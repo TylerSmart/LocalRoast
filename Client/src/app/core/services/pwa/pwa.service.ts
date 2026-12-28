@@ -2,7 +2,7 @@ import { ApplicationRef, DestroyRef, Service, computed, inject, signal } from '@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { filter, first } from 'rxjs';
 import { APP_NAME, APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS } from '../../../app.branding';
@@ -17,9 +17,37 @@ export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'instructions' | 'una
 
 export type PwaUpdateCheckOutcome = 'update-available' | 'up-to-date' | 'unavailable' | 'error';
 
+export interface VisualViewportOffsets {
+  readonly isKeyboardOpen: boolean;
+  readonly bottomOffsetPx: number;
+  readonly topOffsetPx: number;
+}
+
 const UPDATE_CHECK_MIN_INTERVAL_MS = 2 * 60 * 1000;
 const PERIODIC_UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const MANUAL_UPDATE_CHECK_TIMEOUT_MS = 15 * 1000;
+const MOBILE_BREAKPOINT_PX = 768;
+const KEYBOARD_OPEN_HEIGHT_DELTA_PX = 110;
+const STUCK_LAYOUT_HEIGHT_DELTA_PX = 100;
+const VIEWPORT_OFFSET_DEADZONE_PX = 2;
+const VIEWPORT_SCALE_THRESHOLD = 1.05;
+const VIEWPORT_STABILIZE_DELAYS_MS = [80, 260, 420] as const;
+const VIRTUAL_KEYBOARD_CLASS = 'app-virtual-keyboard-open';
+const VV_OFFSET_ATTR = 'data-vv-offset';
+const VV_BOTTOM_OFFSET_VAR = '--app-vv-bottom-offset';
+const VV_TOP_OFFSET_VAR = '--app-vv-top-offset';
+const NON_KEYBOARD_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
 
 export async function clearPwaRuntimeDataCaches(): Promise<void> {
   if (typeof caches === 'undefined') {
@@ -35,19 +63,94 @@ export async function clearPwaRuntimeDataCaches(): Promise<void> {
   }
 }
 
+export function detectIosDevice(
+  userAgent: string,
+  platform: string,
+  maxTouchPoints: number,
+): boolean {
+  return /iPad|iPhone|iPod/i.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);
+}
+
 export function detectIosSafari(
   userAgent: string,
   platform: string,
   maxTouchPoints: number,
 ): boolean {
-  const isIosDevice =
-    /iPad|iPhone|iPod/i.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1);
-  if (!isIosDevice) {
+  if (!detectIosDevice(userAgent, platform, maxTouchPoints)) {
     return false;
   }
 
   const isNonSafariIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(userAgent);
   return !isNonSafariIosBrowser;
+}
+
+export function isVirtualKeyboardTarget(target: EventTarget | null): target is HTMLElement {
+  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (typeof HTMLTextAreaElement !== 'undefined' && target instanceof HTMLTextAreaElement) {
+    return !target.disabled && !target.readOnly && target.inputMode !== 'none';
+  }
+
+  if (typeof HTMLInputElement !== 'undefined' && target instanceof HTMLInputElement) {
+    if (target.disabled || target.readOnly || target.inputMode === 'none') {
+      return false;
+    }
+    return !NON_KEYBOARD_INPUT_TYPES.has((target.type || 'text').toLowerCase());
+  }
+
+  return target.isContentEditable === true;
+}
+
+export function computeMobileViewportOffsets(params: {
+  viewportWidth: number;
+  layoutHeight: number;
+  visualHeight: number;
+  visualOffsetTop: number;
+  visualScale: number;
+  restingHeight: number;
+  hasFocusedKeyboardTarget: boolean;
+  isPhoneStandalone: boolean;
+}): VisualViewportOffsets {
+  const {
+    viewportWidth,
+    layoutHeight,
+    visualHeight,
+    visualOffsetTop,
+    visualScale,
+    restingHeight,
+    hasFocusedKeyboardTarget,
+    isPhoneStandalone,
+  } = params;
+
+  if (viewportWidth > MOBILE_BREAKPOINT_PX || visualScale > VIEWPORT_SCALE_THRESHOLD) {
+    return { isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 };
+  }
+
+  const referenceHeight = Math.max(restingHeight, layoutHeight);
+  const isKeyboardOpen =
+    hasFocusedKeyboardTarget && referenceHeight - visualHeight > KEYBOARD_OPEN_HEIGHT_DELTA_PX;
+
+  if (isKeyboardOpen) {
+    return { isKeyboardOpen: true, bottomOffsetPx: 0, topOffsetPx: 0 };
+  }
+
+  if (!hasFocusedKeyboardTarget) {
+    const effectiveVisualBottom = Math.max(
+      visualOffsetTop + visualHeight,
+      isPhoneStandalone && restingHeight - layoutHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX
+        ? restingHeight
+        : 0,
+    );
+    const rawBottom = Math.round(effectiveVisualBottom - layoutHeight);
+    const rawTop = Math.round(visualOffsetTop);
+    const bottomOffsetPx = rawBottom > VIEWPORT_OFFSET_DEADZONE_PX ? rawBottom : 0;
+    const topOffsetPx = rawTop > VIEWPORT_OFFSET_DEADZONE_PX ? rawTop : 0;
+    return { isKeyboardOpen: false, bottomOffsetPx, topOffsetPx };
+  }
+
+  return { isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 };
 }
 
 @Service()
@@ -66,6 +169,7 @@ export class PwaService {
 
   private readonly deferredPromptState = signal<BeforeInstallPromptEvent | null>(null);
   private readonly isStandaloneState = signal<boolean>(this.readStandaloneMode());
+  private readonly isIosDeviceState = signal<boolean>(this.readIosDevice());
   private readonly isIosSafariState = signal<boolean>(this.readIosSafari());
   private readonly updateAvailableState = signal<boolean>(false);
   private readonly isApplyingUpdateState = signal<boolean>(false);
@@ -75,6 +179,15 @@ export class PwaService {
   private updateSnackBarShown = false;
   private periodicCheckTimerId: ReturnType<typeof setInterval> | null = null;
   private activeManualCheckPromise: Promise<PwaUpdateCheckOutcome> | null = null;
+  private lastOrientationPortrait =
+    typeof window !== 'undefined' ? window.innerHeight >= window.innerWidth : true;
+  private restingViewportHeight =
+    typeof window !== 'undefined'
+      ? Math.max(window.innerHeight, window.visualViewport?.height ?? 0)
+      : 0;
+  private hadKeyboardSession = false;
+  private pendingStabilizationTimers: ReturnType<typeof setTimeout>[] = [];
+  private attachedVisualViewport: VisualViewport | null = null;
 
   readonly isStandalone = this.isStandaloneState.asReadonly();
   readonly canPromptInstall = computed(
@@ -113,6 +226,46 @@ export class PwaService {
   private readonly handleVisibilityChange = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
       void this.checkForUpdate();
+      this.syncVisualViewportState();
+    }
+  };
+
+  private readonly handleFocusIn = (event: FocusEvent): void => {
+    if (!isVirtualKeyboardTarget(event.target)) {
+      return;
+    }
+
+    this.hadKeyboardSession = true;
+    this.clearPendingStabilizationTimers();
+    this.syncVisualViewportState(true);
+  };
+
+  private readonly handleFocusOut = (event: FocusEvent): void => {
+    const movingToKeyboardTarget = isVirtualKeyboardTarget(event.relatedTarget);
+    this.syncVisualViewportState(movingToKeyboardTarget);
+    if (!movingToKeyboardTarget) {
+      this.scheduleViewportStabilization();
+    }
+  };
+
+  private readonly handleViewportEvent = (): void => {
+    this.syncVisualViewportState();
+  };
+
+  private readonly handleOrientationChange = (): void => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    this.lastOrientationPortrait = window.innerHeight >= window.innerWidth;
+    this.restingViewportHeight = Math.max(window.innerHeight, window.visualViewport?.height ?? 0);
+    this.syncVisualViewportState();
+  };
+
+  private readonly handlePageShow = (): void => {
+    this.syncVisualViewportState();
+    if (this.hadKeyboardSession || this.isIosDeviceState()) {
+      this.scheduleViewportStabilization();
     }
   };
 
@@ -120,6 +273,15 @@ export class PwaService {
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeinstallprompt', this.handleBeforeInstallPrompt);
       window.addEventListener('appinstalled', this.handleAppInstalled);
+      window.addEventListener('resize', this.handleViewportEvent);
+      window.addEventListener('orientationchange', this.handleOrientationChange);
+      window.addEventListener('pageshow', this.handlePageShow);
+
+      if (window.visualViewport) {
+        this.attachedVisualViewport = window.visualViewport;
+        this.attachedVisualViewport.addEventListener('resize', this.handleViewportEvent);
+        this.attachedVisualViewport.addEventListener('scroll', this.handleViewportEvent);
+      }
     }
 
     if (this.standaloneMediaQuery) {
@@ -128,8 +290,11 @@ export class PwaService {
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      document.addEventListener('focusin', this.handleFocusIn);
+      document.addEventListener('focusout', this.handleFocusOut);
     }
 
+    this.initViewportStabilizationHooks();
     this.initServiceWorkerUpdates();
 
     this.destroyRef.onDestroy(() => {
@@ -137,15 +302,27 @@ export class PwaService {
         clearInterval(this.periodicCheckTimerId);
         this.periodicCheckTimerId = null;
       }
+      this.clearPendingStabilizationTimers();
       if (typeof window !== 'undefined') {
         window.removeEventListener('beforeinstallprompt', this.handleBeforeInstallPrompt);
         window.removeEventListener('appinstalled', this.handleAppInstalled);
+        window.removeEventListener('resize', this.handleViewportEvent);
+        window.removeEventListener('orientationchange', this.handleOrientationChange);
+        window.removeEventListener('pageshow', this.handlePageShow);
+      }
+      if (this.attachedVisualViewport) {
+        this.attachedVisualViewport.removeEventListener('resize', this.handleViewportEvent);
+        this.attachedVisualViewport.removeEventListener('scroll', this.handleViewportEvent);
+        this.attachedVisualViewport = null;
       }
       if (this.standaloneMediaQuery) {
         this.standaloneMediaQuery.removeEventListener('change', this.handleDisplayModeChange);
       }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+        document.removeEventListener('focusin', this.handleFocusIn);
+        document.removeEventListener('focusout', this.handleFocusOut);
+        this.clearViewportDomState();
       }
     });
   }
@@ -458,6 +635,206 @@ export class PwaService {
     } catch {
       // Best-effort SW registration refresh; ngsw checkForUpdate() still runs
     }
+  }
+
+  private initViewportStabilizationHooks(): void {
+    this.dialog?.afterOpened?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((dialogRef) => {
+      if (typeof dialogRef?.beforeClosed !== 'function') {
+        return;
+      }
+
+      dialogRef
+        .beforeClosed()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          this.blurActiveKeyboardTarget();
+        });
+    });
+
+    this.dialog?.afterAllClosed?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.hadKeyboardSession || this.isIosDeviceState()) {
+        this.scheduleViewportStabilization();
+      }
+    });
+
+    this.router?.events
+      ?.pipe(
+        filter((event) => event instanceof NavigationStart),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        if (this.blurActiveKeyboardTarget()) {
+          this.scheduleViewportStabilization();
+        }
+      });
+  }
+
+  private blurActiveKeyboardTarget(): boolean {
+    if (typeof document === 'undefined') {
+      return false;
+    }
+
+    const activeElement = document.activeElement;
+    if (!isVirtualKeyboardTarget(activeElement)) {
+      return false;
+    }
+
+    this.hadKeyboardSession = true;
+    activeElement.blur();
+    return true;
+  }
+
+  private scheduleViewportStabilization(): void {
+    this.clearPendingStabilizationTimers();
+    const lastIndex = VIEWPORT_STABILIZE_DELAYS_MS.length - 1;
+    for (let i = 0; i < VIEWPORT_STABILIZE_DELAYS_MS.length; i += 1) {
+      const delayMs = VIEWPORT_STABILIZE_DELAYS_MS[i];
+      const isFinalPass = i === lastIndex;
+      const timerId = setTimeout(() => {
+        this.pendingStabilizationTimers = this.pendingStabilizationTimers.filter(
+          (id) => id !== timerId,
+        );
+        this.runViewportStabilizationPass(isFinalPass);
+      }, delayMs);
+      this.pendingStabilizationTimers.push(timerId);
+    }
+  }
+
+  private clearPendingStabilizationTimers(): void {
+    for (const timerId of this.pendingStabilizationTimers) {
+      clearTimeout(timerId);
+    }
+    this.pendingStabilizationTimers = [];
+  }
+
+  private runViewportStabilizationPass(isFinalPass: boolean): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+
+    if (isVirtualKeyboardTarget(document.activeElement)) {
+      return;
+    }
+
+    const html = document.documentElement;
+    if (html.classList.contains('cdk-global-scrollblock')) {
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const visualScale = vv?.scale ?? 1;
+    const needsFlush =
+      (this.isIosDeviceState() && this.hadKeyboardSession) ||
+      Math.abs(vv?.offsetTop ?? 0) > 1 ||
+      (this.isStandaloneState() &&
+        this.restingViewportHeight - window.innerHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX);
+
+    if (needsFlush && visualScale <= VIEWPORT_SCALE_THRESHOLD) {
+      const scrollX = window.scrollX;
+      const scrollY = Math.max(0, window.scrollY);
+      const previousMinHeight = html.style.minHeight;
+      html.style.minHeight = '100.1%';
+      void html.offsetHeight;
+      html.style.minHeight = previousMinHeight;
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo(scrollX, scrollY);
+      }
+    }
+
+    this.syncVisualViewportState();
+
+    if (isFinalPass && !isVirtualKeyboardTarget(document.activeElement)) {
+      const isStillOffset =
+        Math.abs(window.visualViewport?.offsetTop ?? 0) > 1 ||
+        (this.isPhoneStandalone() &&
+          this.restingViewportHeight - window.innerHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX);
+      if (!isStillOffset) {
+        this.hadKeyboardSession = false;
+      }
+    }
+  }
+
+  private syncVisualViewportState(focusedOverride?: boolean): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+
+    const html = document.documentElement;
+    const vv = window.visualViewport;
+    const layoutHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+    const visualHeight = vv?.height ?? layoutHeight;
+    const visualOffsetTop = vv?.offsetTop ?? 0;
+    const visualScale = vv?.scale ?? 1;
+    const hasFocusedKeyboardTarget =
+      focusedOverride ?? isVirtualKeyboardTarget(document.activeElement);
+
+    const isPortrait = layoutHeight >= viewportWidth;
+    if (isPortrait !== this.lastOrientationPortrait) {
+      this.lastOrientationPortrait = isPortrait;
+      this.restingViewportHeight = Math.max(layoutHeight, visualHeight);
+    } else if (
+      !hasFocusedKeyboardTarget &&
+      !html.classList.contains('cdk-global-scrollblock') &&
+      visualScale <= VIEWPORT_SCALE_THRESHOLD
+    ) {
+      if (this.restingViewportHeight <= 0 || layoutHeight > this.restingViewportHeight) {
+        this.restingViewportHeight = Math.max(layoutHeight, visualHeight);
+      } else if (!this.hadKeyboardSession && Math.abs(visualHeight - layoutHeight) <= 2) {
+        this.restingViewportHeight = Math.max(layoutHeight, visualHeight);
+      }
+    }
+
+    const offsets = computeMobileViewportOffsets({
+      viewportWidth,
+      layoutHeight,
+      visualHeight,
+      visualOffsetTop,
+      visualScale,
+      restingHeight: this.restingViewportHeight,
+      hasFocusedKeyboardTarget,
+      isPhoneStandalone: this.isPhoneStandalone(),
+    });
+
+    html.classList.toggle(VIRTUAL_KEYBOARD_CLASS, offsets.isKeyboardOpen);
+
+    if (offsets.bottomOffsetPx > 0 || offsets.topOffsetPx > 0) {
+      html.setAttribute(VV_OFFSET_ATTR, 'true');
+      html.style.setProperty(VV_BOTTOM_OFFSET_VAR, `${offsets.bottomOffsetPx}px`);
+      html.style.setProperty(VV_TOP_OFFSET_VAR, `${offsets.topOffsetPx}px`);
+    } else {
+      html.removeAttribute(VV_OFFSET_ATTR);
+      html.style.removeProperty(VV_BOTTOM_OFFSET_VAR);
+      html.style.removeProperty(VV_TOP_OFFSET_VAR);
+    }
+  }
+
+  private clearViewportDomState(): void {
+    const html = document.documentElement;
+    html.classList.remove(VIRTUAL_KEYBOARD_CLASS);
+    html.removeAttribute(VV_OFFSET_ATTR);
+    html.style.removeProperty(VV_BOTTOM_OFFSET_VAR);
+    html.style.removeProperty(VV_TOP_OFFSET_VAR);
+  }
+
+  private isPhoneStandalone(): boolean {
+    if (!this.isStandaloneState() || typeof navigator === 'undefined') {
+      return false;
+    }
+
+    return /iPhone|iPod/i.test(navigator.userAgent || '');
+  }
+
+  private readIosDevice(): boolean {
+    if (typeof navigator === 'undefined') {
+      return false;
+    }
+
+    return detectIosDevice(
+      navigator.userAgent || '',
+      navigator.platform || '',
+      navigator.maxTouchPoints || 0,
+    );
   }
 
   private readStandaloneMode(): boolean {

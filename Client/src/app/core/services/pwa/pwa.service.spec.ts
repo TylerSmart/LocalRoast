@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { APP_NAME, APP_PWA_SUPPRESS_UPDATE_URL_SEGMENTS } from '../../../app.branding';
@@ -9,7 +9,10 @@ import {
   BeforeInstallPromptEvent,
   PwaService,
   clearPwaRuntimeDataCaches,
+  computeMobileViewportOffsets,
+  detectIosDevice,
   detectIosSafari,
+  isVirtualKeyboardTarget,
 } from './pwa.service';
 
 describe('PwaService', () => {
@@ -455,5 +458,334 @@ describe('PwaService', () => {
 
     await service.clearAppBadge();
     expect(clearBadgeSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('detects iOS devices including non-Safari iOS browsers and iPad desktop UA', () => {
+    expect(
+      detectIosDevice(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+        'iPhone',
+        5,
+      ),
+    ).toBe(true);
+    expect(
+      detectIosDevice(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/130.0.0.0 Mobile/15E148 Safari/604.1',
+        'iPhone',
+        5,
+      ),
+    ).toBe(true);
+    expect(
+      detectIosDevice(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+        'MacIntel',
+        5,
+      ),
+    ).toBe(true);
+    expect(
+      detectIosDevice(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+        'Win32',
+        0,
+      ),
+    ).toBe(false);
+  });
+
+  it('classifies virtual keyboard input targets accurately', () => {
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    expect(isVirtualKeyboardTarget(textInput)).toBe(true);
+
+    const searchInput = document.createElement('input');
+    searchInput.type = 'search';
+    expect(isVirtualKeyboardTarget(searchInput)).toBe(true);
+
+    const emailInput = document.createElement('input');
+    emailInput.type = 'email';
+    expect(isVirtualKeyboardTarget(emailInput)).toBe(true);
+
+    const textarea = document.createElement('textarea');
+    expect(isVirtualKeyboardTarget(textarea)).toBe(true);
+
+    const readonlyInput = document.createElement('input');
+    readonlyInput.readOnly = true;
+    expect(isVirtualKeyboardTarget(readonlyInput)).toBe(false);
+
+    const disabledInput = document.createElement('input');
+    disabledInput.disabled = true;
+    expect(isVirtualKeyboardTarget(disabledInput)).toBe(false);
+
+    const noneModeInput = document.createElement('input');
+    noneModeInput.inputMode = 'none';
+    expect(isVirtualKeyboardTarget(noneModeInput)).toBe(false);
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    expect(isVirtualKeyboardTarget(checkbox)).toBe(false);
+
+    const button = document.createElement('input');
+    button.type = 'button';
+    expect(isVirtualKeyboardTarget(button)).toBe(false);
+
+    const editable = document.createElement('div');
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    expect(isVirtualKeyboardTarget(editable)).toBe(true);
+
+    expect(isVirtualKeyboardTarget(document.createElement('div'))).toBe(false);
+    expect(isVirtualKeyboardTarget(null)).toBe(false);
+  });
+
+  it('computes mobile viewport offsets across keyboard, stuck offset, pinch zoom, and desktop states', () => {
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 844,
+        visualOffsetTop: 0,
+        visualScale: 1,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
+
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 520,
+        visualOffsetTop: 0,
+        visualScale: 1,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: true,
+        isPhoneStandalone: true,
+      }),
+    ).toEqual({ isKeyboardOpen: true, bottomOffsetPx: 0, topOffsetPx: 0 });
+
+    // Stuck positive visualViewport.offsetTop after keyboard dismiss
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 844,
+        visualOffsetTop: 354,
+        visualScale: 1,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 354, topOffsetPx: 354 });
+
+    // Stuck shrunken standalone iPhone layoutHeight (598 vs 952 resting)
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 440,
+        layoutHeight: 598,
+        visualHeight: 598,
+        visualOffsetTop: 0,
+        visualScale: 1,
+        restingHeight: 952,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 354, topOffsetPx: 0 });
+
+    // Never pull bottom nav upward when visualHeight is still recovering
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 520,
+        visualOffsetTop: 0,
+        visualScale: 1,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
+
+    // Pinch-zoomed viewport should not trigger keyboard hiding or offsets
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 400,
+        visualOffsetTop: 150,
+        visualScale: 1.5,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
+
+    // Desktop viewports are always unaffected
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 1280,
+        layoutHeight: 800,
+        visualHeight: 500,
+        visualOffsetTop: 200,
+        visualScale: 1,
+        restingHeight: 800,
+        hasFocusedKeyboardTarget: true,
+        isPhoneStandalone: false,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
+  });
+
+  it('stabilizes virtual keyboard classes, residual visualViewport offsets, dialog close blur, and navigation blur', () => {
+    vi.useFakeTimers();
+
+    const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+    const originalVisualViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+    const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+    const originalPlatform = Object.getOwnPropertyDescriptor(navigator, 'platform');
+    const originalMaxTouchPoints = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints');
+
+    const vvListeners = new Map<string, Set<EventListener>>();
+    const mockVv = {
+      width: 390,
+      height: 844,
+      offsetTop: 0,
+      offsetLeft: 0,
+      pageTop: 0,
+      pageLeft: 0,
+      scale: 1,
+      addEventListener: (type: string, cb: EventListener) => {
+        if (!vvListeners.has(type)) {
+          vvListeners.set(type, new Set());
+        }
+        vvListeners.get(type)?.add(cb);
+      },
+      removeEventListener: (type: string, cb: EventListener) => {
+        vvListeners.get(type)?.delete(cb);
+      },
+      dispatch: (type: string) => {
+        for (const cb of vvListeners.get(type) ?? []) {
+          cb(new Event(type));
+        }
+      },
+    };
+
+    const afterOpened$ = new Subject<{ beforeClosed: () => Subject<unknown> }>();
+    const afterAllClosed$ = new Subject<void>();
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+    const input1 = document.createElement('input');
+    const input2 = document.createElement('input');
+    document.body.appendChild(input1);
+    document.body.appendChild(input2);
+
+    try {
+      Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+      Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
+      Object.defineProperty(window, 'visualViewport', { value: mockVv, configurable: true });
+      Object.defineProperty(navigator, 'userAgent', {
+        value:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'platform', { value: 'iPhone', configurable: true });
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          PwaService,
+          { provide: SwUpdate, useValue: mockSwUpdate },
+          { provide: Router, useValue: mockRouter },
+          { provide: MatSnackBar, useValue: mockSnackBar },
+          {
+            provide: MatDialog,
+            useValue: {
+              open: vi.fn(),
+              afterOpened: afterOpened$.asObservable(),
+              afterAllClosed: afterAllClosed$.asObservable(),
+            },
+          },
+        ],
+      });
+      TestBed.inject(PwaService);
+
+      const html = document.documentElement;
+
+      // 1. Focusing input + shrinking visualViewport hides bottom nav via class
+      input1.focus();
+      mockVv.height = 500;
+      mockVv.dispatch('resize');
+      expect(html.classList.contains('app-virtual-keyboard-open')).toBe(true);
+
+      // 2. Moving focus directly to another input skips post-blur scroll stabilization
+      scrollToSpy.mockClear();
+      input1.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: input2 }));
+      input2.focus();
+      vi.advanceTimersByTime(500);
+      expect(scrollToSpy).not.toHaveBeenCalled();
+
+      // 3. Blurring input clears keyboard class and triggers scrollTo stabilization passes
+      input2.blur();
+      mockVv.height = 844;
+      mockVv.offsetTop = 320;
+      mockVv.dispatch('scroll');
+      expect(html.classList.contains('app-virtual-keyboard-open')).toBe(false);
+      expect(html.getAttribute('data-vv-offset')).toBe('true');
+      expect(html.style.getPropertyValue('--app-vv-bottom-offset')).toBe('320px');
+      expect(html.style.getPropertyValue('--app-vv-top-offset')).toBe('320px');
+
+      vi.advanceTimersByTime(500);
+      expect(scrollToSpy).toHaveBeenCalled();
+
+      // Clearing offsetTop restores normal CSS anchoring
+      mockVv.offsetTop = 0;
+      mockVv.dispatch('scroll');
+      expect(html.hasAttribute('data-vv-offset')).toBe(false);
+      expect(html.style.getPropertyValue('--app-vv-bottom-offset')).toBe('');
+      expect(html.style.getPropertyValue('--app-vv-top-offset')).toBe('');
+
+      // 4. Dialog beforeClosed blurs focused keyboard target before CDK un-fixes <html>
+      const beforeClosed$ = new Subject<unknown>();
+      afterOpened$.next({ beforeClosed: () => beforeClosed$ });
+      input1.focus();
+      expect(document.activeElement).toBe(input1);
+      beforeClosed$.next(undefined);
+      expect(document.activeElement).not.toBe(input1);
+
+      scrollToSpy.mockClear();
+      afterAllClosed$.next();
+      vi.advanceTimersByTime(500);
+      expect(scrollToSpy).toHaveBeenCalled();
+
+      // 5. Router NavigationStart blurs focused keyboard target
+      input2.focus();
+      expect(document.activeElement).toBe(input2);
+      routerEvents$.next(new NavigationStart(2, '/schedule'));
+      expect(document.activeElement).not.toBe(input2);
+    } finally {
+      input1.remove();
+      input2.remove();
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+      if (originalInnerWidth) {
+        Object.defineProperty(window, 'innerWidth', originalInnerWidth);
+      }
+      if (originalInnerHeight) {
+        Object.defineProperty(window, 'innerHeight', originalInnerHeight);
+      }
+      if (originalVisualViewport) {
+        Object.defineProperty(window, 'visualViewport', originalVisualViewport);
+      } else {
+        delete (window as unknown as Record<string, unknown>)['visualViewport'];
+      }
+      if (originalUserAgent) {
+        Object.defineProperty(navigator, 'userAgent', originalUserAgent);
+      }
+      if (originalPlatform) {
+        Object.defineProperty(navigator, 'platform', originalPlatform);
+      }
+      if (originalMaxTouchPoints) {
+        Object.defineProperty(navigator, 'maxTouchPoints', originalMaxTouchPoints);
+      }
+    }
   });
 });
