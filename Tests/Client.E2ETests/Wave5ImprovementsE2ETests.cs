@@ -72,16 +72,17 @@ public sealed class Wave5ImprovementsE2ETests : E2ETestBase
         await Expect(quickStart).ToContainTextAsync("Import Paprika");
         await Expect(quickStart).ToContainTextAsync("Create First Recipe");
 
-        // 3. Seed photo-less recipe with tag, cook log note, food item, and shopping list
+        // 3. Seed photo-less recipes with tag, cook log note, food item, and shopping list
         var uid = Guid.NewGuid().ToString("N")[..8];
         var recipeTitle = $"Herb Polenta {uid}";
+        var secondRecipeTitle = $"Braised Fennel {uid}";
         var cookNote = $"Extra rosemary worked wonders {uid}";
         var foodName = $"Fontina {uid}";
         var listName = $"Market List {uid}";
 
         await Page.EvaluateAsync(
             """
-            async ({ recipeTitle, cookNote, foodName, listName }) => {
+            async ({ recipeTitle, secondRecipeTitle, cookNote, foodName, listName }) => {
                 const tokenKey = Object.keys(localStorage).find(k => k.endsWith('-token'));
                 const token = tokenKey ? localStorage.getItem(tokenKey) : null;
                 const headers = {
@@ -109,6 +110,13 @@ public sealed class Wave5ImprovementsE2ETests : E2ETestBase
                     notes: cookNote
                 });
 
+                await post('/api/recipes', {
+                    title: secondRecipeTitle,
+                    baseServings: 2,
+                    tagIds,
+                    steps: [{ stepNumber: 1, instruction: 'Roast fennel until caramelized.' }]
+                });
+
                 await post('/api/food-items', {
                     name: foodName,
                     isPantryStaple: false
@@ -122,6 +130,7 @@ public sealed class Wave5ImprovementsE2ETests : E2ETestBase
             new
             {
                 recipeTitle,
+                secondRecipeTitle,
                 cookNote,
                 foodName,
                 listName,
@@ -134,12 +143,99 @@ public sealed class Wave5ImprovementsE2ETests : E2ETestBase
         await Expect(Page.GetByTestId("recipe-card-tinted-header")).ToHaveCountAsync(0);
         await Expect(Page.GetByTestId("recipe-card-cook-note").First).ToContainTextAsync(cookNote);
 
-        // 4. Compact List view toggle persists across reload
+        // 4. Compact List view toggle persists across reload and does not intercept top-of-page controls
         await Page.GetByTestId("cookbook-view-compact-btn").ClickAsync();
         await Expect(Page.GetByTestId("recipes-compact-list")).ToBeVisibleAsync();
         await Page.ReloadAsync();
         await Expect(Page.GetByTestId("recipes-compact-list")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".compact-recipe-row")).ToHaveCountAsync(2);
         await AssertNoHorizontalOverflowAsync("/recipes (compact)");
+
+        var scrollY = await Page.EvaluateAsync<double>("() => window.scrollY");
+        Assert.AreEqual(0, scrollY, 1, "Page should be at scrollY=0 before verifying hit targets.");
+
+        var interceptedControls = await Page.EvaluateAsync<string[]>(
+            """
+            () => {
+                const selectors = [
+                    '.search-field input',
+                    'button.filter-toggle-btn',
+                    '[data-testid="cookbook-surprise-me-btn"]',
+                    '[data-testid="cookbook-view-grid-btn"]',
+                ];
+                const failures = [];
+                for (const sel of selectors) {
+                    const el = document.querySelector(sel);
+                    if (!el) {
+                        failures.push(`${sel}: missing`);
+                        continue;
+                    }
+                    const rect = el.getBoundingClientRect();
+                    const hit = document.elementFromPoint(
+                        rect.left + rect.width / 2,
+                        rect.top + rect.height / 2,
+                    );
+                    if (!hit) {
+                        failures.push(`${sel}: elementFromPoint returned null`);
+                        continue;
+                    }
+                    if (hit.closest('a.recipe-card-link')) {
+                        failures.push(`${sel}: intercepted by a.recipe-card-link (${hit.outerHTML.slice(0, 120)})`);
+                    }
+                }
+                return failures;
+            }
+            """
+        );
+        Assert.IsEmpty(
+            interceptedControls,
+            $"Compact view must not intercept top-of-page controls:\n{string.Join("\n", interceptedControls)}"
+        );
+
+        // Interact with Filters toggle, Search box, and Bulk Select checkbox in Compact view
+        await Page.Locator("button.filter-toggle-btn").ClickAsync();
+        await Expect(Page.Locator("[aria-label='Recipe Filters']")).ToBeVisibleAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/recipes$"));
+        await Page.Locator("button.filter-toggle-btn").ClickAsync();
+        await Expect(Page.Locator("[aria-label='Recipe Filters']")).Not.ToBeVisibleAsync();
+
+        var cookbookSearch = Page.Locator(".search-field input");
+        await cookbookSearch.FillAsync(recipeTitle);
+        await Expect(Page.Locator(".compact-recipe-row")).ToHaveCountAsync(1);
+        await Expect(Page.Locator(".compact-recipe-row")).ToContainTextAsync(recipeTitle);
+        await cookbookSearch.FillAsync("");
+        await Expect(Page.Locator(".compact-recipe-row")).ToHaveCountAsync(2);
+
+        await Page.GetByTestId("cookbook-bulk-select-toggle").ClickAsync();
+        var secondCompactRow = Page.Locator(
+            ".compact-recipe-row",
+            new() { HasTextString = recipeTitle }
+        );
+        await secondCompactRow.GetByTestId("recipe-card-select-checkbox").ClickAsync();
+        await Expect(Page.GetByTestId("cookbook-bulk-org-bar")).ToBeVisibleAsync();
+        await Expect(Page.GetByTestId("cookbook-bulk-org-bar")).ToContainTextAsync("1 selected");
+        await Expect(Page).ToHaveURLAsync(new Regex(".*/recipes$"));
+        await Page.GetByTestId("cookbook-bulk-select-toggle").ClickAsync();
+
+        // Clicking the first (non-last) compact row opens that specific recipe, not the last row
+        var firstCompactRow = Page.Locator(
+            ".compact-recipe-row",
+            new() { HasTextString = secondRecipeTitle }
+        );
+        var firstRowHref = await firstCompactRow
+            .Locator("a.recipe-card-link")
+            .GetAttributeAsync("href");
+        Assert.IsNotNull(firstRowHref);
+        await firstCompactRow.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex($".*{Regex.Escape(firstRowHref)}$"));
+        await Expect(Page.Locator("h1")).ToContainTextAsync(secondRecipeTitle);
+
+        await Page.GotoAsync($"{ServerUrl}/recipes");
+        await Expect(Page.GetByTestId("recipes-compact-list")).ToBeVisibleAsync();
+        await Page.GetByTestId("cookbook-view-grid-btn").ClickAsync();
+        await Expect(Page.Locator(".recipes-grid")).ToBeVisibleAsync();
+        await Page.GetByTestId("cookbook-view-compact-btn").ClickAsync();
+        await Expect(Page.GetByTestId("recipes-compact-list")).ToBeVisibleAsync();
 
         // 5. 4-tab mobile bottom nav + Matcher/Catalog in user menu
         await Expect(Page.Locator("nav.mobile-bottom-nav .mobile-tab")).ToHaveCountAsync(4);

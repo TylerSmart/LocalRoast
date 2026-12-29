@@ -356,6 +356,16 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
+.compact-recipe-row {
+  position: relative;
+}
+
+.compact-select-checkbox {
+  position: relative;
+  z-index: 3;
+  flex-shrink: 0;
+}
+
 .recipe-card.is-selected {
   border-color: var(--mat-sys-primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mat-sys-primary) 35%, transparent) !important;
@@ -777,6 +787,10 @@
       border-radius: 0.85rem;
     }
   }
+}
+
+.compact-recipe-row .recipe-card-link:focus-visible::after {
+  border-radius: 12px;
 }
 
 .recipe-card-desc {

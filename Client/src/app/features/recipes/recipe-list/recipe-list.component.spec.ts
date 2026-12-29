@@ -471,4 +471,30 @@ describe('RecipeListComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="cookbook-quickstart-empty"]')).toBeTruthy();
   });
+
+  it('confines stretched card links to compact rows and keeps bulk-select checkboxes stacked above', () => {
+    component['setViewMode']('compact');
+    component.toggleBulkSelectionMode();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const compactRow = el.querySelector('.compact-recipe-row') as HTMLElement | null;
+    const titleText = el.querySelector(
+      '.compact-recipe-row a.recipe-card-link .compact-title-text',
+    ) as HTMLElement | null;
+    const checkbox = el.querySelector(
+      '.compact-recipe-row .compact-select-checkbox',
+    ) as HTMLElement | null;
+
+    expect(compactRow).not.toBeNull();
+    expect(titleText?.textContent?.trim()).toBe('Classic Bolognese');
+    expect(checkbox).not.toBeNull();
+
+    expect(getComputedStyle(compactRow!).position).toBe('relative');
+    expect(getComputedStyle(checkbox!).position).toBe('relative');
+    expect(getComputedStyle(checkbox!).zIndex).toBe('3');
+
+    component.toggleBulkSelectionMode();
+    component['setViewMode']('grid');
+  });
 });

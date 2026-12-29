@@ -708,6 +708,7 @@
             >
               @if (bulkSelectionMode()) {
                 <mat-checkbox
+                  class="compact-select-checkbox"
                   [checked]="isRecipeSelected(recipe.id)"
                   (click)="$event.stopPropagation()"
                   (change)="toggleRecipeSelected(recipe.id, $event.checked)"
@@ -726,7 +727,7 @@
               <div class="compact-row-body">
                 <div class="compact-title-line">
                   <a class="recipe-card-link compact-title" [routerLink]="['/recipes', recipe.id]">
-                    {{ recipe.title }}
+                    <span class="compact-title-text">{{ recipe.title }}</span>
                   </a>
                   <span class="compact-meta">
                     @if (recipe.totalTimeMinutes) {
