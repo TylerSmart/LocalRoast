@@ -15,12 +15,14 @@ This skill is designed to be run by an **implementation model** after `plan-phas
 ## Step-by-Step Workflow
 
 ### 1. Verify Active Phase Branch & Locate the Plan
+
 1. Run `git branch --show-current`, `git status`, and check `docs/plans/`.
 2. Ensure you are on the target phase branch (`feature/phase-<NN>-<slug>`), **never** on `main`. (If on `main`, check out the existing `feature/phase-<NN>-<slug>` branch before making changes.)
 3. Open the target `docs/plans/phase-<NN>-<slug>.md` file (whose status is `Planned` or `In Progress`) and update the status header to `[~] In Progress`.
 4. **Do not scan the entire codebase**—the plan file already contains exact file paths, C# signatures, EF configurations, API routes, and Angular interfaces. Only read existing files you are directly modifying.
 
 ### 2. Execute Tasks Sequentially (`Task 1` $\rightarrow$ `Task 4`)
+
 Work through each unchecked `- [ ]` task in the checklist section of the plan in order:
 
 1. **Task 1 (Backend Core & Data + EF Migration):**
@@ -37,7 +39,7 @@ Work through each unchecked `- [ ]` task in the checklist section of the plan in
 
 3. **Task 3 (Angular Client & Unit Tests):**
    - Implement TypeScript models, `@Service()` classes, dedicated per-component feature components (`features/<feature>/<component>/` with separate `.ts`, `.html`, and `.scss` files—never inline `template`/`styles`), and routes in `Client/`.
-   - Ensure UI/UX Material 3 compliance: `1:1` circular icon buttons & hover state layers (`compact-icon-btn` / `icon-circle-btn`), unclipped `<mat-label>` strings, native Material Symbols icons without CSS rotation on `<mat-icon>`, `matTooltipPosition="right"` on stacked rail buttons, and `FormGroupDirective.resetForm(...)` / programmatic reactive-control disabling.
+   - Ensure UI/UX Material 3 compliance: canonical `@angular/material` / `@angular/cdk` components instead of bespoke HTML controls (toolbars, form fields, selects, sliders, timepickers, button-toggles, tabs, chips, tables + sort/paginator, dialogs, `ConfirmDialogComponent`, menus, sidenavs/drawers, accordions, `matBadge` with `aria-hidden="false"` on `<mat-icon>`, `matTooltip`, progress bars/spinners, and zero AXE `nested-interactive` nesting), `1:1` circular icon buttons & hover state layers (`compact-icon-btn` / `icon-circle-btn`), unclipped `<mat-label>` strings, native Material Symbols icons without CSS rotation on `<mat-icon>`, `matTooltipPosition="right"` on stacked rail buttons, and `FormGroupDirective.resetForm(...)` / programmatic reactive-control disabling.
    - Write/update `.spec.ts` unit tests.
    - From `Client/`, run `npm run lint`, `npm run build:production`, and `npm test -- --watch=false`. Fix any compile, lint, or test errors until 100% passing.
    - Check off `- [x] Task 3` in the plan file.
