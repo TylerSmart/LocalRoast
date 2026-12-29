@@ -3,6 +3,7 @@
   @if (workload) {
     <section class="live-monitor-section" role="region" aria-label="Live LLM activity monitor">
       <mat-card
+        appearance="outlined"
         class="live-monitor-card"
         [class.is-running]="workload.status === 'Running'"
         [class.is-completed]="workload.status === 'Completed'"
@@ -10,37 +11,40 @@
       >
         <!-- Parallel / Recent Workload Switcher Strip -->
         @if (showWorkloadSelector()) {
-          <div
-            class="workload-selector-strip"
-            role="tablist"
+          <mat-tab-group
+            class="workload-selector-strip compact-mat-tabs"
+            [selectedIndex]="selectedWorkloadIndex()"
+            (selectedIndexChange)="selectWorkloadByIndex($event)"
+            [disablePagination]="true"
+            mat-stretch-tabs="false"
             aria-label="Active and recent LLM tasks"
           >
             @for (item of allWorkloads(); track item.workloadId) {
-              <button
-                type="button"
-                class="workload-tab-pill"
-                [class.selected]="item.workloadId === workload.workloadId"
-                [class.running]="item.status === 'Running'"
-                [class.completed]="item.status === 'Completed'"
-                [class.failed]="item.status === 'Failed'"
-                role="tab"
-                [attr.aria-selected]="item.workloadId === workload.workloadId"
-                (click)="selectWorkload(item.workloadId)"
-              >
-                @if (item.status === 'Running') {
-                  <span class="pill-pulse-dot" aria-hidden="true"></span>
-                } @else if (item.status === 'Completed') {
-                  <mat-icon class="pill-state-icon">check_circle</mat-icon>
-                } @else if (item.status === 'Failed') {
-                  <mat-icon class="pill-state-icon">error</mat-icon>
-                } @else {
-                  <mat-icon class="pill-state-icon">pause_circle</mat-icon>
-                }
-                <span class="pill-kind">{{ getKindLabel(item.kind) }}:</span>
-                <span class="pill-title">{{ item.title }}</span>
-              </button>
+              <mat-tab>
+                <ng-template mat-tab-label>
+                  <span
+                    class="workload-tab-pill"
+                    [class.selected]="item.workloadId === workload.workloadId"
+                    [class.running]="item.status === 'Running'"
+                    [class.completed]="item.status === 'Completed'"
+                    [class.failed]="item.status === 'Failed'"
+                  >
+                    @if (item.status === 'Running') {
+                      <span class="pill-pulse-dot" aria-hidden="true"></span>
+                    } @else if (item.status === 'Completed') {
+                      <mat-icon class="pill-state-icon">check_circle</mat-icon>
+                    } @else if (item.status === 'Failed') {
+                      <mat-icon class="pill-state-icon">error</mat-icon>
+                    } @else {
+                      <mat-icon class="pill-state-icon">pause_circle</mat-icon>
+                    }
+                    <span class="pill-kind">{{ getKindLabel(item.kind) }}:</span>
+                    <span class="pill-title">{{ item.title }}</span>
+                  </span>
+                </ng-template>
+              </mat-tab>
             }
-          </div>
+          </mat-tab-group>
         }
 
         <!-- Workload Header -->
@@ -153,11 +157,12 @@
                   [class.seg-failed]="segment.state === 'Failed'"
                   [matTooltip]="getSegmentTooltip(segment)"
                 >
-                  <div class="segment-bar">
-                    @if (segment.state === 'Active') {
-                      <div class="segment-active-shimmer"></div>
-                    }
-                  </div>
+                  <mat-progress-bar
+                    class="segment-progress-bar"
+                    [mode]="segment.state === 'Active' ? 'indeterminate' : 'determinate'"
+                    [value]="segment.state === 'Completed' || segment.state === 'Failed' ? 100 : 0"
+                    [attr.aria-label]="segment.label + ': ' + segment.state"
+                  ></mat-progress-bar>
                   <div class="segment-caption">
                     @if (segment.state === 'Completed') {
                       <mat-icon class="segment-state-icon">check</mat-icon>
@@ -190,15 +195,16 @@
         }
 
         <!-- Chat-App Style Thought History & Stream Drawer -->
-        <div class="stream-drawer">
-          <div class="stream-toolbar">
-            <button
-              type="button"
-              class="thoughts-toggle-btn"
-              (click)="toggleThoughtsOpen()"
-              [attr.aria-expanded]="isThoughtsOpen()"
-              aria-label="Toggle model thinking and live stream history"
-            >
+        <mat-expansion-panel
+          class="stream-drawer"
+          [expanded]="isThoughtsOpen()"
+          (expandedChange)="setThoughtsOpen($event)"
+        >
+          <mat-expansion-panel-header
+            class="thoughts-toggle-btn"
+            aria-label="Toggle model thinking and live stream history"
+          >
+            <mat-panel-title class="thoughts-title-group">
               <mat-icon class="thoughts-icon">psychology</mat-icon>
               <span>Model Thinking &amp; Stream</span>
               @if (workload.calls.length > 0) {
@@ -207,80 +213,75 @@
                   {{ workload.calls.length === 1 ? 'call' : 'calls' }}
                 </span>
               }
-              <mat-icon class="chevron-icon">
-                {{ isThoughtsOpen() ? 'expand_less' : 'expand_more' }}
-              </mat-icon>
-            </button>
+            </mat-panel-title>
+          </mat-expansion-panel-header>
 
-            @if (isThoughtsOpen()) {
-              <div class="stream-toolbar-actions">
-                <button
-                  type="button"
-                  class="json-toggle-pill"
-                  [class.active]="showJsonOutput()"
-                  [attr.aria-pressed]="showJsonOutput()"
-                  (click)="toggleShowJsonOutput()"
-                  matTooltip="Toggle raw structured JSON output alongside model thoughts"
-                >
-                  <mat-icon>code</mat-icon>
-                  <span>Show JSON</span>
-                </button>
+          <div class="stream-toolbar">
+            <div class="stream-toolbar-actions">
+              <button
+                type="button"
+                mat-stroked-button
+                class="json-toggle-pill"
+                [class.active]="showJsonOutput()"
+                [attr.aria-pressed]="showJsonOutput()"
+                (click)="toggleShowJsonOutput()"
+                matTooltip="Toggle raw structured JSON output alongside model thoughts"
+              >
+                <mat-icon>code</mat-icon>
+                <span>Show JSON</span>
+              </button>
 
-                <button
-                  mat-icon-button
-                  type="button"
-                  class="height-toggle-btn compact-icon-btn"
-                  (click)="toggleViewportHeight()"
-                  [matTooltip]="isTallViewport() ? 'Compact stream height' : 'Expand stream height'"
-                  [attr.aria-label]="
-                    isTallViewport() ? 'Compact stream height' : 'Expand stream height'
-                  "
-                >
-                  <mat-icon>{{ isTallViewport() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
-                </button>
-              </div>
-            }
+              <button
+                mat-icon-button
+                type="button"
+                class="height-toggle-btn compact-icon-btn"
+                (click)="toggleViewportHeight()"
+                [matTooltip]="isTallViewport() ? 'Compact stream height' : 'Expand stream height'"
+                [attr.aria-label]="
+                  isTallViewport() ? 'Compact stream height' : 'Expand stream height'
+                "
+              >
+                <mat-icon>{{ isTallViewport() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+              </button>
+            </div>
           </div>
 
-          @if (isThoughtsOpen()) {
-            <div class="stream-viewport-shell">
-              <div
-                #streamViewport
-                class="stream-viewport"
-                [class.tall]="isTallViewport()"
-                (scroll)="onViewportScroll()"
-                role="log"
-                aria-live="polite"
-                aria-label="Model thinking and activity history"
-              >
-                @if (workload.calls.length === 0) {
-                  <div class="stream-empty-state">
-                    <mat-icon>hourglass_top</mat-icon>
-                    <span>
-                      {{
-                        workload.status === 'Running'
-                          ? 'Preparing workflow step… waiting for the first LLM call.'
-                          : 'No LLM calls were recorded for this task.'
-                      }}
-                    </span>
-                  </div>
-                } @else {
+          <div class="stream-viewport-shell">
+            <div
+              #streamViewport
+              class="stream-viewport"
+              [class.tall]="isTallViewport()"
+              (scroll)="onViewportScroll()"
+              role="log"
+              aria-live="polite"
+              aria-label="Model thinking and activity history"
+            >
+              @if (workload.calls.length === 0) {
+                <div class="stream-empty-state">
+                  <mat-icon>hourglass_top</mat-icon>
+                  <span>
+                    {{
+                      workload.status === 'Running'
+                        ? 'Preparing workflow step… waiting for the first LLM call.'
+                        : 'No LLM calls were recorded for this task.'
+                    }}
+                  </span>
+                </div>
+              } @else {
+                <mat-accordion class="calls-accordion" multi>
                   @for (call of workload.calls; track call.callId; let isLast = $last) {
                     @let expanded = isCallExpanded(call, isLast);
-                    <div
+                    <mat-expansion-panel
                       class="call-trace-card"
                       [class.phase-thinking]="call.phase === 'Thinking'"
                       [class.phase-generating]="call.phase === 'GeneratingOutput'"
                       [class.phase-completed]="call.phase === 'Completed'"
                       [class.phase-failed]="call.phase === 'Failed'"
+                      [expanded]="expanded"
+                      (expandedChange)="setCallExpanded(call, $event)"
                     >
-                      <button
-                        type="button"
-                        class="call-trace-header"
-                        (click)="toggleCallExpanded(call, isLast)"
-                        [attr.aria-expanded]="expanded"
-                      >
-                        <div class="call-trace-title-row">
+                      <mat-expansion-panel-header class="call-trace-header">
+                        <mat-panel-title class="call-trace-title-row">
                           @if (call.phase === 'Thinking') {
                             <mat-icon class="call-phase-icon thinking-pulse">psychology</mat-icon>
                           } @else if (call.phase === 'WaitingForModel') {
@@ -297,88 +298,85 @@
 
                           <span class="call-stage-label">{{ call.stageLabel }}</span>
                           <span class="call-model-tag">{{ call.model }}</span>
-                        </div>
+                        </mat-panel-title>
 
-                        <div class="call-trace-meta-row">
+                        <mat-panel-description class="call-trace-meta-row">
                           <span class="call-phase-summary">{{ getCallPhaseSummary(call) }}</span>
-                          <mat-icon class="call-chevron">
-                            {{ expanded ? 'expand_less' : 'expand_more' }}
-                          </mat-icon>
-                        </div>
-                      </button>
+                        </mat-panel-description>
+                      </mat-expansion-panel-header>
 
-                      @if (expanded) {
-                        <div class="call-trace-body">
-                          @if (call.thinkingText) {
-                            <div class="thinking-prose-block">
-                              <div class="thinking-prose-content">
-                                <span
-                                  class="thinking-prose-text"
-                                  [textContent]="formatThinkingText(call.thinkingText, call.phase)"
-                                ></span>
-                                @if (call.phase === 'Thinking') {
-                                  <span class="stream-cursor" aria-hidden="true"></span>
-                                }
-                              </div>
-                            </div>
-                          } @else if (call.phase === 'WaitingForModel') {
-                            <p class="call-hint-text">Loading model / waiting for first token…</p>
-                          } @else if (!showJsonOutput() && call.phase !== 'Failed') {
-                            <p class="call-hint-text">
-                              @if (!call.thinkingEnabled) {
-                                Thinking is disabled for this stage. Turn on
-                                <strong>Show JSON</strong>
-                                above to inspect the structured output stream.
-                              } @else {
-                                No thinking prose was emitted for this call. Turn on
-                                <strong>Show JSON</strong>
-                                above to inspect the structured output stream.
+                      <div class="call-trace-body">
+                        @if (call.thinkingText) {
+                          <div class="thinking-prose-block">
+                            <div class="thinking-prose-content">
+                              <span
+                                class="thinking-prose-text"
+                                [textContent]="formatThinkingText(call.thinkingText, call.phase)"
+                              ></span>
+                              @if (call.phase === 'Thinking') {
+                                <span class="stream-cursor" aria-hidden="true"></span>
                               }
-                            </p>
-                          }
-
-                          @if (showJsonOutput() && call.outputText) {
-                            <div class="output-json-block">
-                              <div class="output-json-label">Structured Output</div>
-                              <pre class="output-json-pre">
-                                <code
-                                  class="output-json-code"
-                                  [textContent]="formatOutputText(call.outputText, call.phase)"
-                                ></code>
-                                @if (call.phase === 'GeneratingOutput') {
-                                  <span class="stream-cursor" aria-hidden="true"></span>
-                                }
-                              </pre>
                             </div>
-                          }
+                          </div>
+                        } @else if (call.phase === 'WaitingForModel') {
+                          <p class="call-hint-text">Loading model / waiting for first token…</p>
+                        } @else if (!showJsonOutput() && call.phase !== 'Failed') {
+                          <p class="call-hint-text">
+                            @if (!call.thinkingEnabled) {
+                              Thinking is disabled for this stage. Turn on
+                              <strong>Show JSON</strong>
+                              above to inspect the structured output stream.
+                            } @else {
+                              No thinking prose was emitted for this call. Turn on
+                              <strong>Show JSON</strong>
+                              above to inspect the structured output stream.
+                            }
+                          </p>
+                        }
 
-                          @if (call.errorMessage) {
-                            <div class="call-error-notice" role="alert">
-                              <mat-icon>warning</mat-icon>
-                              <span>{{ call.errorMessage }}</span>
-                            </div>
-                          }
-                        </div>
-                      }
-                    </div>
+                        @if (showJsonOutput() && call.outputText) {
+                          <div class="output-json-block">
+                            <div class="output-json-label">Structured Output</div>
+                            <pre class="output-json-pre">
+                              <code
+                                class="output-json-code"
+                                [textContent]="formatOutputText(call.outputText, call.phase)"
+                              ></code>
+                              @if (call.phase === 'GeneratingOutput') {
+                                <span class="stream-cursor" aria-hidden="true"></span>
+                              }
+                            </pre>
+                          </div>
+                        }
+
+                        @if (call.errorMessage) {
+                          <div class="call-error-notice" role="alert">
+                            <mat-icon>warning</mat-icon>
+                            <span>{{ call.errorMessage }}</span>
+                          </div>
+                        }
+                      </div>
+                    </mat-expansion-panel>
                   }
-                }
-              </div>
-
-              @if (isAutoScrollPaused() && workload.status === 'Running') {
-                <button
-                  type="button"
-                  class="jump-to-live-btn"
-                  (click)="jumpToLive()"
-                  aria-label="Jump to latest live output"
-                >
-                  <mat-icon>arrow_downward</mat-icon>
-                  <span>Jump to live</span>
-                </button>
+                </mat-accordion>
               }
             </div>
-          }
-        </div>
+
+            @if (isAutoScrollPaused() && workload.status === 'Running') {
+              <button
+                type="button"
+                mat-flat-button
+                color="primary"
+                class="jump-to-live-btn"
+                (click)="jumpToLive()"
+                aria-label="Jump to latest live output"
+              >
+                <mat-icon>arrow_downward</mat-icon>
+                <span>Jump to live</span>
+              </button>
+            }
+          </div>
+        </mat-expansion-panel>
       </mat-card>
     </section>
   }

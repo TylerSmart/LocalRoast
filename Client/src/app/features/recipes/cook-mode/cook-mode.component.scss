@@ -1,14 +1,38 @@
 :host {
   display: block;
+  min-height: 100vh;
+  min-height: 100svh;
   min-height: 100dvh;
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
 }
 
+.cook-drawer-container {
+  display: block;
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  min-width: 0;
+  overflow: visible;
+  background-color: var(--mat-sys-surface);
+  --mat-sidenav-container-width: min(92vw, 400px);
+  --mat-sidenav-container-background-color: var(--mat-sys-surface);
+  --mat-sidenav-container-text-color: var(--mat-sys-on-surface);
+  --mat-sidenav-scrim-color: rgba(0, 0, 0, 0.5);
+}
+
+.cook-drawer-content {
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  overflow: visible;
+  overflow-x: clip;
+}
+
 .cook-mode-container {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
@@ -38,7 +62,7 @@
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 10;
   flex-wrap: wrap;
 }
 
@@ -131,10 +155,28 @@
 .narration-pill-btn,
 .voice-control-pill-btn,
 .kitchen-ref-pill-btn {
-  cursor: pointer;
+  --mat-button-outlined-container-height: 34px;
+  --mat-button-outlined-horizontal-padding: 0.55rem;
+  --mat-button-outlined-label-text-size: 0.76rem;
+  --mat-button-outlined-label-text-weight: 600;
+  --mat-button-outlined-container-shape: 9999px;
+  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-surface-variant);
+  height: 34px;
+  min-height: 34px;
+  min-width: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background-color: var(--mat-sys-surface);
 
   &:hover {
     background-color: var(--mat-sys-surface-container-high);
+  }
+
+  &.is-active {
+    background-color: var(--mat-sys-primary-container);
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-primary-container);
+    --mat-button-outlined-outline-color: var(--mat-sys-primary);
   }
 }
 
@@ -237,11 +279,11 @@
 }
 
 .servings-val-btn {
-  background: transparent;
-  border: none;
+  --mat-button-text-container-height: 30px;
+  --mat-button-text-horizontal-padding: 0.45rem;
+  min-width: 38px;
+  height: 30px;
   color: inherit;
-  cursor: pointer;
-  padding: 0.25rem 0.35rem;
   border-radius: 6px;
 
   &:hover {
@@ -293,33 +335,36 @@
   flex-shrink: 0;
 }
 
-.mult-chip {
-  min-width: 34px;
+.multiplier-toggle-group {
+  --mat-button-toggle-height: 34px;
+  --mat-button-toggle-label-text-size: 0.78rem;
+  --mat-button-toggle-shape: 9999px;
+  --mat-button-toggle-background-color: var(--mat-sys-surface);
+  --mat-button-toggle-text-color: var(--mat-sys-on-surface-variant);
+  --mat-button-toggle-selected-state-background-color: var(--mat-sys-primary);
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-primary);
+
+  .mult-chip ::ng-deep .mat-button-toggle-label-content {
+    padding: 0 0.5rem;
+    line-height: 34px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.reverse-scale-chip {
+  --mat-button-outlined-container-height: 34px;
+  --mat-button-outlined-horizontal-padding: 0.65rem;
+  --mat-button-outlined-container-shape: 9999px;
   height: 34px;
-  padding: 0 0.4rem;
+  min-width: 0;
   font-size: 0.78rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-
-  &:hover:not(.is-active) {
-    border-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-surface);
-  }
 
   &.is-active {
     background-color: var(--mat-sys-primary);
     color: var(--mat-sys-on-primary);
     border-color: var(--mat-sys-primary);
-    font-weight: 700;
   }
 }
 
@@ -338,53 +383,61 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.55rem max(1rem, env(safe-area-inset-left));
+  padding: 0.35rem max(1rem, env(safe-area-inset-left));
   background-color: var(--mat-sys-surface-container-lowest);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
-  overflow-x: auto;
-  scrollbar-width: none;
+  min-width: 0;
+}
 
-  &::-webkit-scrollbar {
-    display: none;
+.dish-tabs-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  --mat-tab-container-height: 36px;
+  --mat-tab-active-indicator-height: 0px;
+  --mat-tab-divider-height: 0px;
+
+  ::ng-deep .mat-mdc-tab-header {
+    border-bottom: none;
+  }
+
+  ::ng-deep .mat-mdc-tab-labels {
+    gap: 0.45rem;
+  }
+
+  ::ng-deep .mat-mdc-tab {
+    border-radius: 9999px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    background-color: var(--mat-sys-surface);
+    padding: 0 0.75rem;
+    min-width: 0;
+    max-width: 240px;
+
+    &.mdc-tab--active {
+      background-color: var(--mat-sys-primary-container);
+      border-color: var(--mat-sys-primary);
+
+      .dish-tab-title,
+      .dish-tab-progress {
+        color: var(--mat-sys-on-primary-container);
+      }
+    }
   }
 }
 
 .dish-tab-pill {
   display: inline-flex;
   align-items: center;
-  border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  flex-shrink: 0;
-  max-width: 260px;
-
-  &.is-active {
-    background-color: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-    border-color: var(--mat-sys-primary);
-  }
-}
-
-.dish-tab-select-btn {
-  display: inline-flex;
-  align-items: center;
   gap: 0.4rem;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 0.35rem 0.35rem 0.35rem 0.75rem;
-  cursor: pointer;
   min-width: 0;
+  max-width: 215px;
 }
 
 .dish-tab-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .dish-tab-progress {
@@ -398,17 +451,14 @@
 }
 
 .dish-tab-close-btn {
-  --compact-btn-size: 26px;
-  width: 26px !important;
-  height: 26px !important;
-  margin-right: 0.25rem;
+  --compact-btn-size: 32px;
   flex-shrink: 0;
 
   mat-icon {
-    font-size: 15px;
-    width: 15px;
-    height: 15px;
-    line-height: 15px;
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
   }
 }
 
@@ -901,19 +951,20 @@
 }
 
 .step-dot-btn {
+  --mat-button-outlined-container-height: 40px;
+  --mat-button-outlined-horizontal-padding: 0;
+  --mat-button-outlined-container-shape: 9999px;
+  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-surface);
+  --mat-button-outlined-label-text-weight: 600;
+  --mat-button-outlined-label-text-size: 0.85rem;
   width: 40px;
+  min-width: 40px !important;
   height: 40px;
+  min-height: 40px;
   border-radius: 50%;
-  border: 1px solid var(--mat-sys-outline-variant);
   background-color: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-  font-weight: 600;
-  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
@@ -921,22 +972,22 @@
 
   &.is-completed {
     background-color: var(--app-success-container);
-    color: var(--app-on-success-container);
-    border-color: transparent;
+    --mat-button-outlined-label-text-color: var(--app-on-success-container);
+    --mat-button-outlined-outline-color: transparent;
   }
 
   &.is-active {
     background-color: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-    border-color: var(--mat-sys-primary);
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-primary-container);
+    --mat-button-outlined-outline-color: var(--mat-sys-primary);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
     font-weight: 700;
   }
 
   &.prep-dot-btn {
     width: auto;
-    min-width: 52px;
-    padding: 0 0.75rem;
+    min-width: 52px !important;
+    --mat-button-outlined-horizontal-padding: 0.75rem;
     border-radius: 9999px;
   }
 }
@@ -1201,7 +1252,7 @@
   --timer-tray-gutter: 1.25rem;
   position: sticky;
   bottom: 0;
-  z-index: 100;
+  z-index: 10;
   background-color: var(--mat-sys-surface-container);
   border-top: 1px solid var(--mat-sys-outline-variant);
   box-shadow: 0 -4px 16px color-mix(in srgb, var(--mat-sys-shadow) 10%, transparent);
@@ -1372,49 +1423,28 @@
   }
 }
 
-/* 5. Mobile Slide-Up Drawer */
-.mobile-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  border: none;
-  padding: 0;
-  outline: none;
-  cursor: pointer;
-  z-index: 200;
-}
-
+/* 5. Mobile Side Ingredients Drawer (Material <mat-drawer>) */
 .mobile-ingredients-drawer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  max-height: 80dvh;
-  padding-bottom: env(safe-area-inset-bottom);
-  background-color: var(--mat-sys-surface);
   border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
-  z-index: 201;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.22);
-}
+  border-bottom-left-radius: 20px;
+  border-left: 1px solid var(--mat-sys-outline-variant);
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.22);
+  padding-bottom: env(safe-area-inset-bottom);
 
-.drawer-handle {
-  width: 36px;
-  height: 4px;
-  border-radius: 9999px;
-  background-color: var(--mat-sys-outline-variant);
-  margin: 0.55rem auto 0;
-  flex-shrink: 0;
+  ::ng-deep .mat-drawer-inner-container {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 }
 
 .drawer-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.65rem 1.15rem 0.75rem;
+  padding: 0.75rem 1.15rem;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
+  flex-shrink: 0;
 
   h3 {
     margin: 0;
@@ -1430,6 +1460,7 @@
 }
 
 .drawer-body {
+  flex: 1 1 auto;
   overflow-y: auto;
   min-height: 0;
   overscroll-behavior: contain;
@@ -1549,10 +1580,7 @@
     grid-row: 1;
   }
 
-  .wake-lock-pill,
-  .narration-pill-btn,
-  .voice-control-pill-btn,
-  .kitchen-ref-pill-btn {
+  .wake-lock-pill {
     width: 36px;
     height: 36px;
     min-width: 36px;
@@ -1561,6 +1589,27 @@
     border-radius: 50%;
     gap: 0;
     padding: 0;
+  }
+
+  .narration-pill-btn,
+  .voice-control-pill-btn,
+  .kitchen-ref-pill-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    aspect-ratio: 1 / 1;
+    border-radius: 50% !important;
+
+    ::ng-deep .mdc-button__label {
+      display: none !important;
+    }
+
+    mat-icon {
+      margin: 0 !important;
+    }
   }
 
   .exit-label,

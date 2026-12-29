@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
@@ -12,7 +11,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { interval } from 'rxjs';
 import { APP_STORAGE_PREFIX } from '../../../app.branding';
@@ -27,10 +29,17 @@ import { IngestionRealtimeService } from '../../../core/services/ingestion/inges
 
 @Component({
   selector: 'app-ingestion-live-monitor',
-  imports: [MatButtonModule, MatCardModule, MatIconModule, MatTooltipModule],
+  imports: [
+    MatButtonModule,
+    MatCardModule,
+    MatExpansionModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTabsModule,
+    MatTooltipModule,
+  ],
   templateUrl: './ingestion-live-monitor.component.html',
   styleUrl: './ingestion-live-monitor.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionLiveMonitorComponent {
   private readonly realtime = inject(IngestionRealtimeService);
@@ -66,6 +75,15 @@ export class IngestionLiveMonitorComponent {
     }
 
     return this.activeWorkloads()[0] ?? this.recentWorkloads()[0] ?? null;
+  });
+
+  readonly selectedWorkloadIndex = computed<number>(() => {
+    const current = this.selectedWorkload();
+    if (!current) {
+      return 0;
+    }
+    const idx = this.allWorkloads().findIndex((w) => w.workloadId === current.workloadId);
+    return idx >= 0 ? idx : 0;
   });
 
   readonly isThoughtsOpen = signal<boolean>(
@@ -207,6 +225,13 @@ export class IngestionLiveMonitorComponent {
     this.isAutoScrollPaused.set(false);
   }
 
+  selectWorkloadByIndex(index: number): void {
+    const item = this.allWorkloads()[index];
+    if (item) {
+      this.selectWorkload(item.workloadId);
+    }
+  }
+
   dismissWorkload(workloadId: string): void {
     if (this.userSelectedWorkloadId() === workloadId) {
       this.userSelectedWorkloadId.set(null);
@@ -215,7 +240,10 @@ export class IngestionLiveMonitorComponent {
   }
 
   toggleThoughtsOpen(): void {
-    const next = !this.isThoughtsOpen();
+    this.setThoughtsOpen(!this.isThoughtsOpen());
+  }
+
+  setThoughtsOpen(next: boolean): void {
     this.isThoughtsOpen.set(next);
     this.writeBoolStorage(this.thoughtsOpenStorageKey, next);
     if (next) {
@@ -261,9 +289,13 @@ export class IngestionLiveMonitorComponent {
 
   toggleCallExpanded(call: LlmCallTraceDto, isLatest: boolean): void {
     const current = this.isCallExpanded(call, isLatest);
+    this.setCallExpanded(call, !current);
+  }
+
+  setCallExpanded(call: LlmCallTraceDto, expanded: boolean): void {
     this.manualCallExpandState.update((prev) => ({
       ...prev,
-      [call.callId]: !current,
+      [call.callId]: expanded,
     }));
   }
 

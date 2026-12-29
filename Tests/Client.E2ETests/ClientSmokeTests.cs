@@ -88,7 +88,7 @@ public sealed class ClientSmokeTests : E2ETestBase
         await Expect(Page.Locator(".timer-badge")).ToContainTextAsync("20 min");
 
         // 5. Test Live 2x Scaling
-        await Page.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
         await Expect(Page.Locator(".ingredient-row")).ToContainTextAsync("4 cups");
 
         // 6. Test Metric Unit Switching

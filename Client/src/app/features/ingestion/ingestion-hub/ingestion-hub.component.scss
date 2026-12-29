@@ -61,14 +61,21 @@
   }
 
   &.offline {
+    --mat-button-outlined-container-height: 26px;
+    --mat-button-outlined-horizontal-padding: 0.65rem;
+    --mat-button-outlined-label-text-size: 0.74rem;
+    --mat-button-outlined-label-text-weight: 600;
+    --mat-button-outlined-container-shape: 999px;
+    --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-surface-variant);
+    height: auto;
+    min-height: 26px;
     background-color: var(--mat-sys-surface-container-highest);
-    color: var(--mat-sys-on-surface-variant);
-    border-color: var(--mat-sys-outline-variant);
     cursor: pointer;
 
     &:hover {
       background-color: var(--mat-sys-surface-container-high);
-      color: var(--mat-sys-on-surface);
+      --mat-button-outlined-label-text-color: var(--mat-sys-on-surface);
     }
   }
 }
@@ -207,30 +214,51 @@
 }
 
 .channel-toggle-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  --mat-tab-container-height: 40px;
+  --mat-tab-active-indicator-height: 0px;
+  --mat-tab-divider-height: 0px;
+
+  ::ng-deep .mat-mdc-tab-header {
+    border-bottom: none;
+  }
+
+  ::ng-deep .mat-mdc-tab-labels {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  ::ng-deep .mat-mdc-tab {
+    min-width: 0;
+    padding: 0 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    background-color: var(--mat-sys-surface);
+
+    &.mdc-tab--active {
+      background-color: var(--mat-sys-primary);
+      border-color: var(--mat-sys-primary);
+
+      .tab-pill {
+        color: var(--mat-sys-on-primary);
+      }
+    }
+  }
+
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    display: none;
+  }
 }
 
 .tab-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);
-  cursor: pointer;
   font-size: 0.86rem;
   font-weight: 600;
-  flex-shrink: 0;
-  min-height: 40px;
   max-width: 100%;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
 
   mat-icon {
     font-size: 18px;
@@ -238,17 +266,6 @@
     height: 18px;
     line-height: 18px;
     flex-shrink: 0;
-  }
-
-  &:hover:not(.active) {
-    background-color: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
-  }
-
-  &.active {
-    background-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary);
-    border-color: var(--mat-sys-primary);
   }
 }
 
@@ -565,8 +582,7 @@
 .filter-strip {
   flex: 1;
   min-width: 0;
-  display: flex;
-  gap: 0.45rem;
+  display: block;
   overflow-x: auto;
   scrollbar-width: none;
   padding: 0.1rem 0 0.25rem;
@@ -574,31 +590,34 @@
   &::-webkit-scrollbar {
     display: none;
   }
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    width: max-content;
+  }
+
+  ::ng-deep .mat-mdc-chip.filter-pill {
+    margin: 0;
+  }
 }
 
 .filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  cursor: pointer;
-  font-size: 0.84rem;
-  font-weight: 500;
+  --mat-chip-elevated-container-color: var(--mat-sys-surface);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface-variant);
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-primary-container);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-primary-container);
   white-space: nowrap;
   flex-shrink: 0;
-  min-height: 38px;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
 
-  &:hover:not(.active) {
-    background-color: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
+  ::ng-deep .mat-mdc-chip-action-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
   }
 
   .count-badge {
@@ -613,9 +632,6 @@
   }
 
   &.active {
-    background-color: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-    border-color: var(--mat-sys-primary);
     font-weight: 600;
 
     .count-badge {
@@ -1015,27 +1031,12 @@
 
 .detail-toggle-btn {
   align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.1rem 0.25rem 0.1rem 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font: inherit;
+  --mat-button-text-container-height: 28px;
+  --mat-button-text-horizontal-padding: 0.35rem;
+  min-height: 28px;
+  height: auto;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--mat-sys-primary);
-
-  mat-icon {
-    font-size: 1.1rem;
-    width: 1.1rem;
-    height: 1.1rem;
-  }
-
-  &:hover {
-    text-decoration: underline;
-  }
 }
 
 .job-actions {
@@ -1244,20 +1245,43 @@
   }
 
   .channel-toggle-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
+    --mat-tab-container-height: auto;
+
+    ::ng-deep .mat-mdc-tab-label-container {
+      overflow: visible;
+    }
+
+    ::ng-deep .mat-mdc-tab-labels {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    ::ng-deep .mat-mdc-tab {
+      justify-content: flex-start;
+      border-radius: 12px;
+      min-height: 40px;
+      padding: 0.35rem 0.65rem;
+    }
+
+    ::ng-deep .mdc-tab__content,
+    ::ng-deep .mdc-tab__text-label {
+      max-width: 100%;
+      overflow: hidden;
+    }
   }
 
   .tab-pill {
-    width: 100%;
-    justify-content: flex-start;
-    text-align: left;
-    border-radius: 12px;
-    padding: 0.5rem 0.65rem;
+    min-width: 0;
+    max-width: 100%;
     font-size: 0.78rem;
     line-height: 1.2;
-    min-height: 44px;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .capture-form .form-actions button {

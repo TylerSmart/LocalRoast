@@ -62,7 +62,8 @@
     } @else if (!isLoading()) {
       <div class="users-list">
         @for (user of filteredUsers(); track user.id) {
-          <div
+          <mat-card
+            appearance="outlined"
             class="user-row"
             [class.is-self]="user.id === currentUserId()"
             [attr.data-testid]="'managed-user-row-' + user.username"
@@ -162,7 +163,7 @@
                 </button>
               }
             </div>
-          </div>
+          </mat-card>
         }
       </div>
     }

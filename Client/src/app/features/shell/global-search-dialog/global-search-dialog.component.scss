@@ -9,31 +9,49 @@
 }
 
 .search-input-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   flex-shrink: 0;
 
-  .dialog-search-field {
-    flex: 1 1 auto;
-    min-width: 0;
+  .search-form-field {
+    width: 100%;
+    --mat-form-field-container-height: 44px;
+    --mat-form-field-container-vertical-padding: 10px;
   }
 
   .search-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
     color: var(--mat-sys-primary);
   }
 
-  .clear-query-btn {
-    --compact-btn-size: 32px;
-    color: var(--mat-sys-on-surface-variant);
+  .dialog-search-input {
+    font-size: 0.98rem;
+    color: var(--mat-sys-on-surface);
+
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
   }
 
+  .search-suffix-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 4px;
+  }
+
+  .clear-query-btn,
   .close-btn {
-    --compact-btn-size: 36px;
-    flex-shrink: 0;
+    --compact-btn-size: 32px;
     color: var(--mat-sys-on-surface-variant);
+    flex-shrink: 0;
+  }
+
+  .search-action-divider {
+    height: 18px;
+    flex-shrink: 0;
   }
 
   .search-spinner {
@@ -65,18 +83,13 @@
 
 .result-item {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
+  height: auto !important;
+  min-height: 54px;
+  padding: 0 !important;
   border: 1px solid transparent;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
+  border-radius: 10px !important;
+  --mat-list-list-item-container-shape: 10px;
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease;
@@ -85,6 +98,20 @@
   &.active {
     background-color: var(--mat-sys-surface-container-high);
     border-color: color-mix(in srgb, var(--mat-sys-primary) 24%, transparent);
+  }
+
+  ::ng-deep .mdc-list-item__content {
+    padding: 0;
+    overflow: visible;
+  }
+
+  .result-item-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 12px;
+    text-align: left;
   }
 
   .item-icon-wrapper {
@@ -243,12 +270,17 @@
 
   .search-input-wrapper {
     padding: 8px 10px;
-    gap: 6px;
+
+    .dialog-search-input {
+      font-size: 0.92rem;
+    }
   }
 
   .result-item {
-    gap: 10px;
-    padding: 9px 10px;
+    .result-item-inner {
+      gap: 10px;
+      padding: 9px 10px;
+    }
 
     .item-type-badge {
       display: none;

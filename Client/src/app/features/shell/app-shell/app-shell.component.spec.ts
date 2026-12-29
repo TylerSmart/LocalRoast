@@ -165,9 +165,23 @@ describe('AppShellComponent', () => {
   });
 
   it('renders review inbox count badge when count > 0', () => {
-    const badge = fixture.nativeElement.querySelector('.inbox-count-badge');
-    expect(badge).toBeTruthy();
-    expect(badge.textContent.trim()).toBe('2');
+    const desktopBadgeHost = fixture.nativeElement.querySelector(
+      'nav.desktop-nav .inbox-badge-icon',
+    ) as HTMLElement | null;
+    expect(desktopBadgeHost).toBeTruthy();
+    expect(desktopBadgeHost?.classList.contains('mat-badge-hidden')).toBe(false);
+    const desktopBadge = desktopBadgeHost?.querySelector('.mat-badge-content');
+    expect(desktopBadge).toBeTruthy();
+    expect(desktopBadge?.textContent?.trim()).toBe('2');
+
+    const mobileBadgeHost = fixture.nativeElement.querySelector(
+      'nav.mobile-bottom-nav mat-icon.mat-badge',
+    ) as HTMLElement | null;
+    expect(mobileBadgeHost).toBeTruthy();
+    expect(mobileBadgeHost?.classList.contains('mat-badge-hidden')).toBe(false);
+    const mobileBadge = mobileBadgeHost?.querySelector('.mat-badge-content');
+    expect(mobileBadge).toBeTruthy();
+    expect(mobileBadge?.textContent?.trim()).toBe('2');
   });
 
   it('opens and toggles search dialog on openGlobalSearch() with single circular button', () => {

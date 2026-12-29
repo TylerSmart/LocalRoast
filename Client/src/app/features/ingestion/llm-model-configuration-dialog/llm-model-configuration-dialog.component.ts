@@ -1,22 +1,16 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTimepickerModule } from '@angular/material/timepicker';
 import type {
   LlmConnectionDto,
   LlmModelConfigurationDto,
@@ -25,8 +19,11 @@ import type {
 import { LlmSettingsService } from '../../../core/services/llm-settings/llm-settings.service';
 import {
   LLM_TIMEZONE_OPTIONS,
+  TWENTY_FOUR_HOUR_TIME_FORMATS,
+  dateToTimeString,
   filterModels,
   providerLabel,
+  timeStringToDate,
 } from '../llm-settings-dialog/llm-settings.utils';
 
 export interface LlmModelConfigurationDialogData {
@@ -37,6 +34,7 @@ export interface LlmModelConfigurationDialogData {
 
 @Component({
   selector: 'app-llm-model-configuration-dialog',
+  providers: [provideNativeDateAdapter(TWENTY_FOUR_HOUR_TIME_FORMATS)],
   imports: [
     ReactiveFormsModule,
     MatDialogModule,
@@ -47,10 +45,10 @@ export interface LlmModelConfigurationDialogData {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    MatTimepickerModule,
   ],
   templateUrl: './llm-model-configuration-dialog.component.html',
   styleUrl: './llm-model-configuration-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmModelConfigurationDialogComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -107,9 +105,9 @@ export class LlmModelConfigurationDialogComponent implements OnInit {
       this.sourceConfig?.dailyQuotaResetTimezone ?? '',
       [Validators.maxLength(64)],
     ),
-    dailyQuotaResetTime: this.fb.nonNullable.control(this.sourceConfig?.dailyQuotaResetTime ?? '', [
-      Validators.pattern(/^$|^([01]\d|2[0-3]):[0-5]\d$/),
-    ]),
+    dailyQuotaResetTime: this.fb.control<Date | null>(
+      timeStringToDate(this.sourceConfig?.dailyQuotaResetTime ?? null),
+    ),
   });
 
   private readonly connectionIdValue = toSignal(this.form.controls.connectionId.valueChanges, {
@@ -225,7 +223,7 @@ export class LlmModelConfigurationDialogComponent implements OnInit {
       requestsPerMinute: values.requestsPerMinute,
       dailyRequestQuota: values.dailyRequestQuota,
       dailyQuotaResetTimezone: values.dailyQuotaResetTimezone.trim() || null,
-      dailyQuotaResetTime: values.dailyQuotaResetTime.trim() || null,
+      dailyQuotaResetTime: dateToTimeString(values.dailyQuotaResetTime),
     };
     const editing = this.editingConfiguration();
     const request$ = editing

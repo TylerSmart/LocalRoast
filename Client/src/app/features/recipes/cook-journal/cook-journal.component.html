@@ -70,31 +70,37 @@
         </mat-select>
       </mat-form-field>
 
-      <button
-        mat-stroked-button
-        type="button"
-        class="filter-pill"
-        [class.is-active]="withNotesOnly()"
-        data-testid="journal-notes-only-toggle"
-        [attr.aria-pressed]="withNotesOnly()"
-        (click)="toggleNotesOnly()"
+      <mat-chip-listbox
+        [multiple]="true"
+        class="journal-filter-chips compact-mat-chips"
+        aria-label="Cook journal toggles"
       >
-        <mat-icon>notes</mat-icon>
-        <span>Has Notes</span>
-      </button>
+        <mat-chip-option
+          class="filter-pill"
+          [class.is-active]="withNotesOnly()"
+          [selected]="withNotesOnly()"
+          data-testid="journal-notes-only-toggle"
+          (selectionChange)="$event.isUserInput && toggleNotesOnly()"
+        >
+          <span class="filter-pill-inner">
+            <mat-icon aria-hidden="true">notes</mat-icon>
+            <span>Has Notes</span>
+          </span>
+        </mat-chip-option>
 
-      <button
-        mat-stroked-button
-        type="button"
-        class="filter-pill"
-        [class.is-active]="withPhotosOnly()"
-        data-testid="journal-photos-only-toggle"
-        [attr.aria-pressed]="withPhotosOnly()"
-        (click)="togglePhotosOnly()"
-      >
-        <mat-icon>photo_camera</mat-icon>
-        <span>Has Photo</span>
-      </button>
+        <mat-chip-option
+          class="filter-pill"
+          [class.is-active]="withPhotosOnly()"
+          [selected]="withPhotosOnly()"
+          data-testid="journal-photos-only-toggle"
+          (selectionChange)="$event.isUserInput && togglePhotosOnly()"
+        >
+          <span class="filter-pill-inner">
+            <mat-icon aria-hidden="true">photo_camera</mat-icon>
+            <span>Has Photo</span>
+          </span>
+        </mat-chip-option>
+      </mat-chip-listbox>
     </div>
   </section>
 

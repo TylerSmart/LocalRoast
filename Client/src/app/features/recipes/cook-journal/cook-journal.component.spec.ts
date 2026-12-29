@@ -64,7 +64,9 @@ describe('CookJournalComponent', () => {
 
   it('toggles filter pills and reloads journal with parameters', () => {
     const el = fixture.nativeElement as HTMLElement;
-    (el.querySelector('[data-testid="journal-notes-only-toggle"]') as HTMLButtonElement).click();
+    (
+      el.querySelector('[data-testid="journal-notes-only-toggle"] button') as HTMLButtonElement
+    ).click();
     expect(mockRecipeService.getRecentCookJournal).toHaveBeenLastCalledWith(
       expect.objectContaining({
         page: 1,

@@ -92,27 +92,26 @@
   border: 1px solid var(--mat-sys-outline-variant);
 
   .jump-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
+    --mat-button-text-container-height: 32px;
+    --mat-button-text-horizontal-padding: 0.7rem;
+    --mat-button-text-container-shape: 9999px;
+    --mat-button-text-label-text-color: var(--mat-sys-on-surface-variant);
+    --mat-button-text-label-text-size: 0.82rem;
+    --mat-button-text-label-text-weight: 500;
     height: 32px;
-    padding: 0 0.7rem;
-    border: none;
-    border-radius: 9999px;
-    background: transparent;
-    color: var(--mat-sys-on-surface-variant);
-    font-family: var(--app-font-family);
-    font-size: 0.82rem;
-    font-weight: 500;
-    cursor: pointer;
+    min-height: 32px;
+    min-width: 0;
     white-space: nowrap;
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease;
+
+    ::ng-deep .mdc-button__label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
 
     &:hover {
       background-color: var(--mat-sys-surface-container-highest);
-      color: var(--mat-sys-on-surface);
+      --mat-button-text-label-text-color: var(--mat-sys-on-surface);
     }
 
     .jump-count {
@@ -156,18 +155,26 @@
   }
 
   .validation-jump-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.3rem 0.65rem;
-    border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, var(--mat-sys-on-error-container) 30%, transparent);
+    --mat-button-outlined-container-height: 28px;
+    --mat-button-outlined-horizontal-padding: 0.65rem;
+    --mat-button-outlined-container-shape: 9999px;
+    --mat-button-outlined-outline-color: color-mix(
+      in srgb,
+      var(--mat-sys-on-error-container) 30%,
+      transparent
+    );
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-surface);
+    --mat-button-outlined-label-text-size: 0.8rem;
+    --mat-button-outlined-label-text-weight: 500;
+    height: auto;
+    min-height: 28px;
     background-color: color-mix(in srgb, var(--mat-sys-surface) 82%, transparent);
-    color: var(--mat-sys-on-surface);
-    font-family: var(--app-font-family);
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
+
+    ::ng-deep .mdc-button__label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
 
     mat-icon {
       font-size: 14px;
@@ -533,42 +540,17 @@
   .selected-pills-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
     min-width: 0;
   }
 
   .selected-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    height: 28px;
-    padding: 0 0.5rem 0 0.65rem;
-    border-radius: 9999px;
-    border: 1px solid var(--mat-sys-primary);
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    font-family: var(--app-font-family);
-    font-size: 0.8rem;
-    font-weight: 500;
-    cursor: pointer;
+    --mat-chip-elevated-container-color: var(--mat-sys-secondary-container);
+    --mat-chip-label-text-color: var(--mat-sys-on-secondary-container);
+    --mat-chip-outline-color: var(--mat-sys-primary);
 
     &.is-collection {
-      background-color: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-
-    mat-icon {
-      font-size: 14px;
-      width: 14px;
-      height: 14px;
-    }
-
-    .remove-pill-icon {
-      opacity: 0.75;
-    }
-
-    &:hover .remove-pill-icon {
-      opacity: 1;
+      --mat-chip-elevated-container-color: var(--mat-sys-primary-container);
+      --mat-chip-label-text-color: var(--mat-sys-on-primary-container);
     }
   }
 }
@@ -627,20 +609,52 @@
 }
 
 .tag-category-tabs {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
+  display: block;
+  max-width: none;
   overflow-x: auto;
   margin-inline: calc(var(--editor-card-gutter) * -1);
-  padding: 0.1rem var(--editor-card-gutter) 0.25rem;
+  padding: 0.1rem 0 0.25rem;
   scroll-padding-inline: var(--editor-card-gutter);
   scrollbar-width: none;
+  --mat-tab-container-height: 32px;
+  --mat-tab-active-indicator-height: 0px;
+  --mat-tab-divider-height: 0px;
 
   &::-webkit-scrollbar {
     display: none;
   }
 
+  ::ng-deep .mat-mdc-tab-header,
+  ::ng-deep .mat-mdc-tab-label-container,
+  ::ng-deep .mat-mdc-tab-list {
+    overflow: visible !important;
+    display: block !important;
+    border-bottom: none !important;
+  }
+
+  ::ng-deep .mat-mdc-tab-labels {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 0.35rem;
+    padding-inline: var(--editor-card-gutter);
+  }
+
+  ::ng-deep .mat-mdc-tab {
+    min-width: 0;
+    padding: 0;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+  }
+
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    display: none;
+  }
+
   .category-tab-pill {
+    display: inline-flex;
+    align-items: center;
     flex-shrink: 0;
     height: 30px;
     padding: 0 0.7rem;
@@ -651,17 +665,11 @@
     font-family: var(--app-font-family);
     font-size: 0.8rem;
     font-weight: 500;
-    cursor: pointer;
     white-space: nowrap;
     transition:
       background-color 0.15s ease,
       border-color 0.15s ease,
       color 0.15s ease;
-
-    &:hover {
-      background-color: var(--mat-sys-surface-container);
-      color: var(--mat-sys-on-surface);
-    }
 
     &.is-active {
       background-color: var(--mat-sys-primary);
@@ -752,22 +760,9 @@
   }
 
   .chip-manage-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    min-height: 24px;
-    aspect-ratio: 1 / 1;
-    padding: 0;
+    --compact-btn-size: 26px;
     margin-right: 2px;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
     color: var(--mat-sys-on-surface-variant);
-    cursor: pointer;
-    flex-shrink: 0;
 
     mat-icon {
       font-size: 14px;
@@ -956,18 +951,7 @@
   }
 
   .drag-handle-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    aspect-ratio: 1 / 1;
-    background: transparent;
+    --compact-btn-size: 28px;
     color: var(--mat-sys-on-surface-variant);
     cursor: grab;
     flex-shrink: 0;
@@ -1135,24 +1119,17 @@
 }
 
 .option-toggle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
+  --mat-button-outlined-container-height: 28px;
+  --mat-button-outlined-horizontal-padding: 0.6rem;
+  --mat-button-outlined-container-shape: 9999px;
+  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-surface-variant);
+  --mat-button-outlined-label-text-size: 0.78rem;
+  --mat-button-outlined-label-text-weight: 500;
   height: 28px;
-  padding: 0 0.6rem;
-  border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  min-height: 28px;
   background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  font-family: var(--app-font-family);
-  font-size: 0.78rem;
-  font-weight: 500;
-  cursor: pointer;
   white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
 
   mat-icon {
     font-size: 15px;
@@ -1160,54 +1137,27 @@
     height: 15px;
   }
 
-  &:hover {
-    border-color: var(--mat-sys-outline);
-    color: var(--mat-sys-on-surface);
-  }
-
   &.is-active {
     background-color: var(--mat-sys-secondary-container);
-    border-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-secondary-container);
+    --mat-button-outlined-outline-color: var(--mat-sys-primary);
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-secondary-container);
     font-weight: 600;
   }
 }
 
-.catalog-linked-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+.catalog-linked-chip-set {
   margin-left: auto;
-  padding: 0.1rem 0.25rem 0.1rem 0.55rem;
-  border-radius: 9999px;
-  background-color: var(--app-success-container);
-  color: var(--app-on-success-container);
-  font-size: 0.75rem;
-  font-weight: 600;
+  max-width: 100%;
+}
+
+.catalog-linked-pill {
+  --mat-chip-elevated-container-color: var(--app-success-container);
+  --mat-chip-label-text-color: var(--app-on-success-container);
+  --mat-chip-outline-color: transparent;
   max-width: 100%;
 
-  span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .unlink-catalog-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    min-width: 20px;
-    min-height: 20px;
-    padding: 0;
-    aspect-ratio: 1 / 1;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
     color: inherit;
-    cursor: pointer;
-    flex-shrink: 0;
 
     mat-icon {
       font-size: 14px;
@@ -1536,7 +1486,7 @@ button[mat-stroked-button] {
     margin-left: auto;
   }
 
-  .catalog-linked-pill {
+  .catalog-linked-chip-set {
     margin-left: 0;
   }
 

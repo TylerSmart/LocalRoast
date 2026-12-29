@@ -238,41 +238,41 @@
     </header>
 
     <!-- Mobile Pane Switcher (Visible on mobile <= 960px) -->
-    <div class="mobile-pane-switcher" role="tablist" aria-label="Review Pane">
-      <button
-        type="button"
+    <mat-button-toggle-group
+      class="mobile-pane-switcher compact-button-toggles"
+      [value]="mobilePane()"
+      (change)="setMobilePane($event.value)"
+      hideSingleSelectionIndicator
+      aria-label="Review Pane"
+    >
+      <mat-button-toggle
+        value="source"
         class="switcher-pill"
         [class.active]="mobilePane() === 'source'"
         (click)="setMobilePane('source')"
-        role="tab"
-        [attr.aria-selected]="mobilePane() === 'source'"
       >
         <mat-icon>history_edu</mat-icon>
         <span>Original Source</span>
-      </button>
-      <button
-        type="button"
+      </mat-button-toggle>
+      <mat-button-toggle
+        value="draft"
         class="switcher-pill"
         [class.active]="mobilePane() === 'draft'"
         (click)="setMobilePane('draft')"
-        role="tab"
-        [attr.aria-selected]="mobilePane() === 'draft'"
       >
         <mat-icon>edit_note</mat-icon>
         <span>Edit Draft</span>
-      </button>
-      <button
-        type="button"
+      </mat-button-toggle>
+      <mat-button-toggle
+        value="preview"
         class="switcher-pill preview-pill"
         [class.active]="mobilePane() === 'preview'"
         (click)="setMobilePane('preview')"
-        role="tab"
-        [attr.aria-selected]="mobilePane() === 'preview'"
       >
         <mat-icon>visibility</mat-icon>
         <span>Preview</span>
-      </button>
-    </div>
+      </mat-button-toggle>
+    </mat-button-toggle-group>
 
     <!-- Side-by-Side Review Grid -->
     <div class="review-split-grid">
@@ -383,9 +383,15 @@
       >
         <!-- Draft Pane View Toggle (Edit vs Preview) -->
         <div class="draft-pane-toolbar">
-          <div class="pane-view-toggle">
-            <button
-              type="button"
+          <mat-button-toggle-group
+            class="pane-view-toggle compact-button-toggles"
+            [value]="rightPaneMode()"
+            (change)="setRightPaneMode($event.value)"
+            hideSingleSelectionIndicator
+            aria-label="Draft editor view mode"
+          >
+            <mat-button-toggle
+              value="edit"
               class="view-toggle-btn"
               [class.active]="rightPaneMode() === 'edit'"
               (click)="setRightPaneMode('edit')"
@@ -393,9 +399,9 @@
             >
               <mat-icon>edit_note</mat-icon>
               <span>Edit Draft</span>
-            </button>
-            <button
-              type="button"
+            </mat-button-toggle>
+            <mat-button-toggle
+              value="preview"
               class="view-toggle-btn preview-toggle-btn"
               [class.active]="rightPaneMode() === 'preview'"
               (click)="setRightPaneMode('preview')"
@@ -403,8 +409,8 @@
             >
               <mat-icon>visibility</mat-icon>
               <span>Recipe Preview</span>
-            </button>
-          </div>
+            </mat-button-toggle>
+          </mat-button-toggle-group>
 
           @if (rightPaneMode() === 'preview') {
             <button
@@ -467,30 +473,33 @@
                       @for (target of diagnosticJumpTargets(); track target.id) {
                         <button
                           type="button"
+                          mat-stroked-button
                           class="diagnostic-target"
                           [class.severity-error]="target.severity === 'error'"
                           [class.severity-warning]="target.severity === 'warning'"
                           [attr.aria-label]="'Go to ' + target.label"
                           (click)="scrollToTarget(target.id, target.severity)"
                         >
-                          <span class="diagnostic-target-header">
-                            <span class="diagnostic-target-label">{{ target.label }}</span>
-                            <mat-icon class="diagnostic-target-jump" aria-hidden="true"
-                              >arrow_downward</mat-icon
-                            >
-                          </span>
-                          @for (issue of target.issues; track $index) {
-                            <span
-                              class="diagnostic-item"
-                              [class.severity-error]="issue.severity === 'error'"
-                              [class.severity-warning]="issue.severity === 'warning'"
-                            >
-                              <mat-icon aria-hidden="true">{{
-                                issue.severity === 'error' ? 'error_outline' : 'warning_amber'
-                              }}</mat-icon>
-                              <span>{{ issue.message }}</span>
+                          <span class="diagnostic-target-inner">
+                            <span class="diagnostic-target-header">
+                              <span class="diagnostic-target-label">{{ target.label }}</span>
+                              <mat-icon class="diagnostic-target-jump" aria-hidden="true"
+                                >arrow_downward</mat-icon
+                              >
                             </span>
-                          }
+                            @for (issue of target.issues; track $index) {
+                              <span
+                                class="diagnostic-item"
+                                [class.severity-error]="issue.severity === 'error'"
+                                [class.severity-warning]="issue.severity === 'warning'"
+                              >
+                                <mat-icon aria-hidden="true">{{
+                                  issue.severity === 'error' ? 'error_outline' : 'warning_amber'
+                                }}</mat-icon>
+                                <span>{{ issue.message }}</span>
+                              </span>
+                            }
+                          </span>
                         </button>
                       }
                     </div>
@@ -651,47 +660,58 @@
                 @if (collections().length > 0) {
                   <div class="taxonomy-chip-strip">
                     <span class="strip-label">Collections:</span>
-                    <div class="chips-row">
+                    <mat-chip-listbox
+                      [multiple]="true"
+                      class="chips-row compact-mat-chips"
+                      aria-label="Suggested Collections"
+                    >
                       @for (col of collections(); track col.id) {
-                        <button
-                          type="button"
+                        <mat-chip-option
                           class="chip-toggle"
+                          [value]="col.id"
                           [class.selected]="selectedCollectionIds().has(col.id)"
+                          [selected]="selectedCollectionIds().has(col.id)"
                           (click)="toggleCollection(col.id)"
                         >
                           {{ col.name }}
-                        </button>
+                        </mat-chip-option>
                       }
-                    </div>
+                    </mat-chip-listbox>
                   </div>
                 }
 
                 @if (tags().length > 0 || proposedTagNames().length > 0) {
                   <div class="taxonomy-chip-strip">
                     <span class="strip-label">Suggested Tags:</span>
-                    <div class="chips-row">
+                    <mat-chip-listbox
+                      [multiple]="true"
+                      class="chips-row compact-mat-chips"
+                      aria-label="Suggested Tags"
+                    >
                       @for (tg of tags(); track tg.id) {
-                        <button
-                          type="button"
+                        <mat-chip-option
                           class="chip-toggle tag-toggle"
+                          [value]="tg.id"
                           [class.selected]="selectedTagIds().has(tg.id)"
+                          [selected]="selectedTagIds().has(tg.id)"
                           (click)="toggleTag(tg.id)"
                         >
                           {{ tg.name }}
-                        </button>
+                        </mat-chip-option>
                       }
                       @for (propTag of proposedTagNames(); track propTag) {
-                        <button
-                          type="button"
+                        <mat-chip-option
                           class="chip-toggle proposed-tag-toggle"
+                          [value]="propTag"
                           [class.selected]="selectedProposedTagNames().has(propTag)"
+                          [selected]="selectedProposedTagNames().has(propTag)"
                           (click)="toggleProposedTag(propTag)"
                           [attr.aria-label]="'Toggle new tag ' + propTag"
                         >
                           + {{ propTag }}
-                        </button>
+                        </mat-chip-option>
                       }
-                    </div>
+                    </mat-chip-listbox>
                   </div>
                 }
               </mat-card-content>

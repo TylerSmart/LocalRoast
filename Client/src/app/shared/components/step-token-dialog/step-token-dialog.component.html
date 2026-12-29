@@ -66,25 +66,36 @@
       @if (ingredientOptions.length > 0) {
         <div class="quick-ingredients">
           <span class="quick-label">Recipe ingredients:</span>
-          <div class="quick-chips">
+          <mat-chip-listbox
+            [hideSingleSelectionIndicator]="true"
+            class="quick-chips compact-mat-chips"
+            aria-label="Recipe ingredients"
+          >
             @for (opt of ingredientOptions; track $index) {
-              <button
-                type="button"
+              @let isSelected =
+                (opt.id && ingredientForm.get('ingredientId')?.value === opt.id) ||
+                (!ingredientForm.get('ingredientId')?.value &&
+                  ingredientForm.get('ingredient')?.value === opt.displayName);
+              <mat-chip-option
                 class="quick-chip-btn"
-                (click)="onSelectIngredientOption(opt)"
-                [class.active]="
-                  (opt.id && ingredientForm.get('ingredientId')?.value === opt.id) ||
-                  (!ingredientForm.get('ingredientId')?.value &&
-                    ingredientForm.get('ingredient')?.value === opt.displayName)
+                [selected]="isSelected"
+                [class.active]="isSelected"
+                (selectionChange)="
+                  $event.isUserInput &&
+                    ($event.selected
+                      ? onSelectIngredientOption(opt)
+                      : ($event.source.selected = true))
                 "
               >
-                <span>{{ opt.displayName }}</span>
-                @if (formatIngredientOptionLabel(opt); as qtyHint) {
-                  <span class="quick-chip-qty">({{ qtyHint }})</span>
-                }
-              </button>
+                <span class="quick-chip-inner">
+                  <span>{{ opt.displayName }}</span>
+                  @if (formatIngredientOptionLabel(opt); as qtyHint) {
+                    <span class="quick-chip-qty">({{ qtyHint }})</span>
+                  }
+                </span>
+              </mat-chip-option>
             }
-          </div>
+          </mat-chip-listbox>
         </div>
       }
 

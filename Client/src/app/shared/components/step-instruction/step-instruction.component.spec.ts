@@ -28,7 +28,9 @@ describe('StepInstructionComponent', () => {
     const chips = el.querySelectorAll('.inline-amount');
     expect(chips.length).toBe(1);
     expect(chips[0].textContent).toBe('1 cup butter');
-    expect(chips[0].getAttribute('title')).toBe('butter');
+    const describedBy = chips[0].getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)?.textContent?.trim()).toBe('butter');
     expect(chips[0].classList).not.toContain('is-scaled');
   });
 

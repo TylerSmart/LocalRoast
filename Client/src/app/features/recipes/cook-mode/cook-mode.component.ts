@@ -1,3 +1,5 @@
+import { A11yModule } from '@angular/cdk/a11y';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -7,8 +9,8 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -21,6 +23,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -125,7 +129,8 @@ export type CookIngredientSection = ContiguousSectionGroup<ScaledCookIngredient>
 
 @Component({
   imports: [
-    CdkTrapFocus,
+    A11yModule,
+    NgTemplateOutlet,
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
@@ -135,6 +140,8 @@ export type CookIngredientSection = ContiguousSectionGroup<ScaledCookIngredient>
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatSidenavModule,
+    MatTabsModule,
     MatTooltipModule,
     MatDividerModule,
     MatProgressSpinnerModule,
@@ -161,6 +168,13 @@ export class CookModeComponent implements OnInit, OnDestroy {
   private readonly title = inject(Title);
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly mobileDrawerCloseBtn = viewChild('mobileDrawerCloseBtn', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+  private readonly mobileIngredientsBtn = viewChild('mobileIngredientsBtn', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+  private drawerFocusRafId: number | null = null;
   private readonly ingredientHighlight = createIngredientHighlightController((hostEl) => {
     const desktopPane = hostEl.querySelector<HTMLElement>('.cook-ingredients-pane');
     const isDesktopHidden = desktopPane ? getComputedStyle(desktopPane).display === 'none' : false;
@@ -174,7 +188,10 @@ export class CookModeComponent implements OnInit, OnDestroy {
   protected readonly highlightedIngredientId = this.ingredientHighlight.highlightedIngredientId;
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.ingredientHighlight.clear());
+    this.destroyRef.onDestroy(() => {
+      this.ingredientHighlight.clear();
+      this.cancelDrawerFocusAttempt();
+    });
   }
 
   protected highlightIngredient(id: string | null): void {
@@ -245,6 +262,12 @@ export class CookModeComponent implements OnInit, OnDestroy {
   protected readonly reverseScalableIngredients = computed(() =>
     (this.recipe()?.ingredients ?? []).filter((ing) => ing.quantity != null && ing.quantity > 0),
   );
+
+  protected readonly activeDishIndex = computed(() => {
+    const activeId = this.activeDishId();
+    const idx = this.dishSessions().findIndex((s) => s.recipe.id === activeId);
+    return idx >= 0 ? idx : 0;
+  });
 
   protected readonly selectedReverseScaleIngredient = computed(() => {
     const list = this.reverseScalableIngredients();
@@ -1083,11 +1106,77 @@ export class CookModeComponent implements OnInit, OnDestroy {
   }
 
   protected toggleMobileDrawer(): void {
-    this.isMobileDrawerOpen.update((open) => !open);
+    const nextOpen = !this.isMobileDrawerOpen();
+    this.isMobileDrawerOpen.set(nextOpen);
+    if (nextOpen) {
+      this.scheduleDrawerCloseButtonFocus();
+    } else {
+      this.restoreIngredientsTriggerFocus();
+    }
   }
 
   protected closeMobileDrawer(): void {
     this.isMobileDrawerOpen.set(false);
+    this.restoreIngredientsTriggerFocus();
+  }
+
+  protected onDrawerOpenedChange(opened: boolean): void {
+    this.isMobileDrawerOpen.set(opened);
+    if (opened) {
+      this.scheduleDrawerCloseButtonFocus();
+    } else {
+      this.restoreIngredientsTriggerFocus();
+    }
+  }
+
+  private cancelDrawerFocusAttempt(): void {
+    if (this.drawerFocusRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.drawerFocusRafId);
+      this.drawerFocusRafId = null;
+    }
+  }
+
+  private scheduleDrawerCloseButtonFocus(attemptsRemaining = 20): void {
+    this.cancelDrawerFocusAttempt();
+    const attempt = (remaining: number): void => {
+      this.drawerFocusRafId = null;
+      if (!this.isMobileDrawerOpen()) {
+        return;
+      }
+      const btn = this.mobileDrawerCloseBtn()?.nativeElement;
+      if (btn && getComputedStyle(btn).visibility !== 'hidden') {
+        btn.focus({ preventScroll: true });
+        if (document.activeElement === btn) {
+          return;
+        }
+      }
+      if (remaining > 0 && typeof requestAnimationFrame === 'function') {
+        this.drawerFocusRafId = requestAnimationFrame(() => attempt(remaining - 1));
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      this.drawerFocusRafId = requestAnimationFrame(() => attempt(attemptsRemaining));
+    } else {
+      attempt(0);
+    }
+  }
+
+  private restoreIngredientsTriggerFocus(): void {
+    queueMicrotask(() => {
+      if (!this.isMobileDrawerOpen()) {
+        const trigger = this.mobileIngredientsBtn()?.nativeElement;
+        if (trigger && document.activeElement !== trigger) {
+          trigger.focus({ preventScroll: true });
+        }
+      }
+    });
+  }
+
+  protected onDishTabIndexChange(index: number): void {
+    const session = this.dishSessions()[index];
+    if (session) {
+      this.switchDish(session.recipe.id);
+    }
   }
 
   protected dismissNoteCallout(): void {

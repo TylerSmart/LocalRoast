@@ -205,19 +205,20 @@
 
   .invite-item {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background-color: var(--mat-sys-surface);
-    border: 1px solid var(--mat-sys-outline-variant);
+    --mat-card-outlined-container-shape: 10px;
+    --mat-card-outlined-container-color: var(--mat-sys-surface);
+    --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
     transition: background-color 0.15s ease;
 
     &.is-revoked,
     &.is-redeemed {
       opacity: 0.82;
-      background-color: var(--mat-sys-surface-container-low);
+      --mat-card-outlined-container-color: var(--mat-sys-surface-container-low);
     }
 
     &.is-expired {

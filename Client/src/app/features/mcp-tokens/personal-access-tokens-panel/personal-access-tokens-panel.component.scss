@@ -17,28 +17,14 @@
   }
 
   .mcp-capabilities-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
     margin-top: 10px;
 
     .mcp-cap-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      background-color: var(--mat-sys-surface-container);
-      color: var(--mat-sys-on-surface-variant);
-      border: 1px solid var(--mat-sys-outline-variant);
-      font-size: 0.74rem;
-      font-weight: 500;
-      line-height: 1.1;
+      --mat-chip-elevated-container-color: var(--mat-sys-surface-container);
+      --mat-chip-label-text-color: var(--mat-sys-on-surface-variant);
+      --mat-chip-outline-color: var(--mat-sys-outline-variant);
 
       mat-icon {
-        font-size: 14px;
-        width: 14px;
-        height: 14px;
         color: var(--mat-sys-primary);
       }
     }
@@ -48,28 +34,46 @@
 .auth-mode-switcher {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  width: 100%;
   padding: 5px;
+  gap: 8px;
   border-radius: 12px;
   background-color: var(--mat-sys-surface-container);
   border: 1px solid var(--mat-sys-outline-variant);
+  --mat-button-toggle-shape: 9px;
+  --mat-button-toggle-height: auto;
+  --mat-button-toggle-background-color: transparent;
+  --mat-button-toggle-selected-state-background-color: var(--mat-sys-primary-container);
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-primary-container);
+  --mat-button-toggle-text-color: var(--mat-sys-on-surface-variant);
+  --mat-button-toggle-divider-color: transparent;
 
   .mode-switch-btn {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 12px;
     border-radius: 9px;
     border: 1px solid transparent;
-    background: transparent;
-    color: var(--mat-sys-on-surface-variant);
-    cursor: pointer;
-    text-align: left;
-    font: inherit;
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease,
-      border-color 0.15s ease;
+
+    &.mat-button-toggle-checked {
+      border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
+
+      mat-icon {
+        color: var(--mat-sys-primary);
+      }
+    }
+
+    ::ng-deep .mat-button-toggle-button {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    ::ng-deep .mat-button-toggle-label-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      line-height: 1.25;
+      width: 100%;
+    }
 
     mat-icon {
       font-size: 20px;
@@ -93,21 +97,7 @@
         font-size: 0.72rem;
         opacity: 0.85;
         line-height: 1.25;
-      }
-    }
-
-    &:hover:not(.is-active) {
-      background-color: var(--mat-sys-surface-container-high);
-      color: var(--mat-sys-on-surface);
-    }
-
-    &.is-active {
-      background-color: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
-
-      mat-icon {
-        color: var(--mat-sys-primary);
+        white-space: normal;
       }
     }
   }
@@ -235,9 +225,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 12px;
-  background-color: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-card-outlined-container-shape: 12px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-low);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
 
   .card-header {
     display: flex;
@@ -409,18 +399,19 @@
 
   .token-item {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background-color: var(--mat-sys-surface);
-    border: 1px solid var(--mat-sys-outline-variant);
+    --mat-card-outlined-container-shape: 10px;
+    --mat-card-outlined-container-color: var(--mat-sys-surface);
+    --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
     transition: background-color 0.15s ease;
 
     &.is-revoked {
       opacity: 0.78;
-      background-color: var(--mat-sys-surface-container-low);
+      --mat-card-outlined-container-color: var(--mat-sys-surface-container-low);
     }
 
     &.is-expired {

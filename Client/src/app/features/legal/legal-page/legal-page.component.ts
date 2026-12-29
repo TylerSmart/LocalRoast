@@ -5,8 +5,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { APP_BRAND_ICON, APP_BRAND_MARK_SRC, APP_LEGAL, APP_NAME } from '../../../app.branding';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme/theme.service';
@@ -29,12 +31,13 @@ const THEME_LABELS: Record<ThemeMode, string> = {
 @Component({
   imports: [
     RouterLink,
-    RouterLinkActive,
     MatButtonModule,
     MatCardModule,
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
+    MatTabsModule,
+    MatToolbarModule,
     MatTooltipModule,
     BrandMarkComponent,
   ],

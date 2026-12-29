@@ -1,15 +1,10 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -49,6 +44,9 @@ export const EXPIRATION_OPTIONS: ExpirationOption[] = [
     DatePipe,
     ReactiveFormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
+    MatCardModule,
+    MatChipsModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -58,7 +56,6 @@ export const EXPIRATION_OPTIONS: ExpirationOption[] = [
   ],
   templateUrl: './personal-access-tokens-panel.component.html',
   styleUrl: './personal-access-tokens-panel.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PersonalAccessTokensPanelComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

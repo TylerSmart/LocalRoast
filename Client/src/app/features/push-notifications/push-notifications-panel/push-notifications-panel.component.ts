@@ -1,14 +1,8 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -30,6 +24,7 @@ import { PwaService } from '../../../core/services/pwa/pwa.service';
     DatePipe,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
@@ -38,7 +33,6 @@ import { PwaService } from '../../../core/services/pwa/pwa.service';
   ],
   templateUrl: './push-notifications-panel.component.html',
   styleUrl: './push-notifications-panel.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PushNotificationsPanelComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

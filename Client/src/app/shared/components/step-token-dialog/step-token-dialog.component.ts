@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -86,6 +87,7 @@ export const DIMENSION_UNITS: readonly { value: DimensionUnit; label: string }[]
     MatDialogActions,
     MatAutocompleteModule,
     MatButtonModule,
+    MatChipsModule,
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,

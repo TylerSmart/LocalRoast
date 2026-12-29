@@ -565,7 +565,7 @@ public sealed class LlmProfilesAndRefinementE2ETests : E2ETestBase
             .FillAsync($"{mockServer.BaseUrl}/blog/crispy-sesame-tofu");
         await Page.Locator("button[aria-label='Queue recipe URLs']").ClickAsync();
 
-        await Page.Locator("button.filter-pill", new() { HasText = "Published" }).ClickAsync();
+        await Page.Locator(".filter-pill", new() { HasText = "Published" }).ClickAsync();
         var jobCard = Page.Locator(".job-card", new() { HasText = recipeTitle }).First;
         await WaitForLocatorWithRefreshAsync(jobCard);
 
@@ -719,7 +719,7 @@ public sealed class LlmProfilesAndRefinementE2ETests : E2ETestBase
             .FillAsync($"{mockServer.BaseUrl}/blog/crispy-sesame-tofu");
         await Page.Locator("button[aria-label='Queue recipe URLs']").ClickAsync();
 
-        await Page.Locator("button.filter-pill", new() { HasText = "Published" }).ClickAsync();
+        await Page.Locator(".filter-pill", new() { HasText = "Published" }).ClickAsync();
         var jobCard = Page.Locator(".job-card", new() { HasText = initialTitle }).First;
         await WaitForLocatorWithRefreshAsync(jobCard);
 
@@ -1138,8 +1138,7 @@ public sealed class LlmProfilesAndRefinementE2ETests : E2ETestBase
                     }
                     """;
 
-                await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" })
-                    .ClickAsync();
+                await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
                 await Page.Locator("input[formcontrolname='titleHint']").FillAsync(title);
                 await Page.Locator("textarea[formcontrolname='rawText']")
                     .FillAsync($"{title}\n2 cloves garlic\nSaute garlic for 2 minutes.");
@@ -1158,8 +1157,7 @@ public sealed class LlmProfilesAndRefinementE2ETests : E2ETestBase
             await Expect(pauseBtn).ToContainTextAsync("Resume Ingestion");
 
             await Page.SetViewportSizeAsync(360, 740);
-            await Page.Locator("button.filter-pill", new() { HasText = "Review Inbox" })
-                .ClickAsync();
+            await Page.Locator(".filter-pill", new() { HasText = "Review Inbox" }).ClickAsync();
 
             var chosenCard = Page.Locator(
                 ".job-card",

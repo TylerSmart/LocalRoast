@@ -233,153 +233,146 @@
     @if (viewMode() !== 'month' && weekData()) {
       <div cdkDropListGroup class="week-view-wrapper">
         <!-- Mobile-Only On-Deck Drawer Toggle (Visible <= 900px) -->
-        <div class="mobile-ondeck-card">
-          <button
-            type="button"
-            class="mobile-ondeck-header"
-            (click)="toggleMobileOnDeck()"
-            [attr.aria-expanded]="mobileOnDeckOpen()"
-            aria-label="Toggle On-Deck tray"
-          >
-            <div class="mobile-ondeck-title-group">
+        <mat-expansion-panel
+          class="mobile-ondeck-card"
+          [expanded]="mobileOnDeckOpen()"
+          (expandedChange)="mobileOnDeckOpen.set($event)"
+        >
+          <mat-expansion-panel-header class="mobile-ondeck-header" aria-label="Toggle On-Deck tray">
+            <mat-panel-title class="mobile-ondeck-title-group">
               <mat-icon class="ondeck-icon">view_sidebar</mat-icon>
               <span class="mobile-ondeck-title">On-Deck This Week</span>
               <span class="ondeck-count-chip">{{ weekData()!.onDeckEntries.length }}</span>
-            </div>
-            <mat-icon class="ondeck-chevron">{{
-              mobileOnDeckOpen() ? 'expand_less' : 'expand_more'
-            }}</mat-icon>
-          </button>
+            </mat-panel-title>
+          </mat-expansion-panel-header>
 
-          @if (mobileOnDeckOpen()) {
-            <div
-              cdkDropList
-              [cdkDropListData]="{ isOnDeck: true, weekStartDate: activePeriodStart() }"
-              (cdkDropListDropped)="onDrop($event)"
-              class="mobile-ondeck-body"
-            >
-              @if (weekData()!.onDeckEntries.length === 0) {
-                <p class="ondeck-empty-hint">
-                  Drop meals here you plan to make this week without picking a night yet!
-                </p>
-              } @else {
-                <div class="mobile-ondeck-items">
-                  @for (entry of weekData()!.onDeckEntries; track entry.id) {
-                    <div
-                      cdkDrag
-                      [cdkDragData]="entry"
-                      [cdkDragStartDelay]="dragStartDelay"
-                      (cdkDragStarted)="onDragStarted($event)"
-                      (cdkDragEnded)="onDragEnded()"
-                      class="meal-entry-card ondeck-item ondeck-card"
-                    >
-                      <div class="meal-card-content">
-                        <div class="meal-title-row">
-                          @if (entry.recipe) {
-                            <a [routerLink]="['/recipes', entry.recipe.id]" class="meal-title-link">
-                              {{ entry.displayTitle }}
-                            </a>
-                          } @else {
-                            <span class="meal-title-text">{{ entry.displayTitle }}</span>
-                          }
-                          <div class="meal-card-actions">
-                            <button
-                              type="button"
-                              mat-icon-button
-                              [matMenuTriggerFor]="entryMenu"
-                              class="entry-menu-btn compact-icon-btn"
-                              aria-label="Meal options"
-                            >
-                              <mat-icon>more_vert</mat-icon>
+          <div
+            cdkDropList
+            [cdkDropListData]="{ isOnDeck: true, weekStartDate: activePeriodStart() }"
+            (cdkDropListDropped)="onDrop($event)"
+            class="mobile-ondeck-body"
+          >
+            @if (weekData()!.onDeckEntries.length === 0) {
+              <p class="ondeck-empty-hint">
+                Drop meals here you plan to make this week without picking a night yet!
+              </p>
+            } @else {
+              <div class="mobile-ondeck-items">
+                @for (entry of weekData()!.onDeckEntries; track entry.id) {
+                  <div
+                    cdkDrag
+                    [cdkDragData]="entry"
+                    [cdkDragStartDelay]="dragStartDelay"
+                    (cdkDragStarted)="onDragStarted($event)"
+                    (cdkDragEnded)="onDragEnded()"
+                    class="meal-entry-card ondeck-item ondeck-card"
+                  >
+                    <div class="meal-card-content">
+                      <div class="meal-title-row">
+                        @if (entry.recipe) {
+                          <a [routerLink]="['/recipes', entry.recipe.id]" class="meal-title-link">
+                            {{ entry.displayTitle }}
+                          </a>
+                        } @else {
+                          <span class="meal-title-text">{{ entry.displayTitle }}</span>
+                        }
+                        <div class="meal-card-actions">
+                          <button
+                            type="button"
+                            mat-icon-button
+                            [matMenuTriggerFor]="entryMenu"
+                            class="entry-menu-btn compact-icon-btn"
+                            aria-label="Meal options"
+                          >
+                            <mat-icon>more_vert</mat-icon>
+                          </button>
+                          <mat-menu #entryMenu="matMenu">
+                            @if (entry.recipe?.id) {
+                              <button mat-menu-item (click)="startCooking(entry)">
+                                <mat-icon>skillet</mat-icon>
+                                <span>Start Cooking</span>
+                              </button>
+                              <button mat-menu-item (click)="logCook(entry)">
+                                <mat-icon>rate_review</mat-icon>
+                                <span>Log a Cook</span>
+                              </button>
+                            }
+                            <button mat-menu-item (click)="openQuickScheduleDialog(entry)">
+                              <mat-icon>calendar_add_on</mat-icon>
+                              <span>Schedule Day & Slot...</span>
                             </button>
-                            <mat-menu #entryMenu="matMenu">
-                              @if (entry.recipe?.id) {
-                                <button mat-menu-item (click)="startCooking(entry)">
-                                  <mat-icon>skillet</mat-icon>
-                                  <span>Start Cooking</span>
-                                </button>
-                                <button mat-menu-item (click)="logCook(entry)">
-                                  <mat-icon>rate_review</mat-icon>
-                                  <span>Log a Cook</span>
-                                </button>
-                              }
-                              <button mat-menu-item (click)="openQuickScheduleDialog(entry)">
-                                <mat-icon>calendar_add_on</mat-icon>
-                                <span>Schedule Day & Slot...</span>
-                              </button>
-                              <button mat-menu-item (click)="cookTonight(entry)">
-                                <mat-icon>dinner_dining</mat-icon>
-                                <span>Cook Tonight (Dinner)</span>
-                              </button>
-                              <button mat-menu-item (click)="editEntry(entry)">
-                                <mat-icon>edit</mat-icon>
-                                <span>Edit Meal</span>
-                              </button>
-                              <button
-                                mat-menu-item
-                                class="destructive-menu-item"
-                                (click)="deleteEntry(entry)"
-                              >
-                                <mat-icon>delete</mat-icon>
-                                <span>Remove</span>
-                              </button>
-                            </mat-menu>
-                          </div>
-                        </div>
-
-                        <div class="meal-badges-row">
-                          @if (entry.entryType === 'Recipe' && entry.targetServings) {
-                            <span class="badge servings-badge">{{ entry.targetServings }} srv</span>
-                          }
-                          @if (entry.isLeftovers) {
-                            <span class="badge leftovers-badge">Leftovers</span>
-                          }
-                        </div>
-
-                        <!-- 1-Tap Cook Tonight & 2-Tap Quick Schedule CTAs -->
-                        <div class="ondeck-card-cta-row">
-                          <button
-                            type="button"
-                            mat-stroked-button
-                            color="primary"
-                            class="cook-tonight-btn"
-                            (click)="cookTonight(entry)"
-                            aria-label="Schedule for tonight's dinner"
-                          >
-                            <mat-icon>local_fire_department</mat-icon>
-                            <span>Cook Tonight</span>
-                          </button>
-                          <button
-                            type="button"
-                            mat-stroked-button
-                            class="quick-schedule-btn"
-                            data-testid="quick-schedule-btn"
-                            (click)="openQuickScheduleDialog(entry)"
-                            aria-label="Quick schedule day and slot"
-                          >
-                            <mat-icon>calendar_add_on</mat-icon>
-                            <span>Schedule...</span>
-                          </button>
+                            <button mat-menu-item (click)="cookTonight(entry)">
+                              <mat-icon>dinner_dining</mat-icon>
+                              <span>Cook Tonight (Dinner)</span>
+                            </button>
+                            <button mat-menu-item (click)="editEntry(entry)">
+                              <mat-icon>edit</mat-icon>
+                              <span>Edit Meal</span>
+                            </button>
+                            <button
+                              mat-menu-item
+                              class="destructive-menu-item"
+                              (click)="deleteEntry(entry)"
+                            >
+                              <mat-icon>delete</mat-icon>
+                              <span>Remove</span>
+                            </button>
+                          </mat-menu>
                         </div>
                       </div>
-                    </div>
-                  }
-                </div>
-              }
 
-              <button
-                type="button"
-                mat-button
-                class="add-to-ondeck-btn"
-                (click)="openAddEntryDialog({ isOnDeck: true })"
-                aria-label="Add meal to On-Deck tray"
-              >
-                <mat-icon>add</mat-icon>
-                <span>Add to On-Deck</span>
-              </button>
-            </div>
-          }
-        </div>
+                      <div class="meal-badges-row">
+                        @if (entry.entryType === 'Recipe' && entry.targetServings) {
+                          <span class="badge servings-badge">{{ entry.targetServings }} srv</span>
+                        }
+                        @if (entry.isLeftovers) {
+                          <span class="badge leftovers-badge">Leftovers</span>
+                        }
+                      </div>
+
+                      <!-- 1-Tap Cook Tonight & 2-Tap Quick Schedule CTAs -->
+                      <div class="ondeck-card-cta-row">
+                        <button
+                          type="button"
+                          mat-stroked-button
+                          color="primary"
+                          class="cook-tonight-btn"
+                          (click)="cookTonight(entry)"
+                          aria-label="Schedule for tonight's dinner"
+                        >
+                          <mat-icon>local_fire_department</mat-icon>
+                          <span>Cook Tonight</span>
+                        </button>
+                        <button
+                          type="button"
+                          mat-stroked-button
+                          class="quick-schedule-btn"
+                          data-testid="quick-schedule-btn"
+                          (click)="openQuickScheduleDialog(entry)"
+                          aria-label="Quick schedule day and slot"
+                        >
+                          <mat-icon>calendar_add_on</mat-icon>
+                          <span>Schedule...</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <button
+              type="button"
+              mat-button
+              class="add-to-ondeck-btn"
+              (click)="openAddEntryDialog({ isOnDeck: true })"
+              aria-label="Add meal to On-Deck tray"
+            >
+              <mat-icon>add</mat-icon>
+              <span>Add to On-Deck</span>
+            </button>
+          </div>
+        </mat-expansion-panel>
 
         <div class="week-board-container">
           <!-- 7-Day Board Grid (Sun - Sat) -->
@@ -817,7 +810,7 @@
                     class="month-meal-pill"
                     [class.is-leftover]="entry.isLeftovers"
                     [class.is-note]="entry.entryType === 'FreeformNote'"
-                    [title]="entry.displayTitle"
+                    [matTooltip]="entry.displayTitle"
                   >
                     {{ entry.displayTitle }}
                   </span>

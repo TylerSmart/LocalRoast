@@ -288,8 +288,7 @@ public sealed class VisionAndPdfIngestionE2ETests : E2ETestBase
         await Page.Locator(".desktop-nav a[routerlink='/ingest']").ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(".*/ingest$"));
 
-        await Page.Locator("button.tab-pill", new() { HasText = "Photos / Camera Scan" })
-            .ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Photos / Camera Scan" }).ClickAsync();
 
         // Fill book metadata
         await Page.Locator("input[formcontrolname='sourceBookTitle']")
@@ -389,8 +388,7 @@ public sealed class VisionAndPdfIngestionE2ETests : E2ETestBase
         mockServer.SimulateOffline = true;
 
         await Page.Locator(".desktop-nav a[routerlink='/ingest']").ClickAsync();
-        await Page.Locator("button.tab-pill", new() { HasText = "Photos / Camera Scan" })
-            .ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Photos / Camera Scan" }).ClickAsync();
 
         var img = CreateSampleImageFile("offline-page.png", 600, 800);
         var fileChooser = await Page.RunAndWaitForFileChooserAsync(async () =>
@@ -437,8 +435,7 @@ public sealed class VisionAndPdfIngestionE2ETests : E2ETestBase
         await Page.SetViewportSizeAsync(360, 740);
 
         await Page.Locator(".mobile-bottom-nav a[routerlink='/ingest']").ClickAsync();
-        await Page.Locator("button.tab-pill", new() { HasText = "Photos / Camera Scan" })
-            .ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Photos / Camera Scan" }).ClickAsync();
 
         // Camera button is visible on mobile
         var cameraBtn = Page.Locator("button.camera-btn");
@@ -468,13 +465,13 @@ public sealed class VisionAndPdfIngestionE2ETests : E2ETestBase
 
         // Toggle to Original Source pane
         await switcher
-            .Locator("button.switcher-pill", new() { HasText = "Original Source" })
+            .Locator(".switcher-pill button", new() { HasText = "Original Source" })
             .ClickAsync();
         await Expect(Page.Locator(".source-inspector-pane")).ToBeVisibleAsync();
 
         // Toggle to Structured Draft pane
         await switcher
-            .Locator("button.switcher-pill", new() { HasText = "Edit Draft" })
+            .Locator(".switcher-pill button", new() { HasText = "Edit Draft" })
             .ClickAsync();
         await Expect(Page.Locator(".draft-editor-pane")).ToBeVisibleAsync();
     }

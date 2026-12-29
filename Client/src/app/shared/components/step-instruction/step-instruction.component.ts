@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { UnitSystem } from '../../../core/models/recipe.models';
 import {
   InstructionIngredient,
@@ -8,6 +9,7 @@ import {
 
 @Component({
   selector: 'app-step-instruction',
+  imports: [MatTooltipModule],
   templateUrl: './step-instruction.component.html',
   styleUrl: './step-instruction.component.scss',
 })

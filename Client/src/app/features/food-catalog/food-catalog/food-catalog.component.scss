@@ -268,20 +268,12 @@
   overflow-wrap: anywhere;
 }
 
-.cleanup-count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.2rem;
-  height: 1.2rem;
-  padding: 0 0.35rem;
-  margin-left: 0.35rem;
-  border-radius: 9999px;
-  background-color: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
+.catalog-cleanup-btn {
+  overflow: visible;
+
+  &:has(.mat-badge-active) mat-icon {
+    margin-right: 0.35rem;
+  }
 }
 
 .item-badges-line {

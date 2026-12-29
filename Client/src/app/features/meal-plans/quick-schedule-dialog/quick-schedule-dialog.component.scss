@@ -63,23 +63,40 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: 0.45rem;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  --mat-button-toggle-height: auto;
+  --mat-button-toggle-shape: 10px;
 }
 
 .day-pick-btn {
-  display: flex;
-  flex-direction: column;
-  height: auto;
-  padding: 0.5rem 0.35rem;
-  line-height: 1.2;
+  border: 1px solid var(--mat-sys-outline-variant) !important;
+  border-radius: 10px !important;
+  background-color: var(--mat-sys-surface);
 
-  &.is-selected {
-    background-color: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-    border-color: var(--mat-sys-primary);
+  ::ng-deep .mat-button-toggle-button {
+    width: 100%;
+    height: 100%;
+    padding: 0.5rem 0.35rem;
   }
 
-  &.is-today:not(.is-selected) {
-    border-color: var(--mat-sys-secondary);
+  .day-toggle-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.2;
+  }
+
+  &.is-selected,
+  &.mat-button-toggle-checked {
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    border-color: var(--mat-sys-primary) !important;
+  }
+
+  &.is-today:not(.is-selected):not(.mat-button-toggle-checked) {
+    border-color: var(--mat-sys-secondary) !important;
   }
 }
 

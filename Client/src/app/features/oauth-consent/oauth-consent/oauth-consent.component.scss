@@ -252,10 +252,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background-color: var(--mat-sys-secondary-container);
+  --mat-card-outlined-container-shape: 10px;
+  --mat-card-outlined-container-color: var(--mat-sys-secondary-container);
+  --mat-card-outlined-outline-color: color-mix(in srgb, var(--mat-sys-secondary) 28%, transparent);
   color: var(--mat-sys-on-secondary-container);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-secondary) 28%, transparent);
 
   .client-title-row {
     display: flex;
@@ -356,12 +356,13 @@
     }
 
     .scope-chip {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.75rem;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background-color: var(--mat-sys-surface-container-highest);
-      color: var(--mat-sys-on-surface);
+      --mat-chip-elevated-container-color: var(--mat-sys-surface-container-highest);
+      --mat-chip-label-text-color: var(--mat-sys-on-surface);
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.75rem;
+      }
     }
   }
 }

@@ -17,6 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -161,6 +162,7 @@ const MAX_FOOD_SUGGESTIONS = 25;
     MatDividerModule,
     MatExpansionModule,
     MatAutocompleteModule,
+    MatTabsModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
     RecipeAutocompleteComponent,
@@ -392,6 +394,23 @@ export class RecipeEditorComponent implements OnInit {
     const byCat = this.tagsByCategory();
     return this.tagCategories.filter((cat) => byCat[cat].length > 0);
   });
+
+  protected readonly tagCategoryTabs = computed<(TagCategory | 'All')[]>(() => [
+    'All',
+    ...this.nonEmptyTagCategories(),
+  ]);
+
+  protected readonly activeTagCategoryIndex = computed(() => {
+    const idx = this.tagCategoryTabs().indexOf(this.activeTagCategory());
+    return idx >= 0 ? idx : 0;
+  });
+
+  protected onTagCategoryTabIndexChange(index: number): void {
+    const cat = this.tagCategoryTabs()[index];
+    if (cat !== undefined) {
+      this.selectTagCategory(cat);
+    }
+  }
 
   protected readonly filteredTagsByCategory = computed(() => {
     const query = this.tagSearchQuery().trim().toLowerCase();

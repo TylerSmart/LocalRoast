@@ -7,8 +7,9 @@ import {
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatChipSelectionChange, MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -82,6 +83,7 @@ export interface ShoppingItemGroup {
     MatSelectModule,
     MatMenuModule,
     MatChipsModule,
+    MatExpansionModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
   ],
@@ -157,7 +159,19 @@ export class ShoppingWorkspaceComponent implements OnInit, OnDestroy {
     return this.frequentItems().filter((f) => !existing.has(f.displayName.trim().toLowerCase()));
   });
 
-  protected readonly totalItemsOnActiveList = computed<number>(() => {
+  protected readonly checkedItemsListCount = computed(
+    () => this.activeList()?.checkedItems.length ?? 0,
+  );
+
+  onFrequentStapleChipSelected(event: MatChipSelectionChange, item: FrequentShoppingItemDto): void {
+    if (!event.selected) {
+      return;
+    }
+    event.source.deselect();
+    this.addFrequentStaple(item);
+  }
+
+  protected readonly totalItemsOnActiveList = computed(() => {
     const cur = this.activeList();
     return cur
       ? cur.activeItems.length + cur.checkedItems.length + cur.excludedPantryItems.length

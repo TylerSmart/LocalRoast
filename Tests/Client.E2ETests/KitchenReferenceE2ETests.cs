@@ -31,7 +31,7 @@ public sealed class KitchenReferenceE2ETests : E2ETestBase
         // 4. Switch to Temps tab and filter Poultry
         await dialog.GetByTestId("ref-tab-temps").ClickAsync();
         await dialog
-            .GetByRole(AriaRole.Button, new() { Name = "Poultry", Exact = true })
+            .GetByRole(AriaRole.Option, new() { Name = "Poultry", Exact = true })
             .ClickAsync();
         await Expect(dialog.GetByTestId("temp-reference-card").First).ToContainTextAsync("165°F");
 

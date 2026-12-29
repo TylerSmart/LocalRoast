@@ -81,49 +81,58 @@
 }
 
 .ref-tabs-bar {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  border-radius: 12px;
+  background-color: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+  padding: 4px;
+  --mat-tab-container-height: 38px;
+  --mat-tab-active-indicator-height: 0px;
+  --mat-tab-divider-height: 0px;
+
+  ::ng-deep .mat-mdc-tab-header {
+    border-bottom: none;
+  }
+
+  ::ng-deep .mat-mdc-tab-labels {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  ::ng-deep .mat-mdc-tab {
+    min-width: 0;
+    padding: 0 6px;
+    border-radius: 9px;
+
+    &.mdc-tab--active {
+      background-color: var(--mat-sys-primary-container);
+
+      .ref-tab-btn {
+        color: var(--mat-sys-on-primary-container);
+      }
+    }
+  }
+
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    display: none;
+  }
 }
 
 .ref-tab-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-width: 0;
-  padding: 9px 8px;
-  border-radius: 10px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
-  font: inherit;
   font-size: 0.82rem;
   font-weight: 600;
-  cursor: pointer;
-  text-align: center;
   line-height: 1.2;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
 
   mat-icon {
     font-size: 18px;
     width: 18px;
     height: 18px;
-  }
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
-  }
-
-  &.active {
-    background-color: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-    border-color: var(--mat-sys-primary);
-    box-shadow: 0 0 0 1px var(--mat-sys-primary);
   }
 }
 
@@ -134,47 +143,46 @@
   min-width: 0;
 }
 
-.submode-pills,
-.filter-pills-row {
+.submode-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  border: none;
+  --mat-button-toggle-shape: 9999px;
+  --mat-button-toggle-height: 34px;
+  --mat-button-toggle-background-color: var(--mat-sys-surface-container-low);
+  --mat-button-toggle-text-color: var(--mat-sys-on-surface-variant);
+  --mat-button-toggle-selected-state-background-color: var(--mat-sys-secondary-container);
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-secondary-container);
+
+  .filter-pill ::ng-deep .mat-button-toggle-label-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 12px;
+    line-height: 34px;
+    font-size: 0.78rem;
+    font-weight: 600;
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+.filter-pills-row {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface-variant);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-
-  mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-  }
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
-  }
-
-  &.active {
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    border-color: var(--mat-sys-secondary);
-  }
+  --mat-chip-elevated-container-color: var(--mat-sys-surface-container-low);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface-variant);
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-secondary-container);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-secondary-container);
 }
 
 .calculator-card {
@@ -203,26 +211,12 @@
 }
 
 .mini-preset-chip {
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  --mat-chip-elevated-container-color: var(--mat-sys-surface-container-low);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface);
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-primary);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-primary);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-  }
-
-  &.active {
-    background-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary);
-    border-color: var(--mat-sys-primary);
-  }
 }
 
 .converter-grid {
@@ -798,14 +792,27 @@
     gap: 8px;
   }
 
-  .ref-tabs-bar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .ref-dialog-content {
+    padding: 12px 14px !important;
+  }
+
+  .ref-tabs-bar ::ng-deep {
+    .mat-mdc-tab-labels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .mat-mdc-tab {
+      flex: 1 1 auto;
+      padding: 0 10px;
+    }
   }
 
   .ref-tab-btn {
-    padding: 8px 6px;
     font-size: 0.76rem;
     gap: 4px;
+    white-space: nowrap;
   }
 
   .converter-grid {

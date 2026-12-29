@@ -1,14 +1,5 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  OnDestroy,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -24,6 +15,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
@@ -109,12 +101,12 @@ export const REFRESH_OPTIONS: RefreshOption[] = [
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    MatTabsModule,
     MatTooltipModule,
     IngestionLiveMonitorComponent,
   ],
   templateUrl: './ingestion-hub.component.html',
   styleUrl: './ingestion-hub.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:paste)': 'onWindowPaste($event)',
   },
@@ -153,6 +145,24 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   readonly isAutoRefreshEnabled = computed(() => this.refreshInterval() > 0);
 
   readonly activeTab = signal<IngestionTab>('urls');
+  readonly channelTabs: readonly {
+    id: IngestionTab;
+    icon: string;
+    label: string;
+    testId?: string;
+  }[] = [
+    { id: 'urls', icon: 'link', label: 'Web Recipe URLs' },
+    { id: 'text', icon: 'description', label: 'Paste Raw Text / Markdown' },
+    { id: 'images', icon: 'photo_camera', label: 'Photos / Camera Scan' },
+    { id: 'pdf', icon: 'picture_as_pdf', label: 'PDF Document' },
+    { id: 'import', icon: 'upload_file', label: 'Import File', testId: 'ingest-import-tab' },
+  ];
+  readonly activeTabIndex = computed(() =>
+    Math.max(
+      0,
+      this.channelTabs.findIndex((t) => t.id === this.activeTab()),
+    ),
+  );
   readonly externalImportFormats = EXTERNAL_IMPORT_FORMATS;
   readonly filter = signal<IngestionFilter>('All');
   readonly channelFilter = signal<IngestionChannel | 'All'>('All');
@@ -802,6 +812,13 @@ export class IngestionHubComponent implements OnInit, OnDestroy {
   setActiveTab(tab: IngestionTab): void {
     this.activeTab.set(tab);
     this.syncQueryParams();
+  }
+
+  onChannelTabIndexChange(index: number): void {
+    const tab = this.channelTabs[index];
+    if (tab) {
+      this.setActiveTab(tab.id);
+    }
   }
 
   onChannelFilterChange(channel: IngestionChannel | 'All'): void {

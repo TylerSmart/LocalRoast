@@ -5,15 +5,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { APP_BRAND_ICON, APP_BRAND_MARK_SRC, APP_NAME } from '../../../app.branding';
 import { RecipeStepDto, UnitSystem } from '../../../core/models/recipe.models';
+import { RecipeAttachmentViewerDialogComponent } from '../recipe-attachment-viewer-dialog/recipe-attachment-viewer-dialog.component';
 import {
   PublicRecipeIngredientDto,
   PublicSharedRecipeDto,
@@ -75,6 +78,7 @@ export type PublicStepSectionGroup = ContiguousSectionGroup<PublicScaledStepItem
     MatDividerModule,
     MatCheckboxModule,
     MatExpansionModule,
+    MatToolbarModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
     RecipeDescriptionComponent,
@@ -91,6 +95,7 @@ export class PublicSharedRecipeComponent implements OnInit, OnDestroy {
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
   private readonly shareLinkService = inject(ShareLinkService);
   private readonly kitchenReferenceService = inject(KitchenReferenceService);
   protected readonly themeService = inject(ThemeService);
@@ -99,7 +104,7 @@ export class PublicSharedRecipeComponent implements OnInit, OnDestroy {
   protected readonly recipe = signal<PublicSharedRecipeDto | null>(null);
   protected readonly isLoading = signal<boolean>(true);
   protected readonly isUnavailable = signal<boolean>(false);
-  protected readonly previewPhotoUrl = signal<string | null>(null);
+  private lightboxDialogRef: MatDialogRef<RecipeAttachmentViewerDialogComponent> | null = null;
 
   // Culinary math state
   protected readonly targetServings = signal<number>(4);
@@ -403,11 +408,38 @@ export class PublicSharedRecipeComponent implements OnInit, OnDestroy {
   }
 
   openPhotoLightbox(url: string): void {
-    this.previewPhotoUrl.set(url);
+    this.lightboxDialogRef?.close();
+    const ref = this.dialog.open(RecipeAttachmentViewerDialogComponent, {
+      data: {
+        attachments: [
+          {
+            id: 'dish-photo',
+            sortOrder: 0,
+            fileName: 'dish-photo.webp',
+            mediaUrlPath: url,
+            contentType: 'image/webp',
+            fileSizeBytes: 0,
+            label: 'Dish photo preview',
+            createdAt: '',
+          },
+        ],
+        initialIndex: 0,
+      },
+      width: '720px',
+      maxWidth: '95vw',
+      maxHeight: '90vh',
+    });
+    this.lightboxDialogRef = ref;
+    ref.afterClosed().subscribe(() => {
+      if (this.lightboxDialogRef === ref) {
+        this.lightboxDialogRef = null;
+      }
+    });
   }
 
   closePhotoLightbox(): void {
-    this.previewPhotoUrl.set(null);
+    this.lightboxDialogRef?.close();
+    this.lightboxDialogRef = null;
   }
 
   ngOnDestroy(): void {

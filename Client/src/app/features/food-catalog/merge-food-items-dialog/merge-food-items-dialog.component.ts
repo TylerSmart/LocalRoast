@@ -13,6 +13,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   FoodItemDto,
   MergeFoodItemsRequest,
@@ -41,6 +42,7 @@ export interface MergeFoodItemsDialogData {
     MatCheckboxModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatTooltipModule,
     SearchableSelectComponent,
   ],
   selector: 'app-merge-food-items-dialog',

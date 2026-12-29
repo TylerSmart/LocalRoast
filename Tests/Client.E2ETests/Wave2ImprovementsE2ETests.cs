@@ -146,19 +146,19 @@ public sealed class Wave2ImprovementsE2ETests : E2ETestBase
         // Pinned collection appears before unpinned alphabetically earlier collection
         await Expect(
                 Page.Locator(
-                    ".collections-strip button.collection-pill",
+                    ".collections-strip .collection-pill",
                     new() { HasText = pinnedCollectionName }
                 )
             )
             .ToBeVisibleAsync();
         await Expect(
                 Page.Locator(
-                    ".collections-strip button.collection-pill",
+                    ".collections-strip .collection-pill",
                     new() { HasText = unpinnedCollectionName }
                 )
             )
             .ToBeVisibleAsync();
-        var pillTexts = await Page.Locator(".collections-strip button.collection-pill")
+        var pillTexts = await Page.Locator(".collections-strip .collection-pill")
             .AllInnerTextsAsync();
         var pinnedIdx = pillTexts.ToList().FindIndex(t => t.Contains(pinnedCollectionName));
         var unpinnedIdx = pillTexts.ToList().FindIndex(t => t.Contains(unpinnedCollectionName));
@@ -343,7 +343,7 @@ public sealed class Wave2ImprovementsE2ETests : E2ETestBase
 
         var butterPairCard = cleanupDialog
             .GetByTestId("cleanup-duplicate-card")
-            .Filter(new() { HasText = saltedButter })
+            .Filter(new() { HasTextRegex = new Regex($@"(?<!\w){Regex.Escape(saltedButter)}") })
             .Filter(new() { HasText = unsaltedButter });
         await Expect(butterPairCard).ToBeVisibleAsync();
         await butterPairCard.GetByTestId("cleanup-align-staple-btn").ClickAsync();

@@ -3,7 +3,7 @@
     <mat-form-field
       appearance="outline"
       subscriptSizing="dynamic"
-      class="dialog-search-field compact-mat-field"
+      class="search-form-field compact-mat-field"
     >
       <mat-icon matPrefix class="search-icon" aria-hidden="true">search</mat-icon>
       <input
@@ -12,64 +12,70 @@
         type="text"
         class="dialog-search-input"
         [formControl]="searchControl"
-        placeholder="Search recipes, tags, foods, drafts, lists, or commands..."
+        placeholder="Search recipes, tags, foods, drafts, or commands..."
         aria-label="Search recipes, tags, foods, drafts, shopping lists, or commands"
         cdkFocusInitial
       />
-      @if (isSearching()) {
-        <mat-spinner matSuffix diameter="20" class="search-spinner"></mat-spinner>
-      } @else if (searchQuery().trim().length > 0) {
+      <div matSuffix class="search-suffix-actions">
+        @if (isSearching()) {
+          <mat-spinner diameter="20" class="search-spinner"></mat-spinner>
+        } @else if (searchQuery().trim().length > 0) {
+          <button
+            mat-icon-button
+            type="button"
+            class="clear-query-btn compact-icon-btn"
+            aria-label="Clear search"
+            (click)="clearSearch()"
+            (keydown.enter)="$event.stopPropagation()"
+          >
+            <mat-icon>backspace</mat-icon>
+          </button>
+          <mat-divider [vertical]="true" class="search-action-divider"></mat-divider>
+        }
         <button
           mat-icon-button
-          matSuffix
           type="button"
-          class="clear-query-btn compact-icon-btn"
-          aria-label="Clear search"
-          (click)="clearSearch()"
+          class="close-btn compact-icon-btn"
+          aria-label="Close search"
+          (click)="dialogRef.close()"
           (keydown.enter)="$event.stopPropagation()"
         >
-          <mat-icon>backspace</mat-icon>
+          <mat-icon>close</mat-icon>
         </button>
-      }
+      </div>
     </mat-form-field>
-    <button
-      mat-icon-button
-      type="button"
-      class="close-btn compact-icon-btn"
-      aria-label="Close search"
-      (click)="dialogRef.close()"
-      (keydown.enter)="$event.stopPropagation()"
-    >
-      <mat-icon>close</mat-icon>
-    </button>
   </div>
 
-  <div class="results-list" role="listbox" aria-label="Search results">
+  <mat-action-list class="results-list" role="listbox" aria-label="Search results">
     @for (item of searchResults(); track item.id; let idx = $index) {
       @if (idx === 0 || searchResults()[idx - 1].section !== item.section) {
         <div class="results-section-label" aria-hidden="true">{{ item.section }}</div>
       }
       <button
+        mat-list-item
         type="button"
         class="result-item"
         [class.active]="idx === activeIndex()"
+        [activated]="idx === activeIndex()"
         role="option"
         [attr.aria-selected]="idx === activeIndex()"
         (mouseenter)="activeIndex.set(idx)"
         (click)="selectResult(item)"
       >
-        <div class="item-icon-wrapper" [class]="'type-' + item.type">
-          <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-        </div>
-        <div class="item-content">
-          <span class="item-title">{{ item.title }}</span>
-          @if (item.subtitle) {
-            <span class="item-subtitle">{{ item.subtitle }}</span>
-          }
-        </div>
-        <div class="item-type-badge">
-          {{ item.type }}
-        </div>
+        <span class="result-item-inner">
+          <span class="item-icon-wrapper" [class]="'type-' + item.type">
+            <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+          </span>
+          <span class="item-content">
+            <span class="item-title">{{ item.title }}</span>
+            @if (item.subtitle) {
+              <span class="item-subtitle">{{ item.subtitle }}</span>
+            }
+          </span>
+          <span class="item-type-badge">
+            {{ item.type }}
+          </span>
+        </span>
       </button>
     }
 
@@ -82,7 +88,7 @@
         <p class="empty-hint">Try searching by recipe name, ingredient, or collection.</p>
       </div>
     }
-  </div>
+  </mat-action-list>
 
   <footer class="dialog-footer">
     <div class="shortcut-hints">

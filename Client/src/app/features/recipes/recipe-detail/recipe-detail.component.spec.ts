@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { RecipeDetailDto } from '../../../core/models/recipe.models';
 import { RecipeService } from '../../../core/services/recipe/recipe.service';
 import { AuthService } from '../../../core/services/auth/auth.service';
@@ -15,6 +15,7 @@ import { FoodItemDto } from '../../../core/models/food-catalog.models';
 import { FoodItemDialogComponent } from '../../food-catalog/food-item-dialog/food-item-dialog.component';
 import { RecipeShareDialogComponent } from '../recipe-share-dialog/recipe-share-dialog.component';
 import { KitchenQuestionDialogComponent } from '../kitchen-question-dialog/kitchen-question-dialog.component';
+import { RecipeAttachmentViewerDialogComponent } from '../recipe-attachment-viewer-dialog/recipe-attachment-viewer-dialog.component';
 import { RecipeDetailComponent } from './recipe-detail.component';
 
 describe('RecipeDetailComponent', () => {
@@ -531,12 +532,36 @@ describe('RecipeDetailComponent', () => {
     expect(mockDialog.open).toHaveBeenCalled();
   });
 
-  it('opens and closes photo lightbox', () => {
+  it('opens and closes photo lightbox via MatDialog', () => {
+    const mockClose = vi.fn();
+    const closed$ = new Subject<void>();
+    mockDialog.open.mockClear();
+    mockDialog.open.mockReturnValueOnce({
+      close: () => {
+        mockClose();
+        closed$.next();
+        closed$.complete();
+      },
+      afterClosed: () => closed$.asObservable(),
+    });
+
     component.openPhotoLightbox('/api/uploads/cook-logs/dish.webp');
-    expect(component['previewPhotoUrl']()).toBe('/api/uploads/cook-logs/dish.webp');
+    expect(mockDialog.open).toHaveBeenCalledWith(
+      RecipeAttachmentViewerDialogComponent,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          initialIndex: 0,
+          attachments: [
+            expect.objectContaining({
+              mediaUrlPath: '/api/uploads/cook-logs/dish.webp',
+            }),
+          ],
+        }),
+      }),
+    );
 
     component.closePhotoLightbox();
-    expect(component['previewPhotoUrl']()).toBeNull();
+    expect(mockClose).toHaveBeenCalledTimes(1);
   });
   it('displays extracted model pill in stats strip when recipe was ingested and links to ingestion review', () => {
     const modelPill = fixture.nativeElement.querySelector(

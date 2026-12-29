@@ -20,11 +20,14 @@
       data-testid="randomizer-filters-toggle"
       [attr.aria-expanded]="filtersExpanded()"
     >
-      <mat-icon>tune</mat-icon>
+      <mat-icon
+        aria-hidden="false"
+        [matBadge]="activeFilterCount()"
+        [matBadgeHidden]="activeFilterCount() === 0"
+        matBadgeColor="primary"
+        >tune</mat-icon
+      >
       <span>Filters</span>
-      @if (activeFilterCount() > 0) {
-        <span class="filter-count-pill">{{ activeFilterCount() }}</span>
-      }
     </button>
     <button
       mat-icon-button
@@ -99,27 +102,37 @@
         </div>
 
         <div class="randomizer-filters-toggles">
-          <button
-            type="button"
-            class="filter-toggle-chip"
-            [class.is-active]="filterNeverCookedOnly()"
-            (click)="filterNeverCookedOnly.set(!filterNeverCookedOnly()); applyFilterAndReload()"
-            data-testid="randomizer-never-cooked-toggle"
+          <mat-chip-listbox
+            [multiple]="true"
+            class="randomizer-filter-chips compact-mat-chips"
+            aria-label="Quick randomizer filters"
           >
-            <mat-icon>fiber_new</mat-icon>
-            <span>Never Cooked</span>
-          </button>
+            <mat-chip-option
+              class="filter-toggle-chip"
+              [class.is-active]="filterNeverCookedOnly()"
+              [selected]="filterNeverCookedOnly()"
+              (selectionChange)="onToggleNeverCooked($event.isUserInput, $event.selected)"
+              data-testid="randomizer-never-cooked-toggle"
+            >
+              <span class="filter-chip-inner">
+                <mat-icon aria-hidden="true">fiber_new</mat-icon>
+                <span>Never Cooked</span>
+              </span>
+            </mat-chip-option>
 
-          <button
-            type="button"
-            class="filter-toggle-chip"
-            [class.is-active]="filterForgottenOnly()"
-            (click)="filterForgottenOnly.set(!filterForgottenOnly()); applyFilterAndReload()"
-            data-testid="randomizer-forgotten-toggle"
-          >
-            <mat-icon>favorite</mat-icon>
-            <span>Forgotten Favorites</span>
-          </button>
+            <mat-chip-option
+              class="filter-toggle-chip"
+              [class.is-active]="filterForgottenOnly()"
+              [selected]="filterForgottenOnly()"
+              (selectionChange)="onToggleForgotten($event.isUserInput, $event.selected)"
+              data-testid="randomizer-forgotten-toggle"
+            >
+              <span class="filter-chip-inner">
+                <mat-icon aria-hidden="true">favorite</mat-icon>
+                <span>Forgotten Favorites</span>
+              </span>
+            </mat-chip-option>
+          </mat-chip-listbox>
 
           @if (activeFilterCount() > 0) {
             <button
@@ -362,6 +375,8 @@
               @if (hasExpandableDescription()) {
                 <button
                   type="button"
+                  mat-button
+                  color="primary"
                   class="expand-toggle-btn"
                   data-testid="toggle-description-btn"
                   (click)="toggleDescription()"
@@ -401,6 +416,8 @@
               @if (hasExpandableIngredients()) {
                 <button
                   type="button"
+                  mat-button
+                  color="primary"
                   class="expand-toggle-btn"
                   data-testid="toggle-ingredients-btn"
                   (click)="toggleIngredients()"
@@ -446,6 +463,8 @@
               @if (hasExpandableSteps()) {
                 <button
                   type="button"
+                  mat-button
+                  color="primary"
                   class="expand-toggle-btn"
                   data-testid="toggle-steps-btn"
                   (click)="toggleSteps()"

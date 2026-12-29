@@ -9,7 +9,8 @@
     <div class="toolbar-group">
       <button
         type="button"
-        class="token-btn add-ingredient-btn"
+        mat-stroked-button
+        class="token-btn compact-btn add-ingredient-btn"
         [disabled]="disabled()"
         matTooltip="Insert a scalable ingredient amount"
         (mousedown)="captureCaretOffset()"
@@ -20,7 +21,8 @@
       </button>
       <button
         type="button"
-        class="token-btn add-timer-btn"
+        mat-stroked-button
+        class="token-btn compact-btn add-timer-btn"
         [disabled]="disabled()"
         matTooltip="Insert an interactive countdown timer"
         (mousedown)="captureCaretOffset()"
@@ -31,7 +33,8 @@
       </button>
       <button
         type="button"
-        class="token-btn add-temp-btn"
+        mat-stroked-button
+        class="token-btn compact-btn add-temp-btn"
         [disabled]="disabled()"
         matTooltip="Insert an auto-converting temperature (°F / °C)"
         (mousedown)="captureCaretOffset()"
@@ -42,12 +45,13 @@
       </button>
     </div>
 
-    <span class="toolbar-divider" aria-hidden="true"></span>
+    <mat-divider [vertical]="true" class="toolbar-divider" aria-hidden="true"></mat-divider>
 
     <div class="toolbar-group">
       <button
         type="button"
-        class="token-btn add-mixture-btn"
+        mat-stroked-button
+        class="token-btn compact-btn add-mixture-btn"
         [disabled]="disabled()"
         matTooltip="Insert a scalable combined mixture portion"
         (mousedown)="captureCaretOffset()"
@@ -58,7 +62,8 @@
       </button>
       <button
         type="button"
-        class="token-btn add-dimension-btn"
+        mat-stroked-button
+        class="token-btn compact-btn add-dimension-btn"
         [disabled]="disabled()"
         matTooltip="Insert a pan or cut dimension (in / cm)"
         (mousedown)="captureCaretOffset()"
@@ -69,7 +74,8 @@
       </button>
       <button
         type="button"
-        class="token-btn add-fixed-btn"
+        mat-stroked-button
+        class="token-btn compact-btn add-fixed-btn"
         [disabled]="disabled()"
         matTooltip="Insert a non-scaling measurement (e.g. 12-cup pan)"
         (mousedown)="captureCaretOffset()"

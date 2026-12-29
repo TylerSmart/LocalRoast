@@ -27,10 +27,20 @@
     <div class="header-actions">
       @if (!isLoading() && !loadError()) {
         <nav class="section-jump-nav" aria-label="Jump to recipe section">
-          <button type="button" class="jump-pill" (click)="scrollToSection('section-basics')">
+          <button
+            type="button"
+            mat-button
+            class="jump-pill"
+            (click)="scrollToSection('section-basics')"
+          >
             Basics
           </button>
-          <button type="button" class="jump-pill" (click)="scrollToSection('section-taxonomy')">
+          <button
+            type="button"
+            mat-button
+            class="jump-pill"
+            (click)="scrollToSection('section-taxonomy')"
+          >
             Tags
             @if (selectedCollectionIds().size + selectedTagIds().size > 0) {
               <span class="jump-count">{{
@@ -38,11 +48,21 @@
               }}</span>
             }
           </button>
-          <button type="button" class="jump-pill" (click)="scrollToSection('section-ingredients')">
+          <button
+            type="button"
+            mat-button
+            class="jump-pill"
+            (click)="scrollToSection('section-ingredients')"
+          >
             Ingredients
             <span class="jump-count">{{ ingredientsArray.length }}</span>
           </button>
-          <button type="button" class="jump-pill" (click)="scrollToSection('section-steps')">
+          <button
+            type="button"
+            mat-button
+            class="jump-pill"
+            (click)="scrollToSection('section-steps')"
+          >
             Steps
             <span class="jump-count">{{ stepsArray.length }}</span>
           </button>
@@ -80,6 +100,7 @@
           @for (issue of validationIssues(); track $index) {
             <button
               type="button"
+              mat-stroked-button
               class="validation-jump-chip"
               (click)="scrollToSection(issue.targetId)"
             >
@@ -488,31 +509,35 @@
         @if (selectedCollections().length > 0 || selectedTags().length > 0) {
           <div class="selected-taxonomy-bar" aria-label="Selected collections and tags">
             <span class="selected-bar-label">Selected:</span>
-            <div class="selected-pills-list">
+            <mat-chip-set
+              class="selected-pills-list compact-mat-chips"
+              aria-label="Selected collections and tags"
+            >
               @for (coll of selectedCollections(); track coll.id) {
-                <button
-                  type="button"
+                <mat-chip-row
                   class="selected-pill is-collection"
-                  (click)="toggleCollection(coll.id)"
-                  [attr.aria-label]="'Remove collection ' + coll.name"
+                  (removed)="toggleCollection(coll.id)"
                 >
-                  <mat-icon aria-hidden="true">folder</mat-icon>
+                  <mat-icon matChipAvatar aria-hidden="true">folder</mat-icon>
                   <span>{{ coll.name }}</span>
-                  <mat-icon class="remove-pill-icon" aria-hidden="true">close</mat-icon>
-                </button>
+                  <button
+                    matChipRemove
+                    type="button"
+                    [attr.aria-label]="'Remove collection ' + coll.name"
+                  >
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
               }
               @for (tag of selectedTags(); track tag.id) {
-                <button
-                  type="button"
-                  class="selected-pill is-tag"
-                  (click)="toggleTag(tag.id)"
-                  [attr.aria-label]="'Remove tag ' + tag.name"
-                >
+                <mat-chip-row class="selected-pill is-tag" (removed)="toggleTag(tag.id)">
                   <span>{{ tag.name }}</span>
-                  <mat-icon class="remove-pill-icon" aria-hidden="true">close</mat-icon>
-                </button>
+                  <button matChipRemove type="button" [attr.aria-label]="'Remove tag ' + tag.name">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
               }
-            </div>
+            </mat-chip-set>
           </div>
         }
 
@@ -532,14 +557,20 @@
                 <span>New Collection</span>
               </button>
             </div>
-            <div class="chip-container">
+            <mat-chip-listbox
+              [multiple]="true"
+              class="chip-container compact-mat-chips"
+              aria-label="Collections"
+            >
               @for (coll of collections(); track coll.id) {
                 <div
+                  role="none"
                   class="taxonomy-chip-item"
                   [class.is-selected]="selectedCollectionIds().has(coll.id)"
                 >
                   <mat-chip-option
                     [selected]="selectedCollectionIds().has(coll.id)"
+                    [value]="coll.id"
                     (click)="toggleCollection(coll.id)"
                   >
                     {{ coll.name }}
@@ -547,7 +578,8 @@
                   @if (isManagingTaxonomy()) {
                     <button
                       type="button"
-                      class="chip-manage-btn"
+                      mat-icon-button
+                      class="chip-manage-btn compact-icon-btn"
                       (click)="openEditCollectionDialog(coll, $event)"
                       [attr.aria-label]="'Edit collection ' + coll.name"
                       matTooltip="Edit collection"
@@ -557,7 +589,8 @@
                     @if (isAdmin()) {
                       <button
                         type="button"
-                        class="chip-manage-btn delete-btn"
+                        mat-icon-button
+                        class="chip-manage-btn delete-btn compact-icon-btn"
                         (click)="deleteCollection(coll, $event)"
                         [attr.aria-label]="'Delete collection ' + coll.name"
                         matTooltip="Delete collection"
@@ -574,7 +607,7 @@
                   Baking.
                 </span>
               }
-            </div>
+            </mat-chip-listbox>
           </div>
 
           <!-- Tags -->
@@ -639,34 +672,27 @@
                 </mat-form-field>
 
                 @if (nonEmptyTagCategories().length > 1) {
-                  <div
-                    class="filter-strip tag-category-tabs"
-                    role="tablist"
+                  <mat-tab-group
+                    class="filter-strip tag-category-tabs compact-mat-tabs"
+                    [selectedIndex]="activeTagCategoryIndex()"
+                    (selectedIndexChange)="onTagCategoryTabIndexChange($event)"
+                    [disablePagination]="true"
+                    mat-stretch-tabs="false"
                     aria-label="Tag categories"
                   >
-                    <button
-                      type="button"
-                      role="tab"
-                      class="category-tab-pill"
-                      [class.is-active]="activeTagCategory() === 'All'"
-                      [attr.aria-selected]="activeTagCategory() === 'All'"
-                      (click)="selectTagCategory('All')"
-                    >
-                      All
-                    </button>
-                    @for (cat of nonEmptyTagCategories(); track cat) {
-                      <button
-                        type="button"
-                        role="tab"
-                        class="category-tab-pill"
-                        [class.is-active]="activeTagCategory() === cat"
-                        [attr.aria-selected]="activeTagCategory() === cat"
-                        (click)="selectTagCategory(cat)"
-                      >
-                        {{ categoryLabel(cat) }}
-                      </button>
+                    @for (cat of tagCategoryTabs(); track cat) {
+                      <mat-tab>
+                        <ng-template mat-tab-label>
+                          <span
+                            class="category-tab-pill"
+                            [class.is-active]="activeTagCategory() === cat"
+                          >
+                            {{ cat === 'All' ? 'All' : categoryLabel(cat) }}
+                          </span>
+                        </ng-template>
+                      </mat-tab>
                     }
-                  </div>
+                  </mat-tab-group>
                 }
               </div>
 
@@ -674,14 +700,20 @@
                 @for (group of filteredTagsByCategory(); track group.category) {
                   <div class="tag-category-row">
                     <span class="tag-cat-name">{{ group.label }}</span>
-                    <div class="chip-container">
+                    <mat-chip-listbox
+                      [multiple]="true"
+                      class="chip-container compact-mat-chips"
+                      [attr.aria-label]="group.label + ' tags'"
+                    >
                       @for (tag of group.tags; track tag.id) {
                         <div
+                          role="none"
                           class="taxonomy-chip-item"
                           [class.is-selected]="selectedTagIds().has(tag.id)"
                         >
                           <mat-chip-option
                             [selected]="selectedTagIds().has(tag.id)"
+                            [value]="tag.id"
                             (click)="toggleTag(tag.id)"
                           >
                             {{ tag.name }}
@@ -689,7 +721,8 @@
                           @if (isManagingTaxonomy()) {
                             <button
                               type="button"
-                              class="chip-manage-btn"
+                              mat-icon-button
+                              class="chip-manage-btn compact-icon-btn"
                               (click)="openEditTagDialog(tag, $event)"
                               [attr.aria-label]="'Edit tag ' + tag.name"
                               matTooltip="Edit tag"
@@ -699,7 +732,8 @@
                             @if (isAdmin()) {
                               <button
                                 type="button"
-                                class="chip-manage-btn delete-btn"
+                                mat-icon-button
+                                class="chip-manage-btn delete-btn compact-icon-btn"
                                 (click)="deleteTag(tag, $event)"
                                 [attr.aria-label]="'Delete tag ' + tag.name"
                                 matTooltip="Delete tag"
@@ -710,7 +744,7 @@
                           }
                         </div>
                       }
-                    </div>
+                    </mat-chip-listbox>
                   </div>
                 } @empty {
                   <span class="empty-hint">No tags match "{{ tagSearchQuery() }}".</span>
@@ -826,7 +860,8 @@
                 <div class="item-top-left">
                   <button
                     type="button"
-                    class="drag-handle-btn"
+                    mat-icon-button
+                    class="drag-handle-btn compact-icon-btn"
                     cdkDragHandle
                     aria-label="Drag to reorder ingredient"
                     matTooltip="Drag to reorder"
@@ -1090,6 +1125,7 @@
 
                 <button
                   type="button"
+                  mat-stroked-button
                   class="option-toggle-pill"
                   [class.is-active]="isRangeExpanded(ingGroup)"
                   (click)="toggleRange(ingGroup)"
@@ -1106,6 +1142,7 @@
 
                 <button
                   type="button"
+                  mat-stroked-button
                   class="option-toggle-pill"
                   [class.is-active]="isAltMeasurementExpanded(ingGroup)"
                   (click)="toggleAltMeasurement(ingGroup)"
@@ -1123,6 +1160,7 @@
                 @if (!ingGroup.get('isSubRecipe')?.value) {
                   <button
                     type="button"
+                    mat-stroked-button
                     class="option-toggle-pill add-replacement-btn"
                     [class.is-active]="getReplacementsArray(ingIdx).length > 0"
                     (click)="addIngredientReplacement(ingIdx)"
@@ -1139,18 +1177,23 @@
                 }
 
                 @if (!ingGroup.get('isSubRecipe')?.value && ingGroup.get('foodItemId')?.value) {
-                  <span class="catalog-linked-pill">
-                    <span>Catalog: {{ getFoodItemName(ingGroup.get('foodItemId')?.value) }}</span>
-                    <button
-                      type="button"
-                      class="unlink-catalog-btn"
-                      (click)="unlinkFoodItem(ingIdx)"
-                      aria-label="Unlink from Food Catalog"
-                      matTooltip="Unlink catalog item"
-                    >
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </span>
+                  <mat-chip-set
+                    class="catalog-linked-chip-set compact-mat-chips"
+                    aria-label="Linked food catalog item"
+                  >
+                    <mat-chip-row class="catalog-linked-pill" (removed)="unlinkFoodItem(ingIdx)">
+                      <span>Catalog: {{ getFoodItemName(ingGroup.get('foodItemId')?.value) }}</span>
+                      <button
+                        matChipRemove
+                        type="button"
+                        class="unlink-catalog-btn"
+                        aria-label="Unlink from Food Catalog"
+                        matTooltip="Unlink catalog item"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </mat-chip-row>
+                  </mat-chip-set>
                 }
               </div>
 
@@ -1405,7 +1448,8 @@
                 <div class="item-top-left">
                   <button
                     type="button"
-                    class="drag-handle-btn"
+                    mat-icon-button
+                    class="drag-handle-btn compact-icon-btn"
                     cdkDragHandle
                     aria-label="Drag to reorder step"
                     matTooltip="Drag to reorder"

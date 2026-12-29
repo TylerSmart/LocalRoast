@@ -210,7 +210,9 @@ public sealed class MealPlanE2ETests : E2ETestBase
             .Locator("button[color='primary']", new() { HasText = "Plan Meal" })
             .ClickAsync();
         await Expect(deckDialog).Not.ToBeVisibleAsync();
-        await Expect(Page.Locator(".ondeck-card", new() { HasText = "Prep Salad Mix" }))
+        await Expect(
+                Page.Locator(".ondeck-sidebar .ondeck-card", new() { HasText = "Prep Salad Mix" })
+            )
             .ToBeVisibleAsync();
 
         // 2. Add a scheduled meal to this week
@@ -273,7 +275,9 @@ public sealed class MealPlanE2ETests : E2ETestBase
         // Verify week now has Monday Tacos and Prep Salad Mix
         await Expect(Page.Locator(".meal-entry-card", new() { HasText = "Monday Tacos" }))
             .ToBeVisibleAsync();
-        await Expect(Page.Locator(".ondeck-card", new() { HasText = "Prep Salad Mix" }))
+        await Expect(
+                Page.Locator(".ondeck-sidebar .ondeck-card", new() { HasText = "Prep Salad Mix" })
+            )
             .ToBeVisibleAsync();
 
         // 6. Add an extra ad-hoc note to this week
@@ -302,7 +306,9 @@ public sealed class MealPlanE2ETests : E2ETestBase
             .Not.ToBeVisibleAsync();
         await Expect(Page.Locator(".meal-entry-card", new() { HasText = "Monday Tacos" }))
             .ToBeVisibleAsync();
-        await Expect(Page.Locator(".ondeck-card", new() { HasText = "Prep Salad Mix" }))
+        await Expect(
+                Page.Locator(".ondeck-sidebar .ondeck-card", new() { HasText = "Prep Salad Mix" })
+            )
             .ToBeVisibleAsync();
     }
 
@@ -428,7 +434,7 @@ public sealed class MealPlanE2ETests : E2ETestBase
         );
 
         // 4. Test Mobile On-Deck Drawer Toggle
-        var ondeckToggle = Page.Locator("button.mobile-ondeck-header");
+        var ondeckToggle = Page.Locator(".mobile-ondeck-header");
         await Expect(ondeckToggle).ToBeVisibleAsync();
         await ondeckToggle.ClickAsync();
 

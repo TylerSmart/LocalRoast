@@ -107,19 +107,21 @@
       @if (availableRecentPurchasedItems().length > 0) {
         <div class="suggested-section" data-testid="matcher-recent-bought-chips">
           <span class="section-label">Recently Bought</span>
-          <div class="suggested-chips">
+          <mat-chip-set
+            class="suggested-chips compact-mat-chips"
+            aria-label="Recently bought items"
+          >
             @for (item of availableRecentPurchasedItems(); track item.id) {
-              <button
-                type="button"
+              <mat-chip
                 class="suggestion-pill is-recent"
                 data-testid="matcher-recent-chip"
                 (click)="addFoodItem(item)"
               >
-                <mat-icon class="pill-icon">shopping_bag</mat-icon>
+                <mat-icon matChipAvatar class="pill-icon" aria-hidden="true">shopping_bag</mat-icon>
                 <span class="pill-text">{{ item.name }}</span>
-              </button>
+              </mat-chip>
             }
-          </div>
+          </mat-chip-set>
         </div>
       }
 
@@ -127,14 +129,17 @@
       @if (suggestedFoodItems().length > 0) {
         <div class="suggested-section">
           <span class="section-label">Popular Suggestions</span>
-          <div class="suggested-chips">
+          <mat-chip-set
+            class="suggested-chips compact-mat-chips"
+            aria-label="Popular ingredient suggestions"
+          >
             @for (item of suggestedFoodItems(); track item.id) {
-              <button type="button" class="suggestion-pill" (click)="addFoodItem(item)">
-                <mat-icon class="pill-icon">add</mat-icon>
+              <mat-chip class="suggestion-pill" (click)="addFoodItem(item)">
+                <mat-icon matChipAvatar class="pill-icon" aria-hidden="true">add</mat-icon>
                 <span class="pill-text">{{ item.name }}</span>
-              </button>
+              </mat-chip>
             }
-          </div>
+          </mat-chip-set>
         </div>
       }
 

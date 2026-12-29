@@ -170,22 +170,27 @@
       color: var(--mat-sys-on-secondary-container);
       font-weight: 700;
     }
-  }
-}
 
-.inbox-count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.15rem;
-  height: 1.15rem;
-  padding-inline: 0.3rem;
-  border-radius: 9999px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
+    .inbox-badge-icon {
+      overflow: visible;
+      --mat-badge-background-color: var(--mat-sys-primary);
+      --mat-badge-text-color: var(--mat-sys-on-primary);
+      --mat-badge-container-size: 16px;
+      --mat-badge-text-size: 0.65rem;
+      --mat-badge-line-height: 16px;
+      --mat-badge-container-padding: 0 4px;
+      --mat-badge-container-overlap-offset: -7px;
+
+      &.mat-badge-active {
+        margin-right: 0.6rem;
+      }
+
+      ::ng-deep .mat-badge-content {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+  }
 }
 
 .top-actions {
@@ -489,7 +494,23 @@
         height: 20px;
       }
 
-      > span:not(.inbox-count-badge) {
+      .inbox-badge-icon {
+        overflow: visible;
+        --mat-badge-background-color: var(--mat-sys-primary);
+        --mat-badge-text-color: var(--mat-sys-on-primary);
+        --mat-badge-container-size: 16px;
+        --mat-badge-text-size: 0.64rem;
+        --mat-badge-line-height: 16px;
+        --mat-badge-container-padding: 0 4px;
+        --mat-badge-container-overlap-offset: -8px;
+
+        ::ng-deep .mat-badge-content {
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+        }
+      }
+
+      > span {
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -500,16 +521,6 @@
         color: var(--mat-sys-on-secondary-container);
         font-weight: 700;
       }
-    }
-
-    .mobile-badge {
-      position: absolute;
-      top: 2px;
-      right: 4px;
-      min-width: 1rem;
-      height: 1rem;
-      padding-inline: 0.22rem;
-      font-size: 0.64rem;
     }
   }
 }

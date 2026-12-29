@@ -1,16 +1,8 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -54,6 +46,7 @@ const DEFAULT_ROLE_OPTIONS: AppRoleDefinition[] = [
     DatePipe,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -62,7 +55,6 @@ const DEFAULT_ROLE_OPTIONS: AppRoleDefinition[] = [
   ],
   templateUrl: './user-invites-panel.component.html',
   styleUrl: './user-invites-panel.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UserInvitesPanelComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

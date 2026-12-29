@@ -1,3 +1,4 @@
+import { MAT_NATIVE_DATE_FORMATS, type MatDateFormats } from '@angular/material/core';
 import type {
   LlmConnectionDto,
   LlmConnectionTestResultDto,
@@ -145,4 +146,38 @@ export function buildDeleteProfileConfirmMessage(profile: LlmModelProfile): stri
     return null;
   }
   return `Deleting "${profile.displayName}" will deselect it from the ${workflowText}. Continue?`;
+}
+
+export const TWENTY_FOUR_HOUR_TIME_FORMATS: MatDateFormats = {
+  ...MAT_NATIVE_DATE_FORMATS,
+  display: {
+    ...MAT_NATIVE_DATE_FORMATS.display,
+    timeInput: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+    timeOptionLabel: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  },
+};
+
+export function timeStringToDate(value: string | null | undefined): Date | null {
+  const trimmed = value?.trim() ?? '';
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  return new Date(2000, 0, 1, Number.parseInt(match[1], 10), Number.parseInt(match[2], 10), 0, 0);
+}
+
+export function dateToTimeString(value: Date | string | null | undefined): string | null {
+  if (value == null) {
+    return null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return /^([01]\d|2[0-3]):([0-5]\d)$/.test(trimmed) ? trimmed : null;
+  }
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
+    return null;
+  }
+  const hours = String(value.getHours()).padStart(2, '0');
+  const minutes = String(value.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
 }

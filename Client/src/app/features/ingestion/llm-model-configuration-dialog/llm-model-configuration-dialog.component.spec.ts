@@ -10,6 +10,7 @@ import {
   LlmModelConfigurationDialogComponent,
   type LlmModelConfigurationDialogData,
 } from './llm-model-configuration-dialog.component';
+import { timeStringToDate } from '../llm-settings-dialog/llm-settings.utils';
 
 const connection = (id: string, name: string): LlmConnectionDto => ({
   id,
@@ -125,7 +126,7 @@ describe('LlmModelConfigurationDialogComponent', () => {
     component.form.controls.requestsPerMinute.setValue(10);
     component.form.controls.dailyRequestQuota.setValue(250);
     component.form.controls.dailyQuotaResetTimezone.setValue('America/Los_Angeles');
-    component.form.controls.dailyQuotaResetTime.setValue('00:00');
+    component.form.controls.dailyQuotaResetTime.setValue(timeStringToDate('00:00'));
 
     component.save();
 
@@ -187,7 +188,6 @@ describe('LlmModelConfigurationDialogComponent', () => {
     ['requestsPerMinute', 0],
     ['requestsPerMinute', 1001],
     ['dailyRequestQuota', 0],
-    ['dailyQuotaResetTime', '25:00'],
   ] as const)('blocks saving when %s is %s', async (control, value) => {
     const { component } = await create();
     component.form.controls.model.setValue('gemma4:12b');
@@ -195,6 +195,22 @@ describe('LlmModelConfigurationDialogComponent', () => {
 
     component.save();
 
+    expect(service['createModelConfiguration']).not.toHaveBeenCalled();
+  });
+
+  it('blocks saving when reset time text is invalid', async () => {
+    const { component, fixture } = await create();
+    component.form.controls.model.setValue('gemma4:12b');
+    const input = fixture.nativeElement.querySelector(
+      '[data-testid="model-config-reset-time"]',
+    ) as HTMLInputElement;
+    input.value = '25:00';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    component.save();
+
+    expect(component.form.controls.dailyQuotaResetTime.invalid).toBe(true);
     expect(service['createModelConfiguration']).not.toHaveBeenCalled();
   });
 

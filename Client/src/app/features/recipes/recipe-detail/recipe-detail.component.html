@@ -504,6 +504,7 @@
               </mat-form-field>
             } @else {
               <button
+                mat-button
                 type="button"
                 class="servings-display servings-edit-trigger"
                 (click)="beginEditServings()"
@@ -521,50 +522,29 @@
 
         <!-- Quick Multipliers -->
         <div class="multiplier-chips">
-          <button
-            type="button"
-            class="mult-chip"
-            [class.active-mult]="scaleFactor() === 0.5"
-            (click)="setMultiplier(0.5)"
+          <mat-button-toggle-group
+            class="multiplier-toggle-group compact-button-toggles"
+            [value]="scaleFactor()"
+            (change)="setMultiplier($event.value)"
+            hideSingleSelectionIndicator
+            aria-label="Recipe scaling multiplier"
           >
-            0.5x
-          </button>
-          <button
-            type="button"
-            class="mult-chip"
-            [class.active-mult]="scaleFactor() === 1"
-            (click)="setMultiplier(1)"
-          >
-            1x
-          </button>
-          <button
-            type="button"
-            class="mult-chip"
-            [class.active-mult]="scaleFactor() === 1.5"
-            (click)="setMultiplier(1.5)"
-          >
-            1.5x
-          </button>
-          <button
-            type="button"
-            class="mult-chip"
-            [class.active-mult]="scaleFactor() === 2"
-            (click)="setMultiplier(2)"
-          >
-            2x
-          </button>
-          <button
-            type="button"
-            class="mult-chip"
-            [class.active-mult]="scaleFactor() === 3"
-            (click)="setMultiplier(3)"
-          >
-            3x
-          </button>
+            @for (m of [0.5, 1, 1.5, 2, 3]; track m) {
+              <mat-button-toggle
+                [value]="m"
+                class="mult-chip"
+                [class.active-mult]="scaleFactor() === m"
+                (click)="setMultiplier(m)"
+              >
+                {{ m }}x
+              </mat-button-toggle>
+            }
+          </mat-button-toggle-group>
           @if (reverseScalableIngredients().length > 0) {
             <button
               type="button"
-              class="mult-chip reverse-scale-toggle"
+              mat-stroked-button
+              class="reverse-scale-toggle"
               [class.active-mult]="showReverseScalePanel()"
               data-testid="scale-by-ingredient-btn"
               (click)="toggleReverseScalePanel()"
@@ -574,7 +554,7 @@
           }
         </div>
 
-        <div class="toolbar-divider"></div>
+        <mat-divider [vertical]="true" class="toolbar-divider"></mat-divider>
 
         <!-- Unit Converter Toggle -->
         <div class="unit-system-toggle">
@@ -1017,6 +997,7 @@
                       @for (timer of stepItem.step.timers; track timer.id) {
                         <button
                           type="button"
+                          mat-stroked-button
                           class="timer-badge is-interactive"
                           data-testid="detail-step-timer-btn"
                           (click)="startStepTimer(timer, stepItem.step.stepNumber)"
@@ -1355,28 +1336,6 @@
           }
         </div>
       </section>
-    }
-
-    @if (previewPhotoUrl()) {
-      <div class="lightbox-overlay" role="dialog" aria-modal="true" aria-label="Dish photo preview">
-        <button
-          type="button"
-          class="lightbox-backdrop-btn"
-          (click)="closePhotoLightbox()"
-          aria-label="Close photo preview"
-        ></button>
-        <div class="lightbox-content">
-          <img [src]="previewPhotoUrl()!" alt="Full size dish photo" class="lightbox-img" />
-          <button
-            mat-icon-button
-            class="lightbox-close-btn"
-            (click)="closePhotoLightbox()"
-            aria-label="Close image preview"
-          >
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-      </div>
     }
   }
 </div>

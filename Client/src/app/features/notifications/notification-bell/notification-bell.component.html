@@ -8,12 +8,14 @@
   matTooltip="Notifications"
   data-testid="notification-bell-btn"
 >
-  <mat-icon>notifications</mat-icon>
-  @if (unreadCount() > 0) {
-    <span class="unread-badge" data-testid="notification-unread-badge">
-      {{ unreadCount() > 99 ? '99+' : unreadCount() }}
-    </span>
-  }
+  <mat-icon
+    aria-hidden="false"
+    [matBadge]="unreadCount() > 99 ? '99+' : unreadCount()"
+    [matBadgeHidden]="unreadCount() === 0"
+    matBadgeColor="warn"
+  >
+    notifications
+  </mat-icon>
 </button>
 
 <mat-menu #notifMenu="matMenu" class="notification-feed-menu" xPosition="before">

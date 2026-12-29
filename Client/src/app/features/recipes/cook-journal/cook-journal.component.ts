@@ -1,15 +1,9 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -26,6 +20,7 @@ import { RecipeService } from '../../../core/services/recipe/recipe.service';
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -35,7 +30,6 @@ import { RecipeService } from '../../../core/services/recipe/recipe.service';
   selector: 'app-cook-journal',
   templateUrl: './cook-journal.component.html',
   styleUrl: './cook-journal.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CookJournalComponent implements OnInit {
   private readonly recipeService = inject(RecipeService);

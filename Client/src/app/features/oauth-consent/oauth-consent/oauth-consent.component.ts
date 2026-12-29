@@ -1,18 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -46,16 +41,17 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   imports: [
     RouterLink,
     MatCardModule,
+    MatChipsModule,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
     MatDividerModule,
+    MatToolbarModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
   ],
   templateUrl: './oauth-consent.component.html',
   styleUrl: './oauth-consent.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OAuthConsentComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

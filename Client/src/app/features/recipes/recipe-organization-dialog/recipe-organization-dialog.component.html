@@ -75,29 +75,32 @@
       @if (totalSelectedCount() > 0) {
         <div class="selected-taxonomy-bar" aria-label="Currently selected">
           <span class="selected-label">Selected ({{ totalSelectedCount() }}):</span>
-          @for (c of selectedCollectionsList(); track c.id) {
-            <button
-              type="button"
-              class="selected-pill selected-collection-pill"
-              (click)="toggleCollection(c.id)"
-              [attr.aria-label]="'Remove collection ' + c.name"
-            >
-              <mat-icon aria-hidden="true">collections_bookmark</mat-icon>
-              <span>{{ c.name }}</span>
-              <mat-icon class="remove-icon" aria-hidden="true">close</mat-icon>
-            </button>
-          }
-          @for (t of selectedTagsList(); track t.id) {
-            <button
-              type="button"
-              class="selected-pill"
-              (click)="toggleTag(t.id)"
-              [attr.aria-label]="'Remove tag ' + t.name"
-            >
-              <span>{{ t.name }}</span>
-              <mat-icon class="remove-icon" aria-hidden="true">close</mat-icon>
-            </button>
-          }
+          <mat-chip-set class="selected-pills-list compact-mat-chips" aria-label="Selected items">
+            @for (c of selectedCollectionsList(); track c.id) {
+              <mat-chip-row
+                class="selected-pill selected-collection-pill"
+                (removed)="toggleCollection(c.id)"
+              >
+                <mat-icon matChipAvatar aria-hidden="true">collections_bookmark</mat-icon>
+                <span>{{ c.name }}</span>
+                <button
+                  matChipRemove
+                  type="button"
+                  [attr.aria-label]="'Remove collection ' + c.name"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </mat-chip-row>
+            }
+            @for (t of selectedTagsList(); track t.id) {
+              <mat-chip-row class="selected-pill" (removed)="toggleTag(t.id)">
+                <span>{{ t.name }}</span>
+                <button matChipRemove type="button" [attr.aria-label]="'Remove tag ' + t.name">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </mat-chip-row>
+            }
+          </mat-chip-set>
         </div>
       }
 
@@ -120,15 +123,21 @@
           </button>
         </div>
 
-        <div class="chip-container">
+        <mat-chip-listbox
+          [multiple]="true"
+          class="chip-container compact-mat-chips"
+          aria-label="Collections"
+        >
           @for (coll of filteredCollections(); track coll.id) {
             <div
+              role="none"
               class="collection-chip-item"
               [class.is-selected]="selectedCollectionIds().has(coll.id)"
               [class.has-manage-actions]="manageMode()"
             >
               <mat-chip-option
                 [selected]="selectedCollectionIds().has(coll.id)"
+                [value]="coll.id"
                 (click)="toggleCollection(coll.id)"
               >
                 {{ coll.name }}
@@ -136,7 +145,8 @@
               @if (manageMode()) {
                 <button
                   type="button"
-                  class="chip-manage-btn"
+                  mat-icon-button
+                  class="chip-manage-btn compact-icon-btn"
                   (click)="openEditCollection(coll, $event)"
                   [attr.aria-label]="'Edit collection ' + coll.name"
                   matTooltip="Edit collection"
@@ -146,7 +156,8 @@
                 @if (isAdmin()) {
                   <button
                     type="button"
-                    class="chip-manage-btn delete-btn"
+                    mat-icon-button
+                    class="chip-manage-btn delete-btn compact-icon-btn"
                     (click)="deleteCollection(coll, $event)"
                     [attr.aria-label]="'Delete collection ' + coll.name"
                     matTooltip="Delete collection"
@@ -162,7 +173,7 @@
           } @else if (filteredCollections().length === 0) {
             <span class="empty-hint">No collections match "{{ filterQuery() }}".</span>
           }
-        </div>
+        </mat-chip-listbox>
       </section>
 
       <!-- Tags Section -->
@@ -188,15 +199,21 @@
           @if (tagsByCategory()[cat]?.length) {
             <div class="category-block">
               <span class="category-name">{{ categoryLabel(cat) }}</span>
-              <div class="chip-container">
+              <mat-chip-listbox
+                [multiple]="true"
+                class="chip-container compact-mat-chips"
+                [attr.aria-label]="categoryLabel(cat) + ' tags'"
+              >
                 @for (tag of tagsByCategory()[cat]; track tag.id) {
                   <div
+                    role="none"
                     class="collection-chip-item tag-chip-item"
                     [class.is-selected]="selectedTagIds().has(tag.id)"
                     [class.has-manage-actions]="manageMode()"
                   >
                     <mat-chip-option
                       [selected]="selectedTagIds().has(tag.id)"
+                      [value]="tag.id"
                       (click)="toggleTag(tag.id)"
                     >
                       {{ tag.name }}
@@ -204,7 +221,8 @@
                     @if (manageMode()) {
                       <button
                         type="button"
-                        class="chip-manage-btn"
+                        mat-icon-button
+                        class="chip-manage-btn compact-icon-btn"
                         (click)="openEditTag(tag, $event)"
                         [attr.aria-label]="'Edit tag ' + tag.name"
                         matTooltip="Edit tag"
@@ -214,7 +232,8 @@
                       @if (isAdmin()) {
                         <button
                           type="button"
-                          class="chip-manage-btn delete-btn"
+                          mat-icon-button
+                          class="chip-manage-btn delete-btn compact-icon-btn"
                           (click)="deleteTag(tag, $event)"
                           [attr.aria-label]="'Delete tag ' + tag.name"
                           matTooltip="Delete tag"
@@ -225,7 +244,7 @@
                     }
                   </div>
                 }
-              </div>
+              </mat-chip-listbox>
             </div>
           }
         }

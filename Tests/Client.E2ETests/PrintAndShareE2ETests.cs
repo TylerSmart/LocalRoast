@@ -103,7 +103,7 @@ public sealed class PrintAndShareE2ETests : E2ETestBase
         await Expect(guestPage.Locator("app-shell .top-bar")).Not.ToBeVisibleAsync();
 
         // 6. Test scaling to 2x (4 servings -> 8 servings, 200 g -> 400 g)
-        await guestPage.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await guestPage.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
         await Expect(guestPage.Locator(".servings-display")).ToContainTextAsync("8");
         await Expect(guestPage.Locator(".scaled-qty").First).ToContainTextAsync("400 g");
 
@@ -157,7 +157,7 @@ public sealed class PrintAndShareE2ETests : E2ETestBase
         await Page.EvaluateAsync("document.documentElement.setAttribute('data-theme', 'dark');");
 
         // Scale to 2x (4 servings)
-        await Page.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
         await Expect(Page.Locator(".servings-display")).ToContainTextAsync("4");
 
         // Stub window.print and verify trigger
@@ -273,7 +273,7 @@ public sealed class PrintAndShareE2ETests : E2ETestBase
         await Page.GotoAsync(shareUrl);
         await Expect(Page.Locator(".recipe-title")).ToContainTextAsync(recipeTitle);
 
-        await Page.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
         await Page.Locator("mat-button-toggle", new() { HasText = "Metric" }).ClickAsync();
 
         var publicScrollWidth = await Page.EvaluateAsync<int>(

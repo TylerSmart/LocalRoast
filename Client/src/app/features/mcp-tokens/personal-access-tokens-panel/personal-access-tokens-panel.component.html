@@ -2,25 +2,29 @@
   <div class="panel-intro">
     <p>{{ mcpDescription }}</p>
     @if (mcpCapabilities.length > 0) {
-      <div class="mcp-capabilities-row">
+      <mat-chip-set class="mcp-capabilities-row compact-mat-chips" aria-label="MCP capabilities">
         @for (cap of mcpCapabilities; track cap.label) {
-          <span class="mcp-cap-chip">
-            <mat-icon aria-hidden="true">{{ cap.icon }}</mat-icon>
+          <mat-chip class="mcp-cap-chip">
+            <mat-icon matChipAvatar aria-hidden="true">{{ cap.icon }}</mat-icon>
             <span>{{ cap.label }}</span>
-          </span>
+          </mat-chip>
         }
-      </div>
+      </mat-chip-set>
     }
   </div>
 
   <!-- Auth Mode Switcher -->
-  <div class="auth-mode-switcher" role="group" aria-label="MCP authentication mode">
-    <button
-      type="button"
+  <mat-button-toggle-group
+    class="auth-mode-switcher"
+    [value]="authMode()"
+    (change)="setAuthMode($event.value)"
+    hideSingleSelectionIndicator
+    aria-label="MCP authentication mode"
+  >
+    <mat-button-toggle
+      value="pat"
       class="mode-switch-btn"
       data-testid="mcp-mode-pat"
-      [class.is-active]="authMode() === 'pat'"
-      [attr.aria-pressed]="authMode() === 'pat'"
       (click)="setAuthMode('pat')"
     >
       <mat-icon aria-hidden="true">key</mat-icon>
@@ -28,13 +32,11 @@
         <span class="mode-title">Personal Access Tokens</span>
         <span class="mode-subtitle">CLI &amp; Desktop</span>
       </span>
-    </button>
-    <button
-      type="button"
+    </mat-button-toggle>
+    <mat-button-toggle
+      value="oauth"
       class="mode-switch-btn"
       data-testid="mcp-mode-oauth"
-      [class.is-active]="authMode() === 'oauth'"
-      [attr.aria-pressed]="authMode() === 'oauth'"
       (click)="setAuthMode('oauth')"
     >
       <mat-icon aria-hidden="true">verified_user</mat-icon>
@@ -42,8 +44,8 @@
         <span class="mode-title">Web OAuth Clients</span>
         <span class="mode-subtitle">Gemini &amp; Claude Web</span>
       </span>
-    </button>
-  </div>
+    </mat-button-toggle>
+  </mat-button-toggle-group>
 
   @if (authMode() === 'pat') {
     <!-- One-Time Secret Reveal Banner -->
@@ -148,7 +150,7 @@
     </section>
 
     <!-- MCP Configuration Snippet Card -->
-    <section class="mcp-config-card">
+    <mat-card appearance="outlined" class="mcp-config-card">
       <div class="card-header">
         <div class="card-title-group">
           <mat-icon class="card-icon" aria-hidden="true">terminal</mat-icon>
@@ -187,7 +189,7 @@
       <div class="snippet-wrapper">
         <pre class="snippet-pre"><code class="mcp-config-code">{{ mcpConfigSnippet() }}</code></pre>
       </div>
-    </section>
+    </mat-card>
 
     <!-- Token Inventory Section -->
     <section class="tokens-inventory-section">
@@ -216,7 +218,8 @@
       } @else {
         <div class="tokens-list">
           @for (token of tokens(); track token.id) {
-            <div
+            <mat-card
+              appearance="outlined"
               class="token-item"
               [class.is-revoked]="token.isRevoked || !!token.revokedAt"
               [class.is-expired]="token.isExpired && !token.isRevoked && !token.revokedAt"
@@ -287,7 +290,7 @@
                   <mat-icon>delete_outline</mat-icon>
                 </button>
               </div>
-            </div>
+            </mat-card>
           }
         </div>
       }

@@ -21,6 +21,7 @@
         } @else {
           <button
             type="button"
+            mat-stroked-button
             class="sync-status-pill offline"
             (click)="reconnectRealtime()"
             role="status"
@@ -34,6 +35,7 @@
         @if (outbox.pendingCount() > 0) {
           <button
             type="button"
+            mat-stroked-button
             class="sync-status-pill outbox-pending"
             data-testid="shopping-outbox-pill"
             (click)="flushOutbox()"
@@ -91,23 +93,30 @@
     <!-- List Switcher Navigation -->
     <div class="list-switcher-bar">
       <!-- Desktop Pill Selector -->
-      <nav class="desktop-list-pills" aria-label="Shopping lists">
-        @for (item of lists(); track item.id) {
-          <button
-            type="button"
-            class="list-pill"
-            [class.active]="item.id === activeList()?.id"
-            (click)="selectList(item.id)"
-          >
-            @if (item.isDefault) {
-              <mat-icon class="pill-pin-icon">bookmark</mat-icon>
-            } @else if (item.isPinned) {
-              <mat-icon class="pill-pin-icon">push_pin</mat-icon>
-            }
-            <span class="pill-name">{{ item.name }}</span>
-            <span class="pill-count">({{ item.activeUncheckedCount }})</span>
-          </button>
-        }
+      <div class="desktop-list-pills">
+        <mat-chip-listbox
+          class="list-pills-listbox compact-mat-chips"
+          [value]="activeList()?.id"
+          aria-label="Shopping lists"
+        >
+          @for (item of lists(); track item.id) {
+            <mat-chip-option
+              class="list-pill"
+              [class.active]="item.id === activeList()?.id"
+              [selected]="item.id === activeList()?.id"
+              [value]="item.id"
+              (click)="selectList(item.id)"
+            >
+              @if (item.isDefault) {
+                <mat-icon matChipAvatar class="pill-pin-icon" aria-hidden="true">bookmark</mat-icon>
+              } @else if (item.isPinned) {
+                <mat-icon matChipAvatar class="pill-pin-icon" aria-hidden="true">push_pin</mat-icon>
+              }
+              <span class="pill-name">{{ item.name }}</span>
+              <span class="pill-count">({{ item.activeUncheckedCount }})</span>
+            </mat-chip-option>
+          }
+        </mat-chip-listbox>
 
         <button
           type="button"
@@ -119,7 +128,7 @@
           <mat-icon>add</mat-icon>
           <span>New List</span>
         </button>
-      </nav>
+      </div>
 
       <!-- Mobile List Selector -->
       <div class="mobile-list-select-wrapper">
@@ -284,20 +293,24 @@
             </button>
           </div>
           @if (frequentExpanded()) {
-            <div class="usual-staples-chips">
+            <mat-chip-listbox
+              class="usual-staples-chips compact-mat-chips"
+              aria-label="Quick add usual household staples"
+            >
               @for (item of availableFrequentItems(); track item.displayName) {
-                <button
-                  type="button"
+                <mat-chip-option
                   class="usual-staple-chip"
                   data-testid="usual-staple-chip"
-                  (click)="addFrequentStaple(item)"
+                  [value]="item.displayName"
+                  [selected]="false"
+                  (selectionChange)="onFrequentStapleChipSelected($event, item)"
                   [attr.aria-label]="'Quick add ' + item.displayName"
                 >
-                  <mat-icon>add</mat-icon>
+                  <mat-icon matChipAvatar aria-hidden="true">add</mat-icon>
                   <span>{{ item.displayName }}</span>
-                </button>
+                </mat-chip-option>
               }
-            </div>
+            </mat-chip-listbox>
           }
         </section>
       }
@@ -429,88 +442,83 @@
 
       <!-- Collapsible Pantry Staples Drawer (Excluded during Generation) -->
       @if (activeList()!.excludedPantryItems.length > 0) {
-        <section class="pantry-staples-drawer">
-          <button
-            type="button"
-            class="drawer-header-btn"
-            (click)="pantryDrawerExpanded.set(!pantryDrawerExpanded())"
-            [attr.aria-expanded]="pantryDrawerExpanded()"
-          >
-            <div class="drawer-header-title">
+        <mat-expansion-panel
+          class="pantry-staples-drawer"
+          [expanded]="pantryDrawerExpanded()"
+          (expandedChange)="pantryDrawerExpanded.set($event)"
+        >
+          <mat-expansion-panel-header class="drawer-header-btn">
+            <mat-panel-title class="drawer-header-title">
               <mat-icon class="pantry-icon">inventory_2</mat-icon>
               <span
                 >Verify Pantry Staples (Excluded) ({{
                   activeList()!.excludedPantryItems.length
                 }})</span
               >
-            </div>
-            <mat-icon>{{ pantryDrawerExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
-          </button>
+            </mat-panel-title>
+          </mat-expansion-panel-header>
 
-          @if (pantryDrawerExpanded()) {
-            <div class="drawer-content">
-              <p class="drawer-explanation">
-                These pantry staples were excluded during generation. If you are running low, tap
-                <strong>Add to List</strong> to include them.
-              </p>
+          <div class="drawer-content">
+            <p class="drawer-explanation">
+              These pantry staples were excluded during generation. If you are running low, tap
+              <strong>Add to List</strong> to include them.
+            </p>
 
-              <ul class="pantry-items-list" role="list">
-                @for (item of activeList()!.excludedPantryItems; track item.id) {
-                  <li class="pantry-item-row">
-                    <div class="pantry-item-body">
-                      <div class="item-main-line">
-                        @if (item.formattedAmount) {
-                          <span class="item-qty-badge">
-                            {{ item.formattedAmount
-                            }}{{ item.unitLabel ? ' ' + item.unitLabel : '' }}
-                          </span>
-                        }
-                        <span class="item-display-name">{{ item.displayName }}</span>
-                      </div>
-
-                      @if (item.sources.length > 0) {
-                        <div class="item-provenance-chips">
-                          @for (source of item.sources; track source.id) {
-                            <span class="provenance-chip">
-                              <span>{{ source.sourceLabel }}</span>
-                            </span>
-                          }
-                        </div>
+            <ul class="pantry-items-list" role="list">
+              @for (item of activeList()!.excludedPantryItems; track item.id) {
+                <li class="pantry-item-row">
+                  <div class="pantry-item-body">
+                    <div class="item-main-line">
+                      @if (item.formattedAmount) {
+                        <span class="item-qty-badge">
+                          {{ item.formattedAmount }}{{ item.unitLabel ? ' ' + item.unitLabel : '' }}
+                        </span>
                       }
+                      <span class="item-display-name">{{ item.displayName }}</span>
                     </div>
 
-                    <button
-                      type="button"
-                      mat-stroked-button
-                      class="promote-staple-btn"
-                      (click)="promotePantryStaple(item)"
-                      [aria-label]="'Add ' + item.displayName + ' to list'"
-                    >
-                      <mat-icon>add_shopping_cart</mat-icon>
-                      <span>Add to List</span>
-                    </button>
-                  </li>
-                }
-              </ul>
-            </div>
-          }
-        </section>
+                    @if (item.sources.length > 0) {
+                      <div class="item-provenance-chips">
+                        @for (source of item.sources; track source.id) {
+                          <span class="provenance-chip">
+                            <span>{{ source.sourceLabel }}</span>
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    class="promote-staple-btn"
+                    (click)="promotePantryStaple(item)"
+                    [aria-label]="'Add ' + item.displayName + ' to list'"
+                  >
+                    <mat-icon>add_shopping_cart</mat-icon>
+                    <span>Add to List</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        </mat-expansion-panel>
       }
 
       <!-- Collapsible Checked Off Section -->
       @if (activeList()!.checkedItems.length > 0) {
-        <section class="checked-items-section">
-          <div class="checked-header-bar">
-            <button
-              type="button"
-              class="checked-toggle-btn"
-              (click)="checkedSectionExpanded.set(!checkedSectionExpanded())"
-              [attr.aria-expanded]="checkedSectionExpanded()"
-            >
-              <mat-icon>{{ checkedSectionExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+        <mat-expansion-panel
+          class="checked-items-section"
+          [expanded]="checkedSectionExpanded()"
+          (expandedChange)="checkedSectionExpanded.set($event)"
+        >
+          <mat-expansion-panel-header class="checked-header-bar">
+            <mat-panel-title class="checked-toggle-btn">
               <span>Checked Off ({{ activeList()!.checkedItems.length }})</span>
-            </button>
+            </mat-panel-title>
+          </mat-expansion-panel-header>
 
+          <div class="checked-actions-bar">
             <button
               type="button"
               mat-stroked-button
@@ -524,49 +532,47 @@
             </button>
           </div>
 
-          @if (checkedSectionExpanded()) {
-            <ul class="checked-items-list" role="list">
-              @for (item of activeList()!.checkedItems; track item.id) {
-                <li class="shopping-item-row checked-row">
-                  <mat-checkbox
-                    [checked]="true"
-                    (change)="toggleItemChecked(item, false)"
-                    [aria-label]="'Uncheck ' + item.displayName"
-                    class="item-checkbox"
-                  ></mat-checkbox>
+          <ul class="checked-items-list" role="list">
+            @for (item of activeList()!.checkedItems; track item.id) {
+              <li class="shopping-item-row checked-row">
+                <mat-checkbox
+                  [checked]="true"
+                  (change)="toggleItemChecked(item, false)"
+                  [aria-label]="'Uncheck ' + item.displayName"
+                  class="item-checkbox"
+                ></mat-checkbox>
 
-                  <div class="item-body">
-                    <div class="item-main-line">
-                      @if (item.formattedAmount) {
-                        <span class="item-qty-badge muted">
-                          {{ item.formattedAmount }}{{ item.unitLabel ? ' ' + item.unitLabel : '' }}
-                        </span>
-                      }
-                      <span class="item-display-name checked">{{ item.displayName }}</span>
-                    </div>
-
-                    @if (item.checkedByDisplayName) {
-                      <div class="checked-by-meta">
-                        Checked off by {{ item.checkedByDisplayName }}
-                      </div>
+                <div class="item-body">
+                  <div class="item-main-line">
+                    @if (item.formattedAmount) {
+                      <span class="item-qty-badge muted">
+                        {{ item.formattedAmount }}{{ item.unitLabel ? ' ' + item.unitLabel : '' }}
+                      </span>
                     }
+                    <span class="item-display-name checked">{{ item.displayName }}</span>
                   </div>
 
-                  <div class="item-actions">
-                    <button
-                      type="button"
-                      mat-icon-button
-                      (click)="deleteItem(item)"
-                      [aria-label]="'Delete ' + item.displayName"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </section>
+                  @if (item.checkedByDisplayName) {
+                    <div class="checked-by-meta">
+                      Checked off by {{ item.checkedByDisplayName }}
+                    </div>
+                  }
+                </div>
+
+                <div class="item-actions">
+                  <button
+                    type="button"
+                    mat-icon-button
+                    (click)="deleteItem(item)"
+                    [aria-label]="'Delete ' + item.displayName"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        </mat-expansion-panel>
       }
     </div>
   }

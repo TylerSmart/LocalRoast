@@ -82,8 +82,8 @@ public sealed class StepTokensE2ETests : E2ETestBase
         await Expect(amountChip).ToHaveClassAsync(new Regex("is-scaled"));
 
         // Verify tooltip on hover shows ingredient name
-        var titleAttr = await amountChip.GetAttributeAsync("title");
-        Assert.AreEqual("butter", titleAttr);
+        await amountChip.HoverAsync();
+        await Expect(Page.Locator(".mat-mdc-tooltip")).ToContainTextAsync("butter");
     }
 
     [TestMethod]
@@ -420,7 +420,7 @@ public sealed class StepTokensE2ETests : E2ETestBase
         );
 
         await Page.GotoAsync($"{ServerUrl}/recipes/{recipeId}/cook");
-        await Expect(Page.Locator(".mobile-ingredients-drawer")).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".mobile-ingredients-drawer")).Not.ToBeVisibleAsync();
 
         var linkedChip = Page.Locator(".instruction-text .inline-amount.is-linked");
         await Expect(linkedChip).ToBeVisibleAsync();

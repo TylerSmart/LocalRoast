@@ -2,32 +2,26 @@
   position: relative;
   isolation: isolate;
   color: var(--mat-sys-on-surface-variant);
+  --mat-badge-background-color: var(--mat-sys-error);
+  --mat-badge-text-color: var(--mat-sys-on-error);
+  --mat-badge-container-size: 16px;
+  --mat-badge-text-size: 0.65rem;
+  --mat-badge-line-height: 16px;
+  --mat-badge-container-padding: 0 4px;
+  --mat-badge-container-overlap-offset: -8px;
 
   &:hover {
     color: var(--mat-sys-on-surface);
   }
-}
 
-.unread-badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background-color: var(--mat-sys-error);
-  color: var(--mat-sys-on-error);
-  box-shadow: 0 0 0 1.5px var(--mat-sys-surface-container);
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1;
-  text-align: center;
-  pointer-events: none;
+  > mat-icon {
+    overflow: visible;
+  }
+
+  ::ng-deep .mat-badge-content {
+    box-shadow: 0 0 0 1.5px var(--mat-sys-surface-container);
+    font-weight: 700;
+  }
 }
 
 .notif-header {
@@ -316,11 +310,10 @@
 }
 
 @media (max-width: 480px) {
-  .unread-badge {
-    top: 2px;
-    right: 2px;
-    min-width: 15px;
-    height: 15px;
-    font-size: 0.62rem;
+  .bell-trigger {
+    --mat-badge-container-size: 15px;
+    --mat-badge-text-size: 0.62rem;
+    --mat-badge-line-height: 15px;
+    --mat-badge-container-overlap-offset: -7px;
   }
 }

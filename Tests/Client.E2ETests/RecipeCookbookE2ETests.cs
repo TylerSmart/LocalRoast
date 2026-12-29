@@ -79,11 +79,11 @@ public sealed class RecipeCookbookE2ETests : E2ETestBase
         await Expect(Page.Locator(".timer-badge")).ToContainTextAsync("30 min");
 
         // 3. Test Live 2x Scaling
-        await Page.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
         await Expect(Page.Locator(".ingredient-row")).ToContainTextAsync("4 cans");
 
         // 4. Test Live 0.5x Scaling
-        await Page.Locator("button.mult-chip", new() { HasText = "0.5x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "0.5x" }).ClickAsync();
         await Expect(Page.Locator(".ingredient-row")).ToContainTextAsync("1 can");
     }
 

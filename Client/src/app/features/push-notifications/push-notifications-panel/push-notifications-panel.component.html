@@ -48,7 +48,7 @@
   }
 
   <!-- This Device Card -->
-  <section class="this-device-card" data-testid="this-device-push-card">
+  <mat-card appearance="outlined" class="this-device-card" data-testid="this-device-push-card">
     <div class="card-header">
       <div class="card-title-group">
         <mat-icon class="card-icon" aria-hidden="true">
@@ -135,7 +135,7 @@
         </button>
       }
     </div>
-  </section>
+  </mat-card>
 
   <!-- Registered Devices List -->
   <section class="devices-inventory-section">
@@ -160,7 +160,7 @@
     } @else if (pushService.subscriptions().length > 0) {
       <div class="devices-list">
         @for (sub of pushService.subscriptions(); track sub.id) {
-          <article class="device-item" data-testid="push-device-row">
+          <mat-card appearance="outlined" class="device-item" data-testid="push-device-row">
             <div class="device-main-col">
               <div class="device-name-row">
                 <span class="device-name">{{ sub.deviceName }}</span>
@@ -226,7 +226,7 @@
                 <mat-icon>delete_outline</mat-icon>
               </button>
             </div>
-          </article>
+          </mat-card>
         }
       </div>
     }

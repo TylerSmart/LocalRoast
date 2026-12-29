@@ -3,10 +3,9 @@
 }
 
 .live-monitor-card {
-  border-radius: 14px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-low);
-  box-shadow: none;
+  --mat-card-outlined-container-shape: 14px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-low);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -14,25 +13,62 @@
   transition: border-color 0.2s ease;
 
   &.is-running {
-    border-color: color-mix(in srgb, var(--mat-sys-primary) 55%, var(--mat-sys-outline-variant));
+    --mat-card-outlined-outline-color: color-mix(
+      in srgb,
+      var(--mat-sys-primary) 55%,
+      var(--mat-sys-outline-variant)
+    );
   }
 
   &.is-completed {
-    border-color: color-mix(in srgb, var(--app-success) 45%, var(--mat-sys-outline-variant));
+    --mat-card-outlined-outline-color: color-mix(
+      in srgb,
+      var(--app-success) 45%,
+      var(--mat-sys-outline-variant)
+    );
   }
 
   &.is-failed {
-    border-color: color-mix(in srgb, var(--mat-sys-error) 55%, var(--mat-sys-outline-variant));
+    --mat-card-outlined-outline-color: color-mix(
+      in srgb,
+      var(--mat-sys-error) 55%,
+      var(--mat-sys-outline-variant)
+    );
   }
 }
 
 /* Parallel / Recent Selector Strip */
 .workload-selector-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
+  padding-bottom: 0.35rem;
+  --mat-tab-container-height: 34px;
+  --mat-tab-active-indicator-height: 0px;
+  --mat-tab-divider-height: 0px;
+
+  ::ng-deep .mat-mdc-tab-header {
+    border-bottom: none;
+  }
+
+  ::ng-deep .mat-mdc-tab-labels {
+    gap: 0.45rem;
+  }
+
+  ::ng-deep .mat-mdc-tab {
+    border-radius: 999px;
+    padding: 0 0.7rem;
+    min-width: 0;
+    border: 1px solid var(--mat-sys-outline-variant);
+    background-color: var(--mat-sys-surface);
+
+    &.mdc-tab--active {
+      background-color: var(--mat-sys-primary-container);
+      border-color: var(--mat-sys-primary);
+    }
+  }
+
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    display: none;
+  }
 }
 
 .workload-tab-pill {
@@ -40,27 +76,12 @@
   align-items: center;
   gap: 0.35rem;
   max-width: 100%;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78rem;
   font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-  }
 
   &.selected {
-    background-color: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
-    border-color: var(--mat-sys-primary);
     font-weight: 600;
   }
 
@@ -310,56 +331,35 @@
   min-width: 0;
 }
 
-.segment-bar {
-  position: relative;
+.segment-progress-bar {
   height: 8px;
   border-radius: 999px;
   overflow: hidden;
-  background-color: var(--mat-sys-surface-container-highest);
-  transition: background-color 0.25s ease;
+  --mat-progress-bar-track-height: 8px;
+  --mat-progress-bar-active-indicator-height: 8px;
+  --mat-progress-bar-track-shape: 999px;
+  --mat-progress-bar-track-color: var(--mat-sys-surface-container-highest);
 }
 
-.seg-completed .segment-bar {
-  background-color: var(--app-success);
+.seg-completed .segment-progress-bar {
+  --mat-progress-bar-active-indicator-color: var(--app-success);
 }
 
-.seg-active .segment-bar {
-  background-color: color-mix(
+.seg-active .segment-progress-bar {
+  --mat-progress-bar-active-indicator-color: var(--mat-sys-primary);
+  --mat-progress-bar-track-color: color-mix(
     in srgb,
-    var(--mat-sys-primary) 28%,
+    var(--mat-sys-primary) 24%,
     var(--mat-sys-surface-container-highest)
   );
 }
 
-.seg-skipped .segment-bar {
-  background-color: transparent;
-  border: 1.5px dashed var(--mat-sys-outline-variant);
+.seg-skipped .segment-progress-bar {
+  opacity: 0.55;
 }
 
-.seg-failed .segment-bar {
-  background-color: var(--mat-sys-error);
-}
-
-.segment-active-shimmer {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    var(--mat-sys-primary) 0%,
-    color-mix(in srgb, var(--mat-sys-primary) 65%, white) 50%,
-    var(--mat-sys-primary) 100%
-  );
-  background-size: 200% 100%;
-  animation: segmentSweep 1.6s linear infinite;
-}
-
-@keyframes segmentSweep {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+.seg-failed .segment-progress-bar {
+  --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
 }
 
 .segment-caption {
@@ -451,49 +451,47 @@
 
 /* Stream & Chat-Style Thought History Drawer */
 .stream-drawer {
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  padding-top: 0.65rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+  border-radius: 12px !important;
+  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-expansion-container-shape: 12px;
+  --mat-expansion-container-background-color: var(--mat-sys-surface);
+  --mat-expansion-header-collapsed-state-height: 44px;
+  --mat-expansion-header-expanded-state-height: 44px;
+  box-shadow: none !important;
+  overflow: hidden;
+
+  ::ng-deep .mat-expansion-panel-body {
+    padding: 0 0.75rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
 }
 
 .stream-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
 
 .thoughts-toggle-btn {
+  padding: 0 0.85rem;
+}
+
+.thoughts-title-group {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-  }
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 650;
 
   .thoughts-icon {
     font-size: 18px;
     width: 18px;
     height: 18px;
     color: var(--mat-sys-primary);
-  }
-
-  .chevron-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
   }
 }
 
@@ -513,17 +511,14 @@
 }
 
 .json-toggle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.26rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-button-outlined-container-height: 30px;
+  --mat-button-outlined-horizontal-padding: 0.65rem;
+  --mat-button-outlined-label-text-size: 0.76rem;
+  --mat-button-outlined-label-text-weight: 600;
+  --mat-button-outlined-container-shape: 999px;
+  height: 30px;
+  min-height: 30px;
   background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
 
   mat-icon {
     font-size: 15px;
@@ -533,8 +528,8 @@
 
   &.active {
     background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    border-color: var(--mat-sys-secondary);
+    --mat-button-outlined-label-text-color: var(--mat-sys-on-secondary-container);
+    --mat-button-outlined-outline-color: var(--mat-sys-secondary);
   }
 }
 
@@ -587,11 +582,21 @@
 }
 
 /* Individual Chat-App Thought Block */
+.calls-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
 .call-trace-card {
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: 10px !important;
   border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-lowest);
+  --mat-expansion-container-shape: 10px;
+  --mat-expansion-container-background-color: var(--mat-sys-surface-container-lowest);
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
+  box-shadow: none !important;
   overflow: hidden;
 
   &.phase-thinking {
@@ -601,32 +606,30 @@
   &.phase-failed {
     border-color: color-mix(in srgb, var(--mat-sys-error) 50%, var(--mat-sys-outline-variant));
   }
+
+  ::ng-deep .mat-expansion-panel-body {
+    padding: 0;
+  }
 }
 
 .call-trace-header {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
   padding: 0.5rem 0.75rem;
-  border: none;
   background-color: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-  cursor: pointer;
-  text-align: left;
 
-  &:hover {
-    background-color: var(--mat-sys-surface-container);
+  ::ng-deep .mat-content {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.65rem;
   }
 }
 
 .call-trace-title-row {
   display: flex;
+  flex: 1 1 200px;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+  margin-right: 0;
   flex-wrap: wrap;
 }
 
@@ -681,8 +684,10 @@
 
 .call-trace-meta-row {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.3rem;
+  margin-right: 0;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.76rem;
 }
@@ -809,17 +814,13 @@
   bottom: 0.75rem;
   right: 1.25rem;
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.32rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-primary);
-  background-color: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
+  --mat-button-filled-container-height: 32px;
+  --mat-button-filled-horizontal-padding: 0.75rem;
+  --mat-button-filled-label-text-size: 0.76rem;
+  --mat-button-filled-label-text-weight: 600;
+  --mat-button-filled-container-shape: 999px;
+  height: 32px;
+  min-height: 32px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 
   mat-icon {

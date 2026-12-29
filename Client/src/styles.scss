@@ -230,6 +230,53 @@ app-searchable-select,
   padding-left: 0.625rem;
 }
 
+.compact-mat-chips {
+  --mat-chip-container-height: 30px;
+  --mat-chip-label-text-size: 0.78rem;
+  --mat-chip-label-text-line-height: 1.1rem;
+  --mat-chip-container-shape-radius: 999px;
+}
+
+.compact-mat-tabs {
+  --mat-tab-container-height: 38px;
+  --mat-tab-label-text-size: 0.82rem;
+
+  .mdc-tab {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
+
+.compact-button-toggles {
+  --mat-button-toggle-height: 36px;
+  --mat-button-toggle-label-text-size: 0.8125rem;
+  --mat-button-toggle-shape: 9999px;
+  max-width: 100%;
+}
+
+mat-toolbar:is(.top-bar, .auth-header, .legal-header, .consent-header, .public-top-bar) {
+  --mat-toolbar-container-background-color: transparent;
+  --mat-toolbar-container-text-color: var(--mat-sys-on-surface);
+  --mat-toolbar-standard-height: auto;
+  --mat-toolbar-mobile-height: auto;
+  height: auto;
+  min-height: 0;
+  white-space: normal;
+  font: inherit;
+}
+
+.mat-mdc-button-base .mat-icon,
+.mat-mdc-button-base .mat-badge-content {
+  pointer-events: none;
+}
+
+button:where(.mat-mdc-list-item) {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+}
+
 .mat-mdc-option .mdc-list-item__primary-text {
   min-width: 0;
   overflow-wrap: anywhere;

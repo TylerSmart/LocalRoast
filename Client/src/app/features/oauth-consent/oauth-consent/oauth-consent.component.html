@@ -1,5 +1,5 @@
 <div class="consent-page">
-  <header class="consent-header">
+  <mat-toolbar class="consent-header">
     <div class="brand">
       <span
         class="brand-badge"
@@ -69,7 +69,7 @@
         </button>
       </mat-menu>
     </div>
-  </header>
+  </mat-toolbar>
 
   <main class="consent-content">
     <mat-card class="consent-card">
@@ -119,7 +119,7 @@
           </button>
         </div>
 
-        <section class="client-details-card">
+        <mat-card appearance="outlined" class="client-details-card">
           <div class="client-title-row">
             <span class="client-name" data-testid="oauth-client-name">{{ ctx.clientName }}</span>
             @if (ctx.isDynamicClient) {
@@ -134,7 +134,7 @@
               <strong data-testid="oauth-redirect-host">{{ ctx.redirectHost }}</strong>
             </span>
           </div>
-        </section>
+        </mat-card>
 
         <section class="permissions-section">
           <h2>Permissions Requested</h2>
@@ -155,9 +155,13 @@
 
           <div class="scopes-row">
             <span class="scopes-label">Scopes:</span>
-            @for (scope of ctx.requestedScopes; track scope) {
-              <code class="scope-chip">{{ scope }}</code>
-            }
+            <mat-chip-set class="compact-mat-chips" aria-label="Requested scopes">
+              @for (scope of ctx.requestedScopes; track scope) {
+                <mat-chip class="scope-chip"
+                  ><code>{{ scope }}</code></mat-chip
+                >
+              }
+            </mat-chip-set>
           </div>
         </section>
 

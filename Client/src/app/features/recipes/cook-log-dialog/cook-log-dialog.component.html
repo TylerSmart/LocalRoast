@@ -51,6 +51,7 @@
         @for (star of [1, 2, 3, 4, 5]; track star) {
           <button
             type="button"
+            mat-icon-button
             class="star-btn"
             [class.is-filled]="(selectedRating() ?? 0) >= star"
             (click)="setRating(star)"

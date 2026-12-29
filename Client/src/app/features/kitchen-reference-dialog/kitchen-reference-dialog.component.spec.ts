@@ -39,26 +39,28 @@ describe('KitchenReferenceDialogComponent', () => {
     expect(resultEl.textContent?.trim()).toBe('120 g');
   });
 
-  it('switches tabs to temps, glossary, swaps, and ratios & timers', () => {
+  it('switches tabs to temps, glossary, swaps, and ratios & timers', async () => {
     const el = fixture.nativeElement as HTMLElement;
+    const clickTab = async (testId: string): Promise<void> => {
+      (el.querySelector(`[data-testid="${testId}"]`) as HTMLElement).click();
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+    };
 
-    (el.querySelector('[data-testid="ref-tab-temps"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await clickTab('ref-tab-temps');
     expect(el.textContent).toContain('Food Danger Zone');
     expect(el.querySelectorAll('[data-testid="temp-reference-card"]').length).toBeGreaterThan(10);
 
-    (el.querySelector('[data-testid="ref-tab-glossary"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await clickTab('ref-tab-glossary');
     expect(el.textContent).toContain('Julienne');
     expect(el.textContent).toContain('Blanch');
     expect(el.textContent).toContain('Dash');
 
-    (el.querySelector('[data-testid="ref-tab-swaps"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await clickTab('ref-tab-swaps');
     expect(el.textContent).toContain('Buttermilk');
 
-    (el.querySelector('[data-testid="ref-tab-ratios"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await clickTab('ref-tab-ratios');
     expect(el.textContent).toContain('Quick Kitchen Timer');
     expect(el.textContent).toContain('Classic Vinaigrette');
   });

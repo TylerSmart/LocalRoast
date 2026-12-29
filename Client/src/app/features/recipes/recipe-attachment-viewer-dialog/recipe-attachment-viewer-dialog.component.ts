@@ -1,12 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -33,7 +26,6 @@ export interface RecipeAttachmentViewerDialogData {
   ],
   templateUrl: './recipe-attachment-viewer-dialog.component.html',
   styleUrl: './recipe-attachment-viewer-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecipeAttachmentViewerDialogComponent {
   readonly data = inject<RecipeAttachmentViewerDialogData>(MAT_DIALOG_DATA);

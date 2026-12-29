@@ -118,6 +118,7 @@
         @for (day of gridDays; track day.dateIso) {
           <button
             type="button"
+            mat-stroked-button
             class="day-col-toggle-btn"
             [attr.data-date]="day.dateIso"
             [class.is-active]="isDayActive(day.dateIso)"
@@ -134,6 +135,7 @@
         @for (slot of slots; track slot.value) {
           <button
             type="button"
+            mat-stroked-button
             class="slot-row-toggle-btn"
             [attr.data-slot]="slot.value"
             [class.is-active]="isRowActive(slot.value)"
@@ -222,21 +224,27 @@
 
       <!-- Mobile Stacked Day Cards (<= 680px) -->
       <div class="schedule-mobile-list">
-        <div class="mobile-row-toggles">
+        <mat-chip-listbox
+          [multiple]="true"
+          class="mobile-row-toggles compact-mat-chips"
+          aria-label="Toggle meal rows"
+        >
           @for (slot of slots; track slot.value) {
-            <button
-              type="button"
+            <mat-chip-option
               class="mobile-slot-toggle-chip"
               [attr.data-slot]="slot.value"
               [class.is-active]="isRowActive(slot.value)"
+              [selected]="isRowActive(slot.value)"
               [disabled]="isBusy()"
-              (click)="toggleSlotRow(slot.value)"
+              (selectionChange)="$event.isUserInput && toggleSlotRow(slot.value)"
             >
-              <mat-icon>{{ slot.icon }}</mat-icon>
-              <span>{{ slot.shortLabel }}</span>
-            </button>
+              <span class="mobile-slot-chip-inner">
+                <mat-icon aria-hidden="true">{{ slot.icon }}</mat-icon>
+                <span>{{ slot.shortLabel }}</span>
+              </span>
+            </mat-chip-option>
           }
-        </div>
+        </mat-chip-listbox>
 
         @for (day of gridDays; track day.dateIso) {
           <div
@@ -341,19 +349,22 @@
       <!-- Additional Prompt & Ideas -->
       <div class="preset-chips-section">
         <span class="preset-label">Ideas:</span>
-        <div class="preset-chips-list">
+        <mat-chip-listbox
+          [hideSingleSelectionIndicator]="true"
+          class="preset-chips-list compact-mat-chips"
+          aria-label="Meal plan prompt ideas"
+        >
           @for (preset of presets; track preset) {
-            <button
-              type="button"
+            <mat-chip-option
               class="preset-chip"
-              (click)="selectPreset(preset)"
+              [selected]="prompt() === preset"
               [class.is-active]="prompt() === preset"
-              [attr.aria-pressed]="prompt() === preset"
+              (selectionChange)="$event.isUserInput && selectPreset(preset)"
             >
               {{ preset }}
-            </button>
+            </mat-chip-option>
           }
-        </div>
+        </mat-chip-listbox>
       </div>
 
       <div class="prompt-submit-row">

@@ -141,20 +141,10 @@
 }
 
 .star-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0.2rem;
   color: var(--mat-sys-outline);
   transition:
     transform 0.15s ease,
     color 0.15s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
 
   &:hover {
     transform: scale(1.12);

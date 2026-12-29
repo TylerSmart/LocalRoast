@@ -9,7 +9,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -196,7 +196,7 @@ export class RecipeDetailComponent implements OnInit {
   protected readonly formatMinutes = formatMinutes;
   protected readonly formatReplacement = formatIngredientReplacement;
   protected readonly cleanPrepNote = stripOuterParentheses;
-  protected readonly previewPhotoUrl = signal<string | null>(null);
+  private lightboxDialogRef: MatDialogRef<RecipeAttachmentViewerDialogComponent> | null = null;
   private refinementPollSub: Subscription | null = null;
 
   protected readonly hasRefinementModel = computed(() =>
@@ -1277,11 +1277,38 @@ export class RecipeDetailComponent implements OnInit {
   }
 
   openPhotoLightbox(url: string): void {
-    this.previewPhotoUrl.set(url);
+    this.lightboxDialogRef?.close();
+    const ref = this.dialog.open(RecipeAttachmentViewerDialogComponent, {
+      data: {
+        attachments: [
+          {
+            id: 'dish-photo',
+            sortOrder: 0,
+            fileName: 'dish-photo.webp',
+            mediaUrlPath: url,
+            contentType: 'image/webp',
+            fileSizeBytes: 0,
+            label: 'Dish photo preview',
+            createdAt: '',
+          },
+        ],
+        initialIndex: 0,
+      },
+      width: '720px',
+      maxWidth: '95vw',
+      maxHeight: '90vh',
+    });
+    this.lightboxDialogRef = ref;
+    ref.afterClosed?.().subscribe?.(() => {
+      if (this.lightboxDialogRef === ref) {
+        this.lightboxDialogRef = null;
+      }
+    });
   }
 
   closePhotoLightbox(): void {
-    this.previewPhotoUrl.set(null);
+    this.lightboxDialogRef?.close();
+    this.lightboxDialogRef = null;
   }
 
   forkRecipe(): void {

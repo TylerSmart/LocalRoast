@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 /**
@@ -16,7 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
  */
 @Component({
   selector: 'app-recipe-description',
-  imports: [MatIconModule],
+  imports: [MatButtonModule, MatIconModule],
   templateUrl: './recipe-description.component.html',
   styleUrl: './recipe-description.component.scss',
 })

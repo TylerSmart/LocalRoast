@@ -78,7 +78,7 @@ public sealed class CulinaryUnitAndUiPolishE2ETests : E2ETestBase
             .ToContainTextAsync("1 cup");
 
         // Scale to 0.5x via multiplier chip
-        await Page.Locator("button.mult-chip", new() { HasText = "0.5x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "0.5x" }).ClickAsync();
 
         // At 0.5x: 1/4 cup -> 2 tbsp; 1 tbsp -> 1 1/2 tsp
         await Expect(Page.Locator(".ingredient-row", new() { HasText = "Lemon Juice" }))

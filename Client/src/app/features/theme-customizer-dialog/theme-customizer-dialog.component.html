@@ -30,41 +30,26 @@
         <mat-icon class="section-icon">brightness_6</mat-icon>
         <span class="section-title">Color Scheme</span>
       </div>
-      <div class="mode-button-group" role="radiogroup" aria-label="Color scheme mode">
-        <button
-          type="button"
-          class="mode-btn"
-          [class.active]="themeService.mode() === 'light'"
-          (click)="setMode('light')"
-          role="radio"
-          [attr.aria-checked]="themeService.mode() === 'light'"
-        >
-          <mat-icon>light_mode</mat-icon>
+      <mat-button-toggle-group
+        class="mode-button-group compact-button-toggles"
+        [value]="themeService.mode()"
+        (change)="setMode($event.value)"
+        hideSingleSelectionIndicator
+        aria-label="Color scheme mode"
+      >
+        <mat-button-toggle value="light" class="mode-btn">
+          <mat-icon aria-hidden="true">light_mode</mat-icon>
           <span>Light</span>
-        </button>
-        <button
-          type="button"
-          class="mode-btn"
-          [class.active]="themeService.mode() === 'dark'"
-          (click)="setMode('dark')"
-          role="radio"
-          [attr.aria-checked]="themeService.mode() === 'dark'"
-        >
-          <mat-icon>dark_mode</mat-icon>
+        </mat-button-toggle>
+        <mat-button-toggle value="dark" class="mode-btn">
+          <mat-icon aria-hidden="true">dark_mode</mat-icon>
           <span>Dark</span>
-        </button>
-        <button
-          type="button"
-          class="mode-btn"
-          [class.active]="themeService.mode() === 'system'"
-          (click)="setMode('system')"
-          role="radio"
-          [attr.aria-checked]="themeService.mode() === 'system'"
-        >
-          <mat-icon>brightness_auto</mat-icon>
+        </mat-button-toggle>
+        <mat-button-toggle value="system" class="mode-btn">
+          <mat-icon aria-hidden="true">brightness_auto</mat-icon>
           <span>System</span>
-        </button>
-      </div>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
     </section>
 
     <!-- Single Theme Color Picker -->
@@ -115,16 +100,19 @@
         <mat-icon class="section-icon">font_download</mat-icon>
         <span class="section-title">Typography &amp; Font</span>
       </div>
-      <div class="fonts-list" role="radiogroup" aria-label="Application font family">
+      <mat-radio-group
+        class="fonts-list"
+        [value]="themeService.fontFamily()"
+        (change)="setFont($event.value)"
+        aria-label="Application font family"
+      >
         @for (font of fonts; track font.id; let isFirst = $first) {
-          <button
-            type="button"
+          <mat-radio-button
             class="font-card"
             [class.font-card-featured]="isFirst"
             [class.active]="themeService.fontFamily() === font.id"
-            (click)="setFont(font.id)"
-            role="radio"
-            [attr.aria-checked]="themeService.fontFamily() === font.id"
+            [value]="font.id"
+            labelPosition="before"
           >
             <div class="font-card-left">
               <div class="font-meta">
@@ -137,16 +125,9 @@
                 {{ font.previewSample }}
               </div>
             </div>
-            <div class="font-card-right">
-              @if (themeService.fontFamily() === font.id) {
-                <mat-icon class="font-selected-icon">check_circle</mat-icon>
-              } @else {
-                <span class="font-radio-unselected"></span>
-              }
-            </div>
-          </button>
+          </mat-radio-button>
         }
-      </div>
+      </mat-radio-group>
     </section>
 
     <!-- Live Preview Showcase -->

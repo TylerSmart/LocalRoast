@@ -1,13 +1,16 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DimensionUnit } from '../../core/models/step-token.models';
 import { KitchenReferenceService } from '../../core/services/kitchen-reference/kitchen-reference.service';
@@ -62,15 +65,17 @@ interface SubModeConfig {
     FormsModule,
     MatDialogModule,
     MatButtonModule,
+    MatButtonToggleModule,
+    MatChipsModule,
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatTabsModule,
     MatTooltipModule,
   ],
   templateUrl: './kitchen-reference-dialog.component.html',
   styleUrl: './kitchen-reference-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KitchenReferenceDialogComponent {
   protected readonly referenceService = inject(KitchenReferenceService);
@@ -159,6 +164,12 @@ export class KitchenReferenceDialogComponent {
 
   // Derived computations
   protected readonly activeTab = this.referenceService.activeTab;
+  protected readonly activeTabIndex = computed(() =>
+    Math.max(
+      0,
+      this.tabs.findIndex((t) => t.id === this.activeTab()),
+    ),
+  );
   protected readonly searchQuery = this.referenceService.searchQuery;
 
   protected readonly hasSearchQuery = computed(() => this.searchQuery().trim().length > 0);
@@ -213,6 +224,13 @@ export class KitchenReferenceDialogComponent {
 
   selectTab(tab: KitchenReferenceTab): void {
     this.referenceService.setActiveTab(tab);
+  }
+
+  selectTabByIndex(index: number): void {
+    const tab = this.tabs[index];
+    if (tab) {
+      this.selectTab(tab.id);
+    }
   }
 
   onSearchInput(value: string): void {

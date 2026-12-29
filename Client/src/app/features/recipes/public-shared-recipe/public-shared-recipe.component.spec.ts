@@ -1,11 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { APP_BRAND_MARK_SRC } from '../../../app.branding';
 import { PublicSharedRecipeDto } from '../../../core/models/share-link.models';
 import { ShareLinkService } from '../../../core/services/share-link/share-link.service';
+import { RecipeAttachmentViewerDialogComponent } from '../recipe-attachment-viewer-dialog/recipe-attachment-viewer-dialog.component';
 import { PublicSharedRecipeComponent } from './public-shared-recipe.component';
 
 describe('PublicSharedRecipeComponent', () => {
@@ -287,18 +289,31 @@ describe('PublicSharedRecipeComponent', () => {
     expect(notesSection).toBeNull();
   });
 
-  it('opens and closes photo lightbox', () => {
-    component.openPhotoLightbox('/media/cook-logs/photo1.webp');
-    fixture.detectChanges();
+  it('opens and closes photo lightbox via MatDialog', () => {
+    const dialog = TestBed.inject(MatDialog);
+    const mockClose = vi.fn();
+    const afterClosed$ = { subscribe: vi.fn() };
+    const openSpy = vi
+      .spyOn(dialog, 'open')
+      .mockReturnValue({ close: mockClose, afterClosed: () => afterClosed$ } as never);
 
-    expect(component['previewPhotoUrl']()).toBe('/media/cook-logs/photo1.webp');
-    const lightbox = fixture.nativeElement.querySelector('.photo-lightbox-backdrop');
-    expect(lightbox).toBeTruthy();
+    component.openPhotoLightbox('/media/cook-logs/photo1.webp');
+    expect(openSpy).toHaveBeenCalledWith(
+      RecipeAttachmentViewerDialogComponent,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          initialIndex: 0,
+          attachments: [
+            expect.objectContaining({
+              mediaUrlPath: '/media/cook-logs/photo1.webp',
+            }),
+          ],
+        }),
+      }),
+    );
 
     component.closePhotoLightbox();
-    fixture.detectChanges();
-    expect(component['previewPhotoUrl']()).toBeNull();
-    expect(fixture.nativeElement.querySelector('.photo-lightbox-backdrop')).toBeNull();
+    expect(mockClose).toHaveBeenCalledTimes(1);
   });
 
   it('renders the LocalRoast SVG brand mark in the public header', () => {

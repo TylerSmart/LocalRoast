@@ -1,13 +1,7 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -25,6 +19,7 @@ import { UserInvitesPanelComponent } from '../../user-invites/user-invites-panel
   imports: [
     DatePipe,
     MatButtonModule,
+    MatCardModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -35,7 +30,6 @@ import { UserInvitesPanelComponent } from '../../user-invites/user-invites-panel
   ],
   templateUrl: './users-management-panel.component.html',
   styleUrl: './users-management-panel.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UsersManagementPanelComponent implements OnInit {
   private readonly userManagementService = inject(UserManagementService);

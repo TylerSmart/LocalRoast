@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -15,10 +16,15 @@ export interface QuickScheduleDialogData {
 
 @Component({
   selector: 'app-quick-schedule-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [
+    MatDialogModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+  ],
   templateUrl: './quick-schedule-dialog.component.html',
   styleUrl: './quick-schedule-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuickScheduleDialogComponent {
   protected readonly data = inject<QuickScheduleDialogData>(MAT_DIALOG_DATA);

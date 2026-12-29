@@ -1,6 +1,7 @@
 :host {
   display: block;
   min-height: 100vh;
+  min-height: 100svh;
   background-color: var(--mat-sys-background);
   color: var(--mat-sys-on-background);
 }
@@ -9,6 +10,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100svh;
 }
 
 .public-top-bar {
@@ -30,6 +32,7 @@
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
+    flex-shrink: 0;
 
     .brand-badge {
       display: inline-flex;
@@ -86,6 +89,7 @@
       font-size: 1.15rem;
       font-weight: 700;
       letter-spacing: -0.02em;
+      white-space: nowrap;
     }
 
     .shared-badge {
@@ -384,45 +388,27 @@
   }
 
   .multiplier-chips {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
+    display: inline-flex;
     flex-wrap: wrap;
+    --mat-button-toggle-height: 32px;
+    --mat-button-toggle-label-text-size: 0.8rem;
+    --mat-button-toggle-shape: 9999px;
+    --mat-button-toggle-background-color: var(--mat-sys-surface);
+    --mat-button-toggle-text-color: var(--mat-sys-on-surface-variant);
+    --mat-button-toggle-selected-state-background-color: var(--mat-sys-primary);
+    --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-primary);
 
-    .mult-chip {
-      min-width: 42px;
-      padding: 0 0.55rem;
-      height: 32px;
-      font-size: 0.8rem;
-      font-weight: 500;
-      border-radius: 9999px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      background-color: var(--mat-sys-surface);
-      color: var(--mat-sys-on-surface-variant);
-      cursor: pointer;
-      transition:
-        background-color 0.15s ease,
-        border-color 0.15s ease,
-        color 0.15s ease;
-
-      &:hover:not(.active-mult) {
-        border-color: var(--mat-sys-primary);
-        color: var(--mat-sys-on-surface);
-      }
-
-      &.active-mult {
-        background-color: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        border-color: var(--mat-sys-primary);
-        font-weight: 700;
-      }
+    .mult-chip ::ng-deep .mat-button-toggle-label-content {
+      padding: 0 0.65rem;
+      line-height: 32px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
   }
 
   .toolbar-divider {
-    width: 1px;
     height: 28px;
-    background-color: var(--mat-sys-outline-variant);
+    flex-shrink: 0;
   }
 
   .unit-system-toggle {
@@ -833,61 +819,12 @@
   }
 }
 
-.photo-lightbox-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.78);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-
-  .lightbox-backdrop-btn {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-  }
-
-  .photo-lightbox-content {
-    position: relative;
-    z-index: 1;
-    max-width: 90vw;
-    max-height: 90vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    .lightbox-img {
-      max-width: 100%;
-      max-height: 85vh;
-      object-fit: contain;
-      border-radius: 10px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-    }
-
-    .lightbox-close-btn {
-      position: absolute;
-      top: -12px;
-      right: -12px;
-      background-color: var(--mat-sys-surface);
-      color: var(--mat-sys-on-surface);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-    }
-  }
-}
-
 @media (max-width: 768px) {
   .public-top-bar {
     padding: calc(0.45rem + env(safe-area-inset-top))
       max(var(--app-page-gutter), env(safe-area-inset-right)) 0.45rem
       max(var(--app-page-gutter), env(safe-area-inset-left));
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 0.4rem;
 
     .brand-strip .shared-badge {
@@ -949,6 +886,9 @@
 
     .multiplier-chips {
       justify-content: center;
+      width: fit-content;
+      max-width: 100%;
+      align-self: center;
     }
   }
 }
@@ -1011,8 +951,7 @@
   .scaling-toolbar-card,
   .recipe-hero-image,
   .step-reference-wrapper,
-  .hero-taxonomy-strip,
-  .photo-lightbox-backdrop {
+  .hero-taxonomy-strip {
     display: none !important;
   }
 

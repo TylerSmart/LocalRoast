@@ -590,9 +590,9 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
         await AssertLayoutAsync(Page.Locator("app-shell"), "review-editor");
         if (width <= 960)
         {
-            await Page.GetByRole(AriaRole.Tab, new() { Name = "Original Source" }).ClickAsync();
+            await Page.GetByRole(AriaRole.Radio, new() { Name = "Original Source" }).ClickAsync();
             await AssertLayoutAsync(Page.Locator("app-shell"), "review-source");
-            await Page.GetByRole(AriaRole.Tab, new() { Name = "Preview", Exact = true })
+            await Page.GetByRole(AriaRole.Radio, new() { Name = "Preview", Exact = true })
                 .ClickAsync();
         }
         else
@@ -716,7 +716,7 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
         await AssertDialogAsync("draft-plan-results");
         await Page.Locator(".candidate-servings-input").FillAsync("6");
         await Page.Locator(".candidate-slot-select").ClickAsync();
-        await Page.GetByRole(AriaRole.Option, new() { Name = "Lunch", Exact = true }).ClickAsync();
+        await Page.Locator("mat-option", new() { HasText = "Lunch" }).ClickAsync();
         await Expect(Page.Locator(".candidate-slot-select")).ToContainTextAsync("Lunch");
         await Page.Locator(".candidate-card").ScrollIntoViewIfNeededAsync();
         await AssertDialogAsync("draft-plan-editing");

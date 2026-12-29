@@ -1,6 +1,6 @@
 <div class="oauth-panel-container">
   <!-- Web Portal Setup Card -->
-  <section class="oauth-setup-card">
+  <mat-card appearance="outlined" class="oauth-setup-card">
     <div class="card-header">
       <div class="card-title-group">
         <mat-icon class="card-icon" aria-hidden="true">cloud_done</mat-icon>
@@ -41,7 +41,7 @@
         <span>OAuth 2.1 Authorization Code + PKCE (S256) with Refresh Tokens</span>
       </div>
     </div>
-  </section>
+  </mat-card>
 
   <!-- One-Time Credentials Reveal Banner -->
   @if (newlyCreatedClient(); as created) {
@@ -205,7 +205,8 @@
     } @else {
       <div class="clients-list">
         @for (client of clients(); track client.id) {
-          <div
+          <mat-card
+            appearance="outlined"
             class="oauth-client-item"
             [class.is-revoked]="client.isRevoked || !!client.revokedAt"
           >
@@ -288,7 +289,7 @@
                 <mat-icon>delete_outline</mat-icon>
               </button>
             </div>
-          </div>
+          </mat-card>
         }
       </div>
     }

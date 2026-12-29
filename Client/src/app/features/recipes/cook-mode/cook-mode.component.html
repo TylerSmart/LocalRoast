@@ -10,1286 +10,1183 @@
     <button mat-flat-button color="primary" (click)="exitCookMode()">Return to Cookbook</button>
   </div>
 } @else if (recipe()) {
-  <div class="cook-mode-container">
-    <!-- Top Bar -->
-    <header class="cook-top-bar">
-      <div class="top-bar-left">
-        <button
-          mat-button
-          class="exit-btn exit-cook-btn"
-          (click)="exitCookMode()"
-          aria-label="Exit Cook Mode"
-        >
-          <mat-icon>arrow_back</mat-icon>
-          <span class="exit-label">Exit</span>
-        </button>
-
-        <h1 class="recipe-title" [title]="recipe()!.title">{{ recipe()!.title }}</h1>
-
-        <button
-          type="button"
-          mat-stroked-button
-          class="mobile-controls-toggle-btn"
-          data-testid="mobile-controls-toggle-btn"
-          [attr.aria-expanded]="isMobileControlsExpanded()"
-          (click)="toggleMobileControls()"
-          aria-label="Toggle scaling and voice controls"
-        >
-          <mat-icon>tune</mat-icon>
-          <span class="mobile-controls-label">{{ targetServings() }} srv</span>
-        </button>
-      </div>
-
-      <div class="top-bar-controls" [class.is-mobile-expanded]="isMobileControlsExpanded()">
-        <!-- Wake Lock Indicator Pill -->
-        <div
-          class="wake-lock-pill"
-          [class.is-active]="wakeLockService.status() === 'active'"
-          [matTooltip]="
-            wakeLockService.status() === 'active'
-              ? 'Screen stay-awake lock is active'
-              : 'Screen stay-awake is not supported on this device/browser'
-          "
-        >
-          <mat-icon class="wake-icon">
-            {{
-              wakeLockService.status() === 'active'
-                ? 'screen_lock_portrait'
-                : 'screen_lock_rotation'
-            }}
-          </mat-icon>
-          <span class="wake-text">
-            {{ wakeLockService.status() === 'active' ? 'Screen Awake' : 'Standard Screen' }}
-          </span>
-        </div>
-
-        <!-- Voice Step Narration (TTS) Toggle -->
-        @if (speechNarrationService.isSupported()) {
-          <button
-            type="button"
-            class="narration-pill-btn"
-            [class.is-active]="speechNarrationService.isEnabled()"
-            [class.is-speaking]="speechNarrationService.isSpeaking()"
-            (click)="toggleNarration()"
-            [matTooltip]="
-              speechNarrationService.isEnabled()
-                ? 'Voice Narration is ON (auto-reads each step). Click to turn OFF.'
-                : 'Voice Narration is OFF. Click to turn ON auto-reading.'
-            "
-            [attr.aria-label]="
-              speechNarrationService.isEnabled()
-                ? 'Disable step voice narration'
-                : 'Enable step voice narration'
-            "
-          >
-            <mat-icon class="narration-icon">
-              {{
-                speechNarrationService.isEnabled()
-                  ? speechNarrationService.isSpeaking()
-                    ? 'volume_up'
-                    : 'volume_down'
-                  : 'volume_off'
-              }}
-            </mat-icon>
-            <span class="narration-label">
-              {{ speechNarrationService.isEnabled() ? 'Voice ON' : 'Voice OFF' }}
-            </span>
-          </button>
-        }
-
-        <!-- Hands-Free Voice Control (STT) Toggle -->
-        @if (voiceControlService.isSupported()) {
-          <button
-            type="button"
-            class="voice-control-pill-btn"
-            [class.is-active]="voiceControlService.isListening()"
-            (click)="toggleVoiceControl()"
-            [matTooltip]="
-              voiceControlService.isListening()
-                ? 'Voice Control is ON (Listening). Click to turn OFF.'
-                : 'Voice Control is OFF (Hands-free commands). Click to turn ON.'
-            "
-            [attr.aria-label]="
-              voiceControlService.isListening()
-                ? 'Disable hands-free voice commands'
-                : 'Enable hands-free voice commands'
-            "
-          >
-            <mat-icon class="voice-icon">
-              {{ voiceControlService.isListening() ? 'mic' : 'mic_off' }}
-            </mat-icon>
-            <span class="voice-label">
-              {{ voiceControlService.isListening() ? 'Mic ON' : 'Mic OFF' }}
-            </span>
-          </button>
-        }
-
-        <button
-          type="button"
-          class="kitchen-ref-pill-btn"
-          data-testid="cook-kitchen-reference-btn"
-          (click)="openKitchenReference()"
-          matTooltip="Kitchen Reference & Utilities (Ctrl+/)"
-          aria-label="Open kitchen reference and utilities"
-        >
-          <mat-icon class="ref-icon">import_contacts</mat-icon>
-          <span class="ref-label">Reference</span>
-        </button>
-
-        @if (aiHelper.isAvailable()) {
-          <button
-            type="button"
-            mat-stroked-button
-            class="kitchen-ai-general-btn compact-btn"
-            (click)="openKitchenQuestion()"
-          >
-            <mat-icon>auto_awesome</mat-icon>
-            <span>Ask Kitchen AI</span>
-          </button>
-        }
-
-        <!-- Servings Stepper -->
-        <div class="servings-stepper" aria-label="Adjust servings">
-          <button
-            mat-icon-button
-            class="step-btn"
-            (click)="adjustServings(-0.5)"
-            [disabled]="targetServings() <= 0.25"
-            aria-label="Decrease servings"
-          >
-            <mat-icon>remove</mat-icon>
-          </button>
-          @if (isEditingServings()) {
-            <mat-form-field
-              appearance="outline"
-              subscriptSizing="dynamic"
-              class="cook-servings-number-field compact-mat-field"
-            >
-              <input
-                matInput
-                type="number"
-                min="0.25"
-                max="999"
-                step="any"
-                class="cook-servings-number-input"
-                data-testid="cook-servings-number-input"
-                [ngModel]="servingsInputDraft()"
-                (ngModelChange)="servingsInputDraft.set($event)"
-                (keydown.enter)="commitEditServings()"
-                (keydown.escape)="cancelEditServings()"
-                (blur)="commitEditServings()"
-                aria-label="Exact servings"
-              />
-            </mat-form-field>
-          } @else {
-            <button
-              type="button"
-              class="servings-val servings-val-btn"
-              (click)="beginEditServings()"
-              matTooltip="Click to enter exact servings"
-              aria-label="Edit exact servings"
-            >
-              {{ targetServings() }} srv
-            </button>
-          }
-          <button
-            mat-icon-button
-            class="step-btn"
-            (click)="adjustServings(0.5)"
-            [disabled]="targetServings() >= 999"
-            aria-label="Increase servings"
-          >
-            <mat-icon>add</mat-icon>
-          </button>
-        </div>
-
-        <!-- Multiplier Chips -->
-        <div class="multiplier-chips">
-          @for (m of [0.5, 1, 1.5, 2]; track m) {
-            <button
-              type="button"
-              class="mult-chip"
-              [class.is-active]="scaleFactor() === m"
-              (click)="setMultiplier(m)"
-            >
-              {{ m }}x
-            </button>
-          }
-          @if (reverseScalableIngredients().length > 0) {
-            <button
-              type="button"
-              class="mult-chip"
-              [class.is-active]="showReverseScalePanel()"
-              data-testid="cook-reverse-scale-btn"
-              (click)="toggleReverseScalePanel()"
-            >
-              Ing
-            </button>
-          }
-        </div>
-
-        <!-- Unit System Toggle -->
-        <mat-button-toggle-group
-          [value]="targetSystem()"
-          [hideSingleSelectionIndicator]="true"
-          (change)="setUnitSystem($event.value)"
-          class="unit-toggle"
-          aria-label="Unit system"
-        >
-          <mat-button-toggle value="Original">Orig</mat-button-toggle>
-          <mat-button-toggle value="UsCustomary">US</mat-button-toggle>
-          <mat-button-toggle value="Metric">Metric</mat-button-toggle>
-        </mat-button-toggle-group>
-
-        <!-- Log Cook Button -->
-        <button
-          mat-flat-button
-          color="accent"
-          class="log-cook-btn compact-btn"
-          (click)="openCookLogDialog()"
-        >
-          <mat-icon>rate_review</mat-icon>
-          <span>Log Cook</span>
-        </button>
-      </div>
-    </header>
-
-    @if (showReverseScalePanel() && reverseScalableIngredients().length > 0) {
-      <div class="cook-reverse-scale-bar" data-testid="cook-reverse-scale-panel">
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="cook-reverse-qty-field compact-mat-field"
-        >
-          <mat-label>Have</mat-label>
-          <input
-            matInput
-            type="number"
-            min="0.01"
-            step="any"
-            class="cook-reverse-qty-input"
-            [ngModel]="reverseScaleAvailableQty()"
-            (ngModelChange)="reverseScaleAvailableQty.set($event)"
-            (keydown.enter)="applyReverseScale()"
-            aria-label="Available ingredient quantity"
-          />
-        </mat-form-field>
-        <span>{{
-          selectedReverseScaleIngredient()?.customUnitName ||
-            selectedReverseScaleIngredient()?.unit ||
-            'units'
-        }}</span>
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="cook-reverse-select-field compact-mat-field"
-        >
-          <mat-label>Ingredient</mat-label>
-          <mat-select
-            class="cook-reverse-select"
-            [ngModel]="selectedReverseScaleIngredient()?.id || ''"
-            (ngModelChange)="onReverseIngredientChanged($event)"
-            aria-label="Ingredient to scale by"
-          >
-            @for (ing of reverseScalableIngredients(); track ing.id) {
-              <mat-option [value]="ing.id">{{ ing.displayName }} ({{ ing.quantity }})</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <button type="button" mat-stroked-button color="primary" (click)="applyReverseScale()">
-          Scale
-        </button>
-        @if (scaledYieldDisplay(); as sy) {
-          <span class="cook-scaled-yield-hint">Yield: {{ sy }}</span>
-        }
-      </div>
-    }
-
-    <!-- Multi-Dish Session Tabs -->
-    @if (dishSessions().length > 1) {
-      <nav class="dish-tabs-bar" aria-label="Active cooking dishes" data-testid="dish-tabs-bar">
-        @for (session of dishSessions(); track session.recipe.id) {
-          <div class="dish-tab-pill" [class.is-active]="activeDishId() === session.recipe.id">
-            <button
-              type="button"
-              class="dish-tab-select-btn"
-              data-testid="dish-tab"
-              [attr.aria-current]="activeDishId() === session.recipe.id ? 'page' : null"
-              (click)="switchDish(session.recipe.id)"
-            >
-              <span class="dish-tab-title">{{ session.recipe.title }}</span>
-              <span class="dish-tab-progress">
-                @if (activeDishId() === session.recipe.id) {
-                  {{ activeStepIndex() + 1 }}/{{ session.recipe.steps.length }}
-                } @else {
-                  {{ session.activeStepIndex + 1 }}/{{ session.recipe.steps.length }}
-                }
-              </span>
-            </button>
-            <button
-              type="button"
-              mat-icon-button
-              class="dish-tab-close-btn compact-icon-btn"
-              data-testid="close-dish-tab-btn"
-              [attr.aria-label]="'Close ' + session.recipe.title + ' tab'"
-              (click)="closeDishTab(session.recipe.id, $event)"
-            >
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
-        }
-      </nav>
-    }
-
-    <!-- Voice Recognition Feedback / Status Pill -->
-    @if (voiceControlService.lastFeedback() || voiceControlService.errorMessage()) {
-      <div class="voice-feedback-strip">
-        @if (voiceControlService.lastFeedback()) {
-          <div class="voice-feedback-pill" role="status" aria-live="polite">
-            <mat-icon class="feedback-icon">graphic_eq</mat-icon>
-            <span class="feedback-text">{{ voiceControlService.lastFeedback() }}</span>
-          </div>
-        }
-        @if (voiceControlService.errorMessage()) {
-          <div class="voice-error-pill" role="alert">
-            <mat-icon class="feedback-icon">error_outline</mat-icon>
-            <span class="feedback-text">{{ voiceControlService.errorMessage() }}</span>
-          </div>
-        }
-        <button type="button" mat-button class="voice-help-toggle-btn" (click)="toggleVoiceHelp()">
-          <mat-icon>help_outline</mat-icon>
-          <span>Commands</span>
-        </button>
-      </div>
-    }
-
-    <!-- Expandable Voice Commands Cheat Sheet -->
-    @if (showVoiceHelp()) {
-      <div class="voice-help-card">
-        <div class="help-header">
-          <div class="help-title">
-            <mat-icon>mic</mat-icon>
-            <strong>Hands-Free Voice Commands</strong>
-          </div>
-          <button mat-icon-button (click)="toggleVoiceHelp()" aria-label="Close voice help">
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-        <div class="help-grid">
-          <div class="help-cmd-item">
-            <code>"Next"</code> or <code>"Next step"</code>
-            <span>Advances to the next recipe step</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Back"</code> or <code>"Previous"</code>
-            <span>Returns to the previous recipe step</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Repeat"</code> or <code>"Read step"</code>
-            <span>Reads current step instruction aloud</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Start timer"</code> or <code>"Timer"</code>
-            <span>Starts timer on the current step</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Pause timer"</code> or <code>"Resume timer"</code>
-            <span>Pauses or resumes the active timer</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Restart timer"</code>
-            <span>Restarts the timer from the beginning</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Cancel timer"</code> or <code>"Stop timer"</code>
-            <span>Cancels and clears the active timer</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Done"</code> or <code>"Check"</code>
-            <span>Marks active step as completed</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Show ingredients"</code> or <code>"Hide"</code>
-            <span>Toggles the ingredients drawer</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Read ingredients"</code>
-            <span>Reads the scaled ingredient list aloud</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Set a 5 minute timer"</code>
-            <span>Starts a custom hands-free timer</span>
-          </div>
-          <div class="help-cmd-item">
-            <code>"Stop"</code>
-            <span>Cancels current voice narration</span>
-          </div>
-        </div>
-      </div>
-    }
-
-    <!-- Latest Kitchen Note Banner (Dismissible) -->
-    @if (latestTweakNote() && !isNoteCalloutDismissed()) {
-      <div class="cook-tweak-callout">
-        <mat-icon class="tweak-icon">lightbulb</mat-icon>
-        <div class="tweak-content">
-          <div class="tweak-header">
-            <strong>Previous Cook Note</strong>
-            @if (latestTweakNote()!.rating) {
-              <span class="tweak-stars">★ {{ latestTweakNote()!.rating }}</span>
-            }
-            <span class="tweak-author">by {{ latestTweakNote()!.cookedByDisplayName }}</span>
-          </div>
-          <p class="tweak-body">{{ latestTweakNote()!.notes }}</p>
-        </div>
-        <button
-          mat-icon-button
-          class="dismiss-tweak-btn compact-icon-btn"
-          (click)="dismissNoteCallout()"
-          aria-label="Dismiss previous cook note"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-    }
-
-    <!-- Mobile Drawer Trigger Button -->
-    <div class="mobile-drawer-trigger-bar">
-      <button
-        mat-stroked-button
-        class="mobile-ingredients-btn"
-        (click)="toggleMobileDrawer()"
-        aria-label="Open ingredients drawer"
-      >
-        <mat-icon>checklist</mat-icon>
-        <span>Ingredients ({{ checkedIngredientsCount() }}/{{ totalIngredientsCount() }})</span>
-      </button>
-    </div>
-
-    <!-- Main Workspace: Ingredients on Left, Steps on Right -->
-    <div class="cook-workspace">
-      <!-- Pinned Desktop Ingredients Pane -->
-      <aside class="cook-ingredients-pane">
-        <div class="pane-header">
-          <h2>Ingredients</h2>
+  <mat-sidenav-container class="cook-drawer-container" (backdropClick)="closeMobileDrawer()">
+    <mat-sidenav
+      [fixedInViewport]="true"
+      [autoFocus]="false"
+      position="end"
+      mode="over"
+      class="mobile-ingredients-drawer"
+      [opened]="isMobileDrawerOpen()"
+      (openedChange)="onDrawerOpenedChange($event)"
+      role="dialog"
+      [attr.aria-modal]="isMobileDrawerOpen() ? 'true' : null"
+      aria-labelledby="cook-ingredients-title"
+    >
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <h3 id="cook-ingredients-title">Ingredients</h3>
           <span class="count-badge"
             >{{ checkedIngredientsCount() }}/{{ totalIngredientsCount() }}</span
           >
         </div>
+        <button
+          #mobileDrawerCloseBtn
+          mat-icon-button
+          (click)="closeMobileDrawer()"
+          aria-label="Close ingredients drawer"
+          cdkFocusInitial
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <ng-container
+          [ngTemplateOutlet]="ingredientsContentTpl"
+          [ngTemplateOutletContext]="{ variant: 'mobile' }"
+        />
+      </div>
+    </mat-sidenav>
 
-        <div class="ingredients-scroll">
-          @for (section of groupedIngredients(); track section.index) {
-            <div
-              class="ingredient-section"
-              [class.section-continuation-divider]="section.isContinuationAfterNamed"
+    <mat-sidenav-content class="cook-drawer-content">
+      <div class="cook-mode-container">
+        <!-- Top Bar -->
+        <header class="cook-top-bar">
+          <div class="top-bar-left">
+            <button
+              mat-button
+              class="exit-btn exit-cook-btn"
+              (click)="exitCookMode()"
+              aria-label="Exit Cook Mode"
             >
-              @if (section.sectionName) {
-                <h3 class="section-heading">{{ section.sectionName }}</h3>
-              }
-              <ul class="ingredient-list">
-                @for (item of section.items; track item.ingredient.id) {
-                  <li
-                    class="ingredient-item"
-                    [attr.data-ingredient-id]="item.ingredient.id"
-                    [class.is-checked]="checkedIngredients()[item.ingredient.id]"
-                    [class.is-highlighted]="highlightedIngredientId() === item.ingredient.id"
-                    (mouseenter)="highlightIngredient(item.ingredient.id)"
-                    (mouseleave)="highlightIngredient(null)"
-                    (click)="toggleIngredient(item.ingredient.id)"
-                    (keydown.enter)="toggleIngredient(item.ingredient.id)"
-                    (keydown.space)="toggleIngredient(item.ingredient.id)"
-                    tabindex="0"
-                    role="button"
-                    [attr.aria-label]="item.ingredient.displayName"
-                  >
-                    <mat-checkbox
-                      [checked]="checkedIngredients()[item.ingredient.id]"
-                      (click)="$event.stopPropagation()"
-                      (change)="toggleIngredient(item.ingredient.id)"
-                      [attr.aria-label]="item.ingredient.displayName"
-                    ></mat-checkbox>
-                    <span class="ingredient-text">
-                      @if (item.displayQuantityAndUnit) {
-                        <strong class="item-qty">{{ item.displayQuantityAndUnit }}</strong>
-                      }
-                      <span class="item-name">{{ item.ingredient.displayName }}</span>
-                      @if (item.ingredient.unresolvedRecipeTitle) {
-                        <span class="unresolved-recipe-label">Recipe component not linked</span>
-                      }
-                      @if (cleanPrepNote(item.ingredient.preparationNote); as prep) {
-                        <span class="item-prep">({{ prep }})</span>
-                      }
-                      @if (item.ingredient.replacements?.length) {
-                        <span class="ingredient-replacements">
-                          @for (rep of item.ingredient.replacements; track $index) {
-                            <span class="ingredient-replacement-item">
-                              or {{ formatReplacement(rep, scaleFactor(), targetSystem()) }}
-                            </span>
-                          }
-                        </span>
-                      }
-                    </span>
-                    @if (aiHelper.isAvailable() && !item.ingredient.linkedRecipeId) {
-                      <button
-                        type="button"
-                        mat-icon-button
-                        class="cook-substitute-btn desktop-sub-btn"
-                        matTooltip="Suggest substitution"
-                        aria-label="Suggest substitution"
-                        (click)="openIngredientSubstitution(item, $event)"
-                      >
-                        <mat-icon>auto_awesome</mat-icon>
-                      </button>
-                    }
-                    @if (aiHelper.isAvailable()) {
-                      <button
-                        type="button"
-                        mat-icon-button
-                        class="cook-explain-btn desktop-explain-btn"
-                        matTooltip="Ask AI about this ingredient"
-                        [attr.aria-label]="'Ask AI about ' + item.ingredient.displayName"
-                        (keydown)="$event.stopPropagation()"
-                        (click)="
-                          openKitchenQuestion(
-                            {
-                              recipeIngredientId: item.ingredient.id,
-                              ingredientName: item.ingredient.displayName,
-                            },
-                            $event
-                          )
-                        "
-                      >
-                        <mat-icon>help_outline</mat-icon>
-                      </button>
-                    }
-                    @if (item.ingredient.alternativeMeasurement) {
-                      <button
-                        mat-icon-button
-                        type="button"
-                        [attr.aria-label]="'Switch measurement for ' + item.ingredient.displayName"
-                        matTooltip="Switch between equivalent measurements"
-                        (click)="
-                          $event.stopPropagation(); toggleIngredientMeasurement(item.ingredient)
-                        "
-                        (keydown)="$event.stopPropagation()"
-                      >
-                        <mat-icon>swap_horiz</mat-icon>
-                      </button>
-                    }
-                  </li>
-                }
-              </ul>
-            </div>
-          }
+              <mat-icon>arrow_back</mat-icon>
+              <span class="exit-label">Exit</span>
+            </button>
 
-          <!-- Linked Sub-Recipes Expansion -->
-          @if (subRecipesList().length > 0) {
-            <div class="sub-recipes-section">
-              <h3 class="section-heading">Sub-Recipes</h3>
-              <mat-accordion class="sub-recipe-accordion" multi>
-                @for (sub of subRecipesList(); track sub.id) {
-                  <mat-expansion-panel>
-                    <mat-expansion-panel-header>
-                      <mat-panel-title>{{ sub.title }}</mat-panel-title>
-                    </mat-expansion-panel-header>
-                    <div class="sub-recipe-actions-row">
-                      <button
-                        type="button"
-                        mat-stroked-button
-                        class="pin-sub-recipe-btn"
-                        data-testid="pin-sub-recipe-tab-btn"
-                        (click)="pinSubRecipeAsDishTab(sub, $event)"
-                      >
-                        <mat-icon>tab</mat-icon>
-                        <span>Pin as Dish Tab</span>
-                      </button>
-                    </div>
-                    <ul class="ingredient-list sub-list">
-                      @for (subIng of sub.ingredients; track subIng.id) {
-                        <li class="ingredient-item">
-                          <span class="ingredient-text">
-                            <span class="item-name">{{
-                              scaleSubRecipeIngredient(subIng, sub)
-                            }}</span>
-                          </span>
-                        </li>
-                      }
-                    </ul>
-                    @if (sub.steps.length > 0) {
-                      <div class="sub-steps-section">
-                        <strong class="sub-steps-title">Sub-Recipe Steps</strong>
-                        <ol class="sub-steps-list">
-                          @for (subStep of sub.steps; track subStep.id) {
-                            <li class="sub-step-item">
-                              <app-step-instruction
-                                [step]="subStep"
-                                [ingredients]="sub.ingredients"
-                                [factor]="subRecipeScaledFactor(sub)"
-                                [unitSystem]="targetSystem()"
-                                [interactiveTimers]="true"
-                                (timerSelect)="
-                                  startSubRecipeInlineTimer($event, subStep.stepNumber, sub)
-                                "
-                              ></app-step-instruction>
-                            </li>
-                          }
-                        </ol>
-                      </div>
-                    }
-                  </mat-expansion-panel>
-                }
-              </mat-accordion>
-            </div>
-          }
-        </div>
-      </aside>
+            <h1 class="recipe-title" [matTooltip]="recipe()!.title">{{ recipe()!.title }}</h1>
 
-      <!-- Active Step Execution Pane -->
-      <main class="cook-steps-pane">
-        <div class="step-progress-row">
-          <span class="step-counter">
-            @if (showPrepView()) {
-              Step 0 · Mise en Place &amp; Preheat
-            } @else {
-              Step {{ activeStepIndex() + 1 }} of {{ totalStepsCount() }}
-            }
-          </span>
-          <div class="step-stepper-dots">
-            @if (miseEnPlaceSummary().hasContent) {
-              <button
-                type="button"
-                class="step-dot-btn prep-dot-btn"
-                data-testid="prep-step-btn"
-                [class.is-active]="showPrepView()"
-                (click)="openPrepView()"
-                aria-label="Go to step 0 Mise en Place and Preheat"
-              >
-                Prep
-              </button>
-            }
-            @for (step of flattenedSteps(); track $index) {
-              <button
-                type="button"
-                class="step-dot-btn"
-                [class.is-active]="!showPrepView() && $index === activeStepIndex()"
-                [class.is-completed]="checkedSteps()[step.step.id]"
-                (click)="goToStep($index)"
-                [attr.aria-label]="'Go to step ' + ($index + 1)"
-              >
-                {{ $index + 1 }}
-              </button>
-            }
+            <button
+              type="button"
+              mat-stroked-button
+              class="mobile-controls-toggle-btn"
+              data-testid="mobile-controls-toggle-btn"
+              [attr.aria-expanded]="isMobileControlsExpanded()"
+              (click)="toggleMobileControls()"
+              aria-label="Toggle scaling and voice controls"
+            >
+              <mat-icon>tune</mat-icon>
+              <span class="mobile-controls-label">{{ targetServings() }} srv</span>
+            </button>
           </div>
-        </div>
 
-        @if (showPrepView()) {
-          @let prep = miseEnPlaceSummary();
-          <section class="cook-prep-card" data-testid="cook-prep-card" aria-label="Mise en Place">
-            <div class="prep-card-header">
-              <div class="step-section-tag">Step 0 · Mise en Place</div>
-              <h2 class="prep-card-title">Gather &amp; Preheat Before Cooking</h2>
+          <div class="top-bar-controls" [class.is-mobile-expanded]="isMobileControlsExpanded()">
+            <!-- Wake Lock Indicator Pill -->
+            <div
+              class="wake-lock-pill"
+              [class.is-active]="wakeLockService.status() === 'active'"
+              [matTooltip]="
+                wakeLockService.status() === 'active'
+                  ? 'Screen stay-awake lock is active'
+                  : 'Screen stay-awake is not supported on this device/browser'
+              "
+            >
+              <mat-icon class="wake-icon">
+                {{
+                  wakeLockService.status() === 'active'
+                    ? 'screen_lock_portrait'
+                    : 'screen_lock_rotation'
+                }}
+              </mat-icon>
+              <span class="wake-text">
+                {{ wakeLockService.status() === 'active' ? 'Screen Awake' : 'Standard Screen' }}
+              </span>
             </div>
 
-            @if (prep.preheatTemps.length > 0) {
-              <div class="prep-block">
-                <h3 class="prep-block-title">
-                  <mat-icon>thermostat</mat-icon>
-                  <span>Target Temperatures</span>
-                </h3>
-                <div class="prep-chips-row">
-                  @for (temp of prep.preheatTemps; track temp) {
-                    <span class="prep-chip prep-temp-chip">{{ temp }}</span>
-                  }
-                </div>
-              </div>
-            }
-
-            @if (prep.equipment.length > 0) {
-              <div class="prep-block">
-                <h3 class="prep-block-title">
-                  <mat-icon>soup_kitchen</mat-icon>
-                  <span>Equipment &amp; Vessels</span>
-                </h3>
-                <div class="prep-chips-row">
-                  @for (equip of prep.equipment; track equip) {
-                    <span class="prep-chip">{{ equip }}</span>
-                  }
-                </div>
-              </div>
-            }
-
-            @if (prep.subRecipes.length > 0) {
-              <div class="prep-block">
-                <h3 class="prep-block-title">
-                  <mat-icon>restaurant_menu</mat-icon>
-                  <span>Make-Ahead Components</span>
-                </h3>
-                <div class="prep-subrecipes-row">
-                  @for (sub of prep.subRecipes; track sub.id) {
-                    <button
-                      type="button"
-                      mat-stroked-button
-                      class="prep-subrecipe-btn"
-                      (click)="pinSubRecipeAsDishTab(sub, $event)"
-                    >
-                      <mat-icon>tab</mat-icon>
-                      <span>{{ sub.title }}</span>
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-
-            @if (prep.prepIngredients.length > 0) {
-              <div class="prep-block">
-                <h3 class="prep-block-title">
-                  <mat-icon>checklist</mat-icon>
-                  <span>Ingredient Prep Checklist</span>
-                </h3>
-                <ul class="prep-checklist">
-                  @for (item of prep.prepIngredients; track item.ingredient.id) {
-                    <li
-                      class="prep-checklist-item"
-                      [class.is-checked]="checkedIngredients()[item.ingredient.id]"
-                      (click)="toggleIngredient(item.ingredient.id)"
-                      (keydown.enter)="toggleIngredient(item.ingredient.id)"
-                      (keydown.space)="toggleIngredient(item.ingredient.id)"
-                      tabindex="0"
-                      role="button"
-                    >
-                      <mat-checkbox
-                        [checked]="checkedIngredients()[item.ingredient.id]"
-                        (click)="$event.stopPropagation()"
-                        (change)="toggleIngredient(item.ingredient.id)"
-                        [attr.aria-label]="item.ingredient.displayName"
-                      ></mat-checkbox>
-                      <span class="prep-checklist-text">
-                        @if (item.displayQuantityAndUnit) {
-                          <strong class="item-qty">{{ item.displayQuantityAndUnit }}</strong>
-                        }
-                        <span class="item-name">{{ item.ingredient.displayName }}</span>
-                        @if (cleanPrepNote(item.ingredient.preparationNote); as note) {
-                          <span class="item-prep">— {{ note }}</span>
-                        }
-                      </span>
-                    </li>
-                  }
-                </ul>
-              </div>
-            }
-
-            <div class="prep-card-footer">
+            <!-- Voice Step Narration (TTS) Toggle -->
+            @if (speechNarrationService.isSupported()) {
               <button
                 type="button"
-                mat-flat-button
-                color="primary"
-                class="begin-step-one-btn"
-                data-testid="begin-step-one-btn"
-                (click)="beginStepOne()"
+                mat-stroked-button
+                class="narration-pill-btn"
+                [class.is-active]="speechNarrationService.isEnabled()"
+                [class.is-speaking]="speechNarrationService.isSpeaking()"
+                (click)="toggleNarration()"
+                [matTooltip]="
+                  speechNarrationService.isEnabled()
+                    ? 'Voice Narration is ON (auto-reads each step). Click to turn OFF.'
+                    : 'Voice Narration is OFF. Click to turn ON auto-reading.'
+                "
+                [attr.aria-label]="
+                  speechNarrationService.isEnabled()
+                    ? 'Disable step voice narration'
+                    : 'Enable step voice narration'
+                "
               >
-                <mat-icon>play_arrow</mat-icon>
-                <span>Begin Step 1</span>
+                <mat-icon class="narration-icon">
+                  {{
+                    speechNarrationService.isEnabled()
+                      ? speechNarrationService.isSpeaking()
+                        ? 'volume_up'
+                        : 'volume_down'
+                      : 'volume_off'
+                  }}
+                </mat-icon>
+                <span class="narration-label">
+                  {{ speechNarrationService.isEnabled() ? 'Voice ON' : 'Voice OFF' }}
+                </span>
               </button>
-            </div>
-          </section>
-        } @else if (currentStep()) {
-          <div
-            class="cook-step-card is-active"
-            (pointerdown)="onStepCardPointerDown($event)"
-            (pointerup)="onStepCardPointerUp($event)"
-            (pointercancel)="onStepCardPointerCancel()"
-          >
-            @if (currentStep()!.step.sectionName) {
-              <div class="step-section-tag">{{ currentStep()!.step.sectionName }}</div>
             }
 
-            <div class="step-instruction-box">
-              <mat-checkbox
-                class="step-checkbox"
-                [checked]="checkedSteps()[currentStep()!.step.id]"
-                (change)="toggleStepChecked(currentStep()!.step.id)"
-                aria-label="Mark step completed"
-              ></mat-checkbox>
-              <p class="instruction-text" [class.is-done]="checkedSteps()[currentStep()!.step.id]">
-                <app-step-instruction
-                  [step]="currentStep()!.step"
-                  [ingredients]="displayIngredients()"
-                  [factor]="scaleFactor()"
-                  [unitSystem]="targetSystem()"
-                  [highlightedIngredientId]="highlightedIngredientId()"
-                  [interactiveTimers]="true"
-                  (ingredientHover)="highlightIngredient($event)"
-                  (ingredientSelect)="scrollToIngredient($event)"
-                  (timerSelect)="startInlineStepTimer($event, currentStep()!.step.stepNumber)"
-                ></app-step-instruction>
-              </p>
-              @if (speechNarrationService.isSupported()) {
-                <button
-                  type="button"
-                  mat-icon-button
-                  class="step-speak-btn"
-                  [class.is-speaking]="speechNarrationService.isSpeaking()"
-                  (click)="toggleStepAudioManual()"
-                  [matTooltip]="
-                    speechNarrationService.isSpeaking() ? 'Stop reading' : 'Read step aloud'
-                  "
-                  [attr.aria-label]="
-                    speechNarrationService.isSpeaking()
-                      ? 'Stop reading step aloud'
-                      : 'Read step aloud'
-                  "
-                >
-                  <mat-icon>{{
-                    speechNarrationService.isSpeaking() ? 'stop_circle' : 'volume_up'
-                  }}</mat-icon>
-                </button>
-              }
-            </div>
+            <!-- Hands-Free Voice Control (STT) Toggle -->
+            @if (voiceControlService.isSupported()) {
+              <button
+                type="button"
+                mat-stroked-button
+                class="voice-control-pill-btn"
+                [class.is-active]="voiceControlService.isListening()"
+                (click)="toggleVoiceControl()"
+                [matTooltip]="
+                  voiceControlService.isListening()
+                    ? 'Voice Control is ON (Listening). Click to turn OFF.'
+                    : 'Voice Control is OFF (Hands-free commands). Click to turn ON.'
+                "
+                [attr.aria-label]="
+                  voiceControlService.isListening()
+                    ? 'Disable hands-free voice commands'
+                    : 'Enable hands-free voice commands'
+                "
+              >
+                <mat-icon class="voice-icon">
+                  {{ voiceControlService.isListening() ? 'mic' : 'mic_off' }}
+                </mat-icon>
+                <span class="voice-label">
+                  {{ voiceControlService.isListening() ? 'Mic ON' : 'Mic OFF' }}
+                </span>
+              </button>
+            }
+
+            <button
+              type="button"
+              mat-stroked-button
+              class="kitchen-ref-pill-btn"
+              data-testid="cook-kitchen-reference-btn"
+              (click)="openKitchenReference()"
+              matTooltip="Kitchen Reference & Utilities (Ctrl+/)"
+              aria-label="Open kitchen reference and utilities"
+            >
+              <mat-icon class="ref-icon">import_contacts</mat-icon>
+              <span class="ref-label">Reference</span>
+            </button>
 
             @if (aiHelper.isAvailable()) {
               <button
                 type="button"
                 mat-stroked-button
-                class="step-ai-explain-btn"
-                (click)="
-                  openKitchenQuestion({
-                    recipeStepId: currentStep()!.step.id,
-                    stepNumber: currentStep()!.step.stepNumber,
-                  })
-                "
+                class="kitchen-ai-general-btn compact-btn"
+                (click)="openKitchenQuestion()"
               >
-                <mat-icon>help_outline</mat-icon>
-                Explain this step
+                <mat-icon>auto_awesome</mat-icon>
+                <span>Ask Kitchen AI</span>
               </button>
             }
 
-            <!-- Step Timers (1-tap launch) -->
-            @if (currentStep()!.step.timers.length > 0) {
-              <div class="step-timers-box">
-                <span class="timers-label">Timers:</span>
-                <div class="timers-chips">
-                  @for (timer of currentStep()!.step.timers; track timer.id) {
-                    <button
-                      type="button"
-                      mat-stroked-button
-                      class="start-step-timer-btn"
-                      (click)="startStepTimer(timer, currentStep()!.step.stepNumber)"
-                    >
-                      <mat-icon>timer</mat-icon>
-                      <span
-                        >Start {{ formatDuration(timer.durationSeconds) }}
-                        @if (shouldShowTimerLabel(timer.label)) {
-                          · {{ timer.label }}
+            <!-- Servings Stepper -->
+            <div class="servings-stepper" aria-label="Adjust servings">
+              <button
+                mat-icon-button
+                class="step-btn"
+                (click)="adjustServings(-0.5)"
+                [disabled]="targetServings() <= 0.25"
+                aria-label="Decrease servings"
+              >
+                <mat-icon>remove</mat-icon>
+              </button>
+              @if (isEditingServings()) {
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="cook-servings-number-field compact-mat-field"
+                >
+                  <input
+                    matInput
+                    type="number"
+                    min="0.25"
+                    max="999"
+                    step="any"
+                    class="cook-servings-number-input"
+                    data-testid="cook-servings-number-input"
+                    [ngModel]="servingsInputDraft()"
+                    (ngModelChange)="servingsInputDraft.set($event)"
+                    (keydown.enter)="commitEditServings()"
+                    (keydown.escape)="cancelEditServings()"
+                    (blur)="commitEditServings()"
+                    aria-label="Exact servings"
+                  />
+                </mat-form-field>
+              } @else {
+                <button
+                  type="button"
+                  mat-button
+                  class="servings-val servings-val-btn"
+                  (click)="beginEditServings()"
+                  matTooltip="Click to enter exact servings"
+                  aria-label="Edit exact servings"
+                >
+                  {{ targetServings() }} srv
+                </button>
+              }
+              <button
+                mat-icon-button
+                class="step-btn"
+                (click)="adjustServings(0.5)"
+                [disabled]="targetServings() >= 999"
+                aria-label="Increase servings"
+              >
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+
+            <!-- Multiplier Chips -->
+            <div class="multiplier-chips">
+              <mat-button-toggle-group
+                class="multiplier-toggle-group compact-button-toggles"
+                [value]="scaleFactor()"
+                (change)="setMultiplier($event.value)"
+                hideSingleSelectionIndicator
+                aria-label="Cook mode scaling multiplier"
+              >
+                @for (m of [0.5, 1, 1.5, 2]; track m) {
+                  <mat-button-toggle
+                    [value]="m"
+                    class="mult-chip"
+                    [class.is-active]="scaleFactor() === m"
+                    (click)="setMultiplier(m)"
+                  >
+                    {{ m }}x
+                  </mat-button-toggle>
+                }
+              </mat-button-toggle-group>
+              @if (reverseScalableIngredients().length > 0) {
+                <button
+                  type="button"
+                  mat-stroked-button
+                  class="reverse-scale-chip"
+                  [class.is-active]="showReverseScalePanel()"
+                  data-testid="cook-reverse-scale-btn"
+                  (click)="toggleReverseScalePanel()"
+                >
+                  Ing
+                </button>
+              }
+            </div>
+
+            <!-- Unit System Toggle -->
+            <mat-button-toggle-group
+              [value]="targetSystem()"
+              [hideSingleSelectionIndicator]="true"
+              (change)="setUnitSystem($event.value)"
+              class="unit-toggle"
+              aria-label="Unit system"
+            >
+              <mat-button-toggle value="Original">Orig</mat-button-toggle>
+              <mat-button-toggle value="UsCustomary">US</mat-button-toggle>
+              <mat-button-toggle value="Metric">Metric</mat-button-toggle>
+            </mat-button-toggle-group>
+
+            <!-- Log Cook Button -->
+            <button
+              mat-flat-button
+              color="accent"
+              class="log-cook-btn compact-btn"
+              (click)="openCookLogDialog()"
+            >
+              <mat-icon>rate_review</mat-icon>
+              <span>Log Cook</span>
+            </button>
+          </div>
+        </header>
+
+        @if (showReverseScalePanel() && reverseScalableIngredients().length > 0) {
+          <div class="cook-reverse-scale-bar" data-testid="cook-reverse-scale-panel">
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cook-reverse-qty-field compact-mat-field"
+            >
+              <mat-label>Have</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0.01"
+                step="any"
+                class="cook-reverse-qty-input"
+                [ngModel]="reverseScaleAvailableQty()"
+                (ngModelChange)="reverseScaleAvailableQty.set($event)"
+                (keydown.enter)="applyReverseScale()"
+                aria-label="Available ingredient quantity"
+              />
+            </mat-form-field>
+            <span>{{
+              selectedReverseScaleIngredient()?.customUnitName ||
+                selectedReverseScaleIngredient()?.unit ||
+                'units'
+            }}</span>
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="cook-reverse-select-field compact-mat-field"
+            >
+              <mat-label>Ingredient</mat-label>
+              <mat-select
+                class="cook-reverse-select"
+                [ngModel]="selectedReverseScaleIngredient()?.id || ''"
+                (ngModelChange)="onReverseIngredientChanged($event)"
+                aria-label="Ingredient to scale by"
+              >
+                @for (ing of reverseScalableIngredients(); track ing.id) {
+                  <mat-option [value]="ing.id"
+                    >{{ ing.displayName }} ({{ ing.quantity }})</mat-option
+                  >
+                }
+              </mat-select>
+            </mat-form-field>
+            <button type="button" mat-stroked-button color="primary" (click)="applyReverseScale()">
+              Scale
+            </button>
+            @if (scaledYieldDisplay(); as sy) {
+              <span class="cook-scaled-yield-hint">Yield: {{ sy }}</span>
+            }
+          </div>
+        }
+
+        <!-- Multi-Dish Session Tabs -->
+        @if (dishSessions().length > 1) {
+          <div class="dish-tabs-bar" data-testid="dish-tabs-bar">
+            <mat-tab-group
+              class="dish-tabs-group compact-mat-tabs"
+              [selectedIndex]="activeDishIndex()"
+              (selectedIndexChange)="onDishTabIndexChange($event)"
+              mat-stretch-tabs="false"
+              [disablePagination]="false"
+              aria-label="Active cooking dishes"
+            >
+              @for (session of dishSessions(); track session.recipe.id) {
+                <mat-tab>
+                  <ng-template mat-tab-label>
+                    <span class="dish-tab-pill" data-testid="dish-tab">
+                      <span class="dish-tab-title">{{ session.recipe.title }}</span>
+                      <span class="dish-tab-progress">
+                        @if (activeDishId() === session.recipe.id) {
+                          {{ activeStepIndex() + 1 }}/{{ session.recipe.steps.length }}
+                        } @else {
+                          {{ session.activeStepIndex + 1 }}/{{ session.recipe.steps.length }}
                         }
                       </span>
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-
-            @if (currentStep()!.step.imagePath) {
-              <div class="step-image-wrap">
-                <img
-                  [src]="currentStep()!.step.imagePath"
-                  [alt]="'Step ' + currentStep()!.step.stepNumber"
-                  class="step-image"
-                />
-              </div>
-            }
-          </div>
-        }
-
-        <!-- Thumb/Knuckle Friendly Step Navigation Footer -->
-        <nav class="step-nav-buttons" aria-label="Step navigation">
-          <button
-            mat-stroked-button
-            class="nav-step-btn prev-btn"
-            (click)="prevStep()"
-            [disabled]="showPrepView() || activeStepIndex() === 0"
-          >
-            <span class="step-btn-content">
-              <mat-icon>arrow_back</mat-icon>
-              <span>Previous Step</span>
-            </span>
-          </button>
-
-          <button
-            mat-flat-button
-            color="primary"
-            class="nav-step-btn next-btn"
-            (click)="nextStep()"
-          >
-            <span class="step-btn-content">
-              @if (showPrepView()) {
-                <span>Begin Step 1</span>
-                <mat-icon>arrow_forward</mat-icon>
-              } @else if (activeStepIndex() < totalStepsCount() - 1) {
-                <span>Next Step</span>
-                <mat-icon>arrow_forward</mat-icon>
-              } @else {
-                <mat-icon>check_circle</mat-icon>
-                <span>Finish &amp; Log Cook</span>
-              }
-            </span>
-          </button>
-        </nav>
-      </main>
-    </div>
-
-    <!-- Sticky Floating Multi-Timer Tray -->
-    <div class="floating-timer-tray">
-      <div class="tray-header">
-        <div class="tray-title">
-          <mat-icon class="tray-icon">timer</mat-icon>
-          <span>Kitchen Timers ({{ kitchenTimerService.timers().length }})</span>
-        </div>
-
-        @if (kitchenTimerService.notificationPermission() === 'default') {
-          <button
-            mat-stroked-button
-            type="button"
-            class="enable-alerts-btn"
-            data-testid="enable-timer-notifications-btn"
-            (click)="kitchenTimerService.requestNotificationPermission()"
-          >
-            <mat-icon>notifications_active</mat-icon>
-            <span>Enable Alerts</span>
-          </button>
-        }
-
-        <button mat-button class="custom-timer-toggle-btn" (click)="toggleCustomTimerForm()">
-          <mat-icon>{{ showCustomTimerForm() ? 'close' : 'add' }}</mat-icon>
-          <span>{{ showCustomTimerForm() ? 'Close' : 'Custom Timer' }}</span>
-        </button>
-      </div>
-
-      <!-- Custom Timer Quick Form -->
-      @if (showCustomTimerForm()) {
-        <div class="custom-timer-form">
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="custom-timer-label-field compact-mat-field"
-          >
-            <mat-label>Timer label</mat-label>
-            <input
-              matInput
-              type="text"
-              class="custom-timer-input"
-              [(ngModel)]="customTimerLabel"
-              placeholder="e.g. Simmer sauce"
-              aria-label="Timer label"
-            />
-          </mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="custom-timer-mins-field compact-mat-field"
-          >
-            <mat-label>Mins</mat-label>
-            <input
-              matInput
-              type="number"
-              class="custom-timer-mins"
-              [(ngModel)]="customTimerMinutes"
-              min="1"
-              max="720"
-              aria-label="Timer duration in minutes"
-            />
-          </mat-form-field>
-          <button
-            mat-flat-button
-            color="primary"
-            class="start-custom-btn"
-            (click)="submitCustomTimer()"
-          >
-            Start
-          </button>
-        </div>
-      }
-
-      <!-- List of active timers -->
-      @if (kitchenTimerService.timers().length > 0) {
-        <div class="timer-cards-row">
-          @for (t of kitchenTimerService.timers(); track t.id) {
-            <div
-              class="timer-card"
-              [class.is-completed]="t.state === 'completed'"
-              [class.is-paused]="t.state === 'paused'"
-            >
-              <div class="timer-info">
-                <span class="timer-countdown">{{ formatTimerDisplay(t) }}</span>
-                <span class="timer-label" [title]="t.label">
-                  @if (t.state === 'completed') {
-                    <span class="timer-overtime-badge">Done · </span>
-                  }
-                  @if (t.stepNumber) {
-                    <span class="timer-step-badge">Step {{ t.stepNumber }} · </span>
-                  }
-                  {{ t.label }}
-                  <span class="timer-duration-sub"
-                    >({{ formatDuration(t.totalDurationSeconds) }})</span
-                  >
-                </span>
-              </div>
-
-              <div class="timer-actions">
-                <button
-                  mat-button
-                  class="timer-action-btn bump-btn"
-                  (click)="kitchenTimerService.addSeconds(t.id, 60)"
-                  aria-label="Add 1 minute"
-                >
-                  +1m
-                </button>
-
-                @if (t.state === 'running') {
-                  <button
-                    mat-icon-button
-                    class="timer-action-btn compact-icon-btn"
-                    (click)="kitchenTimerService.pauseTimer(t.id)"
-                    matTooltip="Pause timer"
-                    aria-label="Pause timer"
-                  >
-                    <mat-icon>pause</mat-icon>
-                  </button>
-                } @else if (t.state === 'paused') {
-                  <button
-                    mat-icon-button
-                    class="timer-action-btn compact-icon-btn"
-                    (click)="kitchenTimerService.resumeTimer(t.id)"
-                    matTooltip="Resume timer"
-                    aria-label="Resume timer"
-                  >
-                    <mat-icon>play_arrow</mat-icon>
-                  </button>
-                }
-
-                <button
-                  mat-icon-button
-                  class="timer-action-btn compact-icon-btn"
-                  (click)="kitchenTimerService.restartTimer(t.id)"
-                  matTooltip="Restart timer"
-                  aria-label="Restart timer"
-                >
-                  <mat-icon>restart_alt</mat-icon>
-                </button>
-
-                <button
-                  mat-icon-button
-                  class="timer-action-btn compact-icon-btn dismiss-btn"
-                  (click)="kitchenTimerService.cancelTimer(t.id)"
-                  matTooltip="Cancel timer"
-                  aria-label="Cancel timer"
-                >
-                  <mat-icon>close</mat-icon>
-                </button>
-              </div>
-            </div>
-          }
-        </div>
-      }
-    </div>
-
-    <!-- Mobile Slide-Up Ingredients Drawer -->
-    @if (isMobileDrawerOpen()) {
-      <button
-        type="button"
-        class="mobile-drawer-backdrop"
-        (click)="closeMobileDrawer()"
-        aria-label="Close ingredients drawer backdrop"
-      ></button>
-      <div
-        class="mobile-ingredients-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cook-ingredients-title"
-        cdkTrapFocus
-        [cdkTrapFocusAutoCapture]="true"
-      >
-        <div class="drawer-handle" aria-hidden="true"></div>
-        <div class="drawer-header">
-          <div class="drawer-title-group">
-            <h3 id="cook-ingredients-title">Ingredients</h3>
-            <span class="count-badge"
-              >{{ checkedIngredientsCount() }}/{{ totalIngredientsCount() }}</span
-            >
-          </div>
-          <button
-            mat-icon-button
-            (click)="closeMobileDrawer()"
-            aria-label="Close ingredients drawer"
-            cdkFocusInitial
-          >
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-        <div class="drawer-body">
-          @for (section of groupedIngredients(); track section.index) {
-            <div
-              class="ingredient-section"
-              [class.section-continuation-divider]="section.isContinuationAfterNamed"
-            >
-              @if (section.sectionName) {
-                <h4 class="section-heading">{{ section.sectionName }}</h4>
-              }
-              <ul class="ingredient-list">
-                @for (item of section.items; track item.ingredient.id) {
-                  <li
-                    class="ingredient-item"
-                    [attr.data-ingredient-id]="item.ingredient.id"
-                    [class.is-checked]="checkedIngredients()[item.ingredient.id]"
-                    [class.is-highlighted]="highlightedIngredientId() === item.ingredient.id"
-                    (mouseenter)="highlightIngredient(item.ingredient.id)"
-                    (mouseleave)="highlightIngredient(null)"
-                    (click)="toggleIngredient(item.ingredient.id)"
-                    (keydown.enter)="toggleIngredient(item.ingredient.id)"
-                    (keydown.space)="toggleIngredient(item.ingredient.id)"
-                    tabindex="0"
-                    role="button"
-                    [attr.aria-label]="item.ingredient.displayName"
-                  >
-                    <mat-checkbox
-                      [checked]="checkedIngredients()[item.ingredient.id]"
-                      (click)="$event.stopPropagation()"
-                      (change)="toggleIngredient(item.ingredient.id)"
-                    ></mat-checkbox>
-                    <span class="ingredient-text">
-                      @if (item.displayQuantityAndUnit) {
-                        <strong class="item-qty">{{ item.displayQuantityAndUnit }}</strong>
-                      }
-                      <span class="item-name">{{ item.ingredient.displayName }}</span>
-                      @if (item.ingredient.unresolvedRecipeTitle) {
-                        <span class="unresolved-recipe-label">Recipe component not linked</span>
-                      }
-                      @if (cleanPrepNote(item.ingredient.preparationNote); as prep) {
-                        <span class="item-prep">({{ prep }})</span>
-                      }
-                      @if (item.ingredient.replacements?.length) {
-                        <span class="ingredient-replacements">
-                          @for (rep of item.ingredient.replacements; track $index) {
-                            <span class="ingredient-replacement-item">
-                              or {{ formatReplacement(rep, scaleFactor(), targetSystem()) }}
-                            </span>
-                          }
-                        </span>
-                      }
                     </span>
-                    @if (aiHelper.isAvailable() && !item.ingredient.linkedRecipeId) {
-                      <button
-                        type="button"
-                        mat-icon-button
-                        class="cook-substitute-btn mobile-sub-btn"
-                        matTooltip="Suggest substitution"
-                        aria-label="Suggest substitution"
-                        (click)="openIngredientSubstitution(item, $event)"
-                      >
-                        <mat-icon>auto_awesome</mat-icon>
-                      </button>
-                    }
-                    @if (aiHelper.isAvailable()) {
-                      <button
-                        type="button"
-                        mat-icon-button
-                        class="cook-explain-btn mobile-explain-btn"
-                        matTooltip="Ask AI about this ingredient"
-                        [attr.aria-label]="'Ask AI about ' + item.ingredient.displayName"
-                        (keydown)="$event.stopPropagation()"
-                        (click)="
-                          openKitchenQuestion(
-                            {
-                              recipeIngredientId: item.ingredient.id,
-                              ingredientName: item.ingredient.displayName,
-                            },
-                            $event
-                          )
-                        "
-                      >
-                        <mat-icon>help_outline</mat-icon>
-                      </button>
-                    }
-                    @if (item.ingredient.alternativeMeasurement) {
-                      <button
-                        mat-icon-button
-                        type="button"
-                        [attr.aria-label]="'Switch measurement for ' + item.ingredient.displayName"
-                        matTooltip="Switch between equivalent measurements"
-                        (click)="
-                          $event.stopPropagation(); toggleIngredientMeasurement(item.ingredient)
-                        "
-                        (keydown)="$event.stopPropagation()"
-                      >
-                        <mat-icon>swap_horiz</mat-icon>
-                      </button>
-                    }
-                  </li>
-                }
-              </ul>
-            </div>
-          }
+                  </ng-template>
+                </mat-tab>
+              }
+            </mat-tab-group>
+            @if (activeDishId(); as currentDishId) {
+              <button
+                type="button"
+                mat-icon-button
+                class="dish-tab-close-btn compact-icon-btn"
+                data-testid="close-dish-tab-btn"
+                [attr.aria-label]="'Close ' + recipe()!.title + ' tab'"
+                (click)="closeDishTab(currentDishId, $event)"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </div>
+        }
 
-          <!-- Linked Sub-Recipes Expansion (Mobile Drawer) -->
-          @if (subRecipesList().length > 0) {
-            <div class="sub-recipes-section">
-              <h4 class="section-heading">Sub-Recipes</h4>
-              <mat-accordion class="sub-recipe-accordion" multi>
-                @for (sub of subRecipesList(); track sub.id) {
-                  <mat-expansion-panel>
-                    <mat-expansion-panel-header>
-                      <mat-panel-title>{{ sub.title }}</mat-panel-title>
-                    </mat-expansion-panel-header>
-                    <div class="sub-recipe-actions-row">
-                      <button
-                        type="button"
-                        mat-stroked-button
-                        class="pin-sub-recipe-btn"
-                        data-testid="mobile-pin-sub-recipe-tab-btn"
-                        (click)="pinSubRecipeAsDishTab(sub, $event); closeMobileDrawer()"
-                      >
-                        <mat-icon>tab</mat-icon>
-                        <span>Pin as Dish Tab</span>
-                      </button>
+        <!-- Voice Recognition Feedback / Status Pill -->
+        @if (voiceControlService.lastFeedback() || voiceControlService.errorMessage()) {
+          <div class="voice-feedback-strip">
+            @if (voiceControlService.lastFeedback()) {
+              <div class="voice-feedback-pill" role="status" aria-live="polite">
+                <mat-icon class="feedback-icon">graphic_eq</mat-icon>
+                <span class="feedback-text">{{ voiceControlService.lastFeedback() }}</span>
+              </div>
+            }
+            @if (voiceControlService.errorMessage()) {
+              <div class="voice-error-pill" role="alert">
+                <mat-icon class="feedback-icon">error_outline</mat-icon>
+                <span class="feedback-text">{{ voiceControlService.errorMessage() }}</span>
+              </div>
+            }
+            <button
+              type="button"
+              mat-button
+              class="voice-help-toggle-btn"
+              (click)="toggleVoiceHelp()"
+            >
+              <mat-icon>help_outline</mat-icon>
+              <span>Commands</span>
+            </button>
+          </div>
+        }
+
+        <!-- Expandable Voice Commands Cheat Sheet -->
+        @if (showVoiceHelp()) {
+          <div class="voice-help-card">
+            <div class="help-header">
+              <div class="help-title">
+                <mat-icon>mic</mat-icon>
+                <strong>Hands-Free Voice Commands</strong>
+              </div>
+              <button mat-icon-button (click)="toggleVoiceHelp()" aria-label="Close voice help">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            <div class="help-grid">
+              <div class="help-cmd-item">
+                <code>"Next"</code> or <code>"Next step"</code>
+                <span>Advances to the next recipe step</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Back"</code> or <code>"Previous"</code>
+                <span>Returns to the previous recipe step</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Repeat"</code> or <code>"Read step"</code>
+                <span>Reads current step instruction aloud</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Start timer"</code> or <code>"Timer"</code>
+                <span>Starts timer on the current step</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Pause timer"</code> or <code>"Resume timer"</code>
+                <span>Pauses or resumes the active timer</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Restart timer"</code>
+                <span>Restarts the timer from the beginning</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Cancel timer"</code> or <code>"Stop timer"</code>
+                <span>Cancels and clears the active timer</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Done"</code> or <code>"Check"</code>
+                <span>Marks active step as completed</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Show ingredients"</code> or <code>"Hide"</code>
+                <span>Toggles the ingredients drawer</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Read ingredients"</code>
+                <span>Reads the scaled ingredient list aloud</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Set a 5 minute timer"</code>
+                <span>Starts a custom hands-free timer</span>
+              </div>
+              <div class="help-cmd-item">
+                <code>"Stop"</code>
+                <span>Cancels current voice narration</span>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Latest Kitchen Note Banner (Dismissible) -->
+        @if (latestTweakNote() && !isNoteCalloutDismissed()) {
+          <div class="cook-tweak-callout">
+            <mat-icon class="tweak-icon">lightbulb</mat-icon>
+            <div class="tweak-content">
+              <div class="tweak-header">
+                <strong>Previous Cook Note</strong>
+                @if (latestTweakNote()!.rating) {
+                  <span class="tweak-stars">★ {{ latestTweakNote()!.rating }}</span>
+                }
+                <span class="tweak-author">by {{ latestTweakNote()!.cookedByDisplayName }}</span>
+              </div>
+              <p class="tweak-body">{{ latestTweakNote()!.notes }}</p>
+            </div>
+            <button
+              mat-icon-button
+              class="dismiss-tweak-btn compact-icon-btn"
+              (click)="dismissNoteCallout()"
+              aria-label="Dismiss previous cook note"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+
+        <!-- Mobile Drawer Trigger Button -->
+        <div class="mobile-drawer-trigger-bar">
+          <button
+            #mobileIngredientsBtn
+            mat-stroked-button
+            class="mobile-ingredients-btn"
+            (click)="toggleMobileDrawer()"
+            aria-label="Open ingredients drawer"
+          >
+            <mat-icon>checklist</mat-icon>
+            <span>Ingredients ({{ checkedIngredientsCount() }}/{{ totalIngredientsCount() }})</span>
+          </button>
+        </div>
+
+        <!-- Main Workspace: Ingredients on Left, Steps on Right -->
+        <div class="cook-workspace">
+          <!-- Pinned Desktop Ingredients Pane -->
+          <aside class="cook-ingredients-pane">
+            <div class="pane-header">
+              <h2>Ingredients</h2>
+              <span class="count-badge"
+                >{{ checkedIngredientsCount() }}/{{ totalIngredientsCount() }}</span
+              >
+            </div>
+
+            <div class="ingredients-scroll">
+              <ng-container
+                [ngTemplateOutlet]="ingredientsContentTpl"
+                [ngTemplateOutletContext]="{ variant: 'desktop' }"
+              />
+            </div>
+          </aside>
+
+          <!-- Active Step Execution Pane -->
+          <main class="cook-steps-pane">
+            <div class="step-progress-row">
+              <span class="step-counter">
+                @if (showPrepView()) {
+                  Step 0 · Mise en Place &amp; Preheat
+                } @else {
+                  Step {{ activeStepIndex() + 1 }} of {{ totalStepsCount() }}
+                }
+              </span>
+              <div class="step-stepper-dots">
+                @if (miseEnPlaceSummary().hasContent) {
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    class="step-dot-btn prep-dot-btn"
+                    data-testid="prep-step-btn"
+                    [class.is-active]="showPrepView()"
+                    (click)="openPrepView()"
+                    aria-label="Go to step 0 Mise en Place and Preheat"
+                  >
+                    Prep
+                  </button>
+                }
+                @for (step of flattenedSteps(); track $index) {
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    class="step-dot-btn"
+                    [class.is-active]="!showPrepView() && $index === activeStepIndex()"
+                    [class.is-completed]="checkedSteps()[step.step.id]"
+                    (click)="goToStep($index)"
+                    [attr.aria-label]="'Go to step ' + ($index + 1)"
+                  >
+                    {{ $index + 1 }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (showPrepView()) {
+              @let prep = miseEnPlaceSummary();
+              <section
+                class="cook-prep-card"
+                data-testid="cook-prep-card"
+                aria-label="Mise en Place"
+              >
+                <div class="prep-card-header">
+                  <div class="step-section-tag">Step 0 · Mise en Place</div>
+                  <h2 class="prep-card-title">Gather &amp; Preheat Before Cooking</h2>
+                </div>
+
+                @if (prep.preheatTemps.length > 0) {
+                  <div class="prep-block">
+                    <h3 class="prep-block-title">
+                      <mat-icon>thermostat</mat-icon>
+                      <span>Target Temperatures</span>
+                    </h3>
+                    <div class="prep-chips-row">
+                      @for (temp of prep.preheatTemps; track temp) {
+                        <span class="prep-chip prep-temp-chip">{{ temp }}</span>
+                      }
                     </div>
-                    <ul class="ingredient-list sub-list">
-                      @for (subIng of sub.ingredients; track subIng.id) {
-                        <li class="ingredient-item">
-                          <span class="ingredient-text">
-                            <span class="item-name">{{
-                              scaleSubRecipeIngredient(subIng, sub)
-                            }}</span>
+                  </div>
+                }
+
+                @if (prep.equipment.length > 0) {
+                  <div class="prep-block">
+                    <h3 class="prep-block-title">
+                      <mat-icon>soup_kitchen</mat-icon>
+                      <span>Equipment &amp; Vessels</span>
+                    </h3>
+                    <div class="prep-chips-row">
+                      @for (equip of prep.equipment; track equip) {
+                        <span class="prep-chip">{{ equip }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (prep.subRecipes.length > 0) {
+                  <div class="prep-block">
+                    <h3 class="prep-block-title">
+                      <mat-icon>restaurant_menu</mat-icon>
+                      <span>Make-Ahead Components</span>
+                    </h3>
+                    <div class="prep-subrecipes-row">
+                      @for (sub of prep.subRecipes; track sub.id) {
+                        <button
+                          type="button"
+                          mat-stroked-button
+                          class="prep-subrecipe-btn"
+                          (click)="pinSubRecipeAsDishTab(sub, $event)"
+                        >
+                          <mat-icon>tab</mat-icon>
+                          <span>{{ sub.title }}</span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (prep.prepIngredients.length > 0) {
+                  <div class="prep-block">
+                    <h3 class="prep-block-title">
+                      <mat-icon>checklist</mat-icon>
+                      <span>Ingredient Prep Checklist</span>
+                    </h3>
+                    <ul class="prep-checklist">
+                      @for (item of prep.prepIngredients; track item.ingredient.id) {
+                        <li
+                          class="prep-checklist-item"
+                          [class.is-checked]="checkedIngredients()[item.ingredient.id]"
+                          (click)="toggleIngredient(item.ingredient.id)"
+                          (keydown.enter)="toggleIngredient(item.ingredient.id)"
+                          (keydown.space)="toggleIngredient(item.ingredient.id)"
+                          tabindex="0"
+                          role="button"
+                        >
+                          <mat-checkbox
+                            [checked]="checkedIngredients()[item.ingredient.id]"
+                            (click)="$event.stopPropagation()"
+                            (change)="toggleIngredient(item.ingredient.id)"
+                            [attr.aria-label]="item.ingredient.displayName"
+                          ></mat-checkbox>
+                          <span class="prep-checklist-text">
+                            @if (item.displayQuantityAndUnit) {
+                              <strong class="item-qty">{{ item.displayQuantityAndUnit }}</strong>
+                            }
+                            <span class="item-name">{{ item.ingredient.displayName }}</span>
+                            @if (cleanPrepNote(item.ingredient.preparationNote); as note) {
+                              <span class="item-prep">— {{ note }}</span>
+                            }
                           </span>
                         </li>
                       }
                     </ul>
-                    @if (sub.steps.length > 0) {
-                      <div class="sub-steps-section">
-                        <strong class="sub-steps-title">Sub-Recipe Steps</strong>
-                        <ol class="sub-steps-list">
-                          @for (subStep of sub.steps; track subStep.id) {
-                            <li class="sub-step-item">
-                              <app-step-instruction
-                                [step]="subStep"
-                                [ingredients]="sub.ingredients"
-                                [factor]="subRecipeScaledFactor(sub)"
-                                [unitSystem]="targetSystem()"
-                                [interactiveTimers]="true"
-                                (timerSelect)="
-                                  startSubRecipeInlineTimer($event, subStep.stepNumber, sub)
-                                "
-                              ></app-step-instruction>
-                            </li>
-                          }
-                        </ol>
-                      </div>
-                    }
-                  </mat-expansion-panel>
+                  </div>
                 }
-              </mat-accordion>
+
+                <div class="prep-card-footer">
+                  <button
+                    type="button"
+                    mat-flat-button
+                    color="primary"
+                    class="begin-step-one-btn"
+                    data-testid="begin-step-one-btn"
+                    (click)="beginStepOne()"
+                  >
+                    <mat-icon>play_arrow</mat-icon>
+                    <span>Begin Step 1</span>
+                  </button>
+                </div>
+              </section>
+            } @else if (currentStep()) {
+              <div
+                class="cook-step-card is-active"
+                (pointerdown)="onStepCardPointerDown($event)"
+                (pointerup)="onStepCardPointerUp($event)"
+                (pointercancel)="onStepCardPointerCancel()"
+              >
+                @if (currentStep()!.step.sectionName) {
+                  <div class="step-section-tag">{{ currentStep()!.step.sectionName }}</div>
+                }
+
+                <div class="step-instruction-box">
+                  <mat-checkbox
+                    class="step-checkbox"
+                    [checked]="checkedSteps()[currentStep()!.step.id]"
+                    (change)="toggleStepChecked(currentStep()!.step.id)"
+                    aria-label="Mark step completed"
+                  ></mat-checkbox>
+                  <p
+                    class="instruction-text"
+                    [class.is-done]="checkedSteps()[currentStep()!.step.id]"
+                  >
+                    <app-step-instruction
+                      [step]="currentStep()!.step"
+                      [ingredients]="displayIngredients()"
+                      [factor]="scaleFactor()"
+                      [unitSystem]="targetSystem()"
+                      [highlightedIngredientId]="highlightedIngredientId()"
+                      [interactiveTimers]="true"
+                      (ingredientHover)="highlightIngredient($event)"
+                      (ingredientSelect)="scrollToIngredient($event)"
+                      (timerSelect)="startInlineStepTimer($event, currentStep()!.step.stepNumber)"
+                    ></app-step-instruction>
+                  </p>
+                  @if (speechNarrationService.isSupported()) {
+                    <button
+                      type="button"
+                      mat-icon-button
+                      class="step-speak-btn"
+                      [class.is-speaking]="speechNarrationService.isSpeaking()"
+                      (click)="toggleStepAudioManual()"
+                      [matTooltip]="
+                        speechNarrationService.isSpeaking() ? 'Stop reading' : 'Read step aloud'
+                      "
+                      [attr.aria-label]="
+                        speechNarrationService.isSpeaking()
+                          ? 'Stop reading step aloud'
+                          : 'Read step aloud'
+                      "
+                    >
+                      <mat-icon>{{
+                        speechNarrationService.isSpeaking() ? 'stop_circle' : 'volume_up'
+                      }}</mat-icon>
+                    </button>
+                  }
+                </div>
+
+                @if (aiHelper.isAvailable()) {
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    class="step-ai-explain-btn"
+                    (click)="
+                      openKitchenQuestion({
+                        recipeStepId: currentStep()!.step.id,
+                        stepNumber: currentStep()!.step.stepNumber,
+                      })
+                    "
+                  >
+                    <mat-icon>help_outline</mat-icon>
+                    Explain this step
+                  </button>
+                }
+
+                <!-- Step Timers (1-tap launch) -->
+                @if (currentStep()!.step.timers.length > 0) {
+                  <div class="step-timers-box">
+                    <span class="timers-label">Timers:</span>
+                    <div class="timers-chips">
+                      @for (timer of currentStep()!.step.timers; track timer.id) {
+                        <button
+                          type="button"
+                          mat-stroked-button
+                          class="start-step-timer-btn"
+                          (click)="startStepTimer(timer, currentStep()!.step.stepNumber)"
+                        >
+                          <mat-icon>timer</mat-icon>
+                          <span
+                            >Start {{ formatDuration(timer.durationSeconds) }}
+                            @if (shouldShowTimerLabel(timer.label)) {
+                              · {{ timer.label }}
+                            }
+                          </span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+
+                @if (currentStep()!.step.imagePath) {
+                  <div class="step-image-wrap">
+                    <img
+                      [src]="currentStep()!.step.imagePath"
+                      [alt]="'Step ' + currentStep()!.step.stepNumber"
+                      class="step-image"
+                    />
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Thumb/Knuckle Friendly Step Navigation Footer -->
+            <nav class="step-nav-buttons" aria-label="Step navigation">
+              <button
+                mat-stroked-button
+                class="nav-step-btn prev-btn"
+                (click)="prevStep()"
+                [disabled]="showPrepView() || activeStepIndex() === 0"
+              >
+                <span class="step-btn-content">
+                  <mat-icon>arrow_back</mat-icon>
+                  <span>Previous Step</span>
+                </span>
+              </button>
+
+              <button
+                mat-flat-button
+                color="primary"
+                class="nav-step-btn next-btn"
+                (click)="nextStep()"
+              >
+                <span class="step-btn-content">
+                  @if (showPrepView()) {
+                    <span>Begin Step 1</span>
+                    <mat-icon>arrow_forward</mat-icon>
+                  } @else if (activeStepIndex() < totalStepsCount() - 1) {
+                    <span>Next Step</span>
+                    <mat-icon>arrow_forward</mat-icon>
+                  } @else {
+                    <mat-icon>check_circle</mat-icon>
+                    <span>Finish &amp; Log Cook</span>
+                  }
+                </span>
+              </button>
+            </nav>
+          </main>
+        </div>
+
+        <!-- Sticky Floating Multi-Timer Tray -->
+        <div class="floating-timer-tray">
+          <div class="tray-header">
+            <div class="tray-title">
+              <mat-icon class="tray-icon">timer</mat-icon>
+              <span>Kitchen Timers ({{ kitchenTimerService.timers().length }})</span>
+            </div>
+
+            @if (kitchenTimerService.notificationPermission() === 'default') {
+              <button
+                mat-stroked-button
+                type="button"
+                class="enable-alerts-btn"
+                data-testid="enable-timer-notifications-btn"
+                (click)="kitchenTimerService.requestNotificationPermission()"
+              >
+                <mat-icon>notifications_active</mat-icon>
+                <span>Enable Alerts</span>
+              </button>
+            }
+
+            <button mat-button class="custom-timer-toggle-btn" (click)="toggleCustomTimerForm()">
+              <mat-icon>{{ showCustomTimerForm() ? 'close' : 'add' }}</mat-icon>
+              <span>{{ showCustomTimerForm() ? 'Close' : 'Custom Timer' }}</span>
+            </button>
+          </div>
+
+          <!-- Custom Timer Quick Form -->
+          @if (showCustomTimerForm()) {
+            <div class="custom-timer-form">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="custom-timer-label-field compact-mat-field"
+              >
+                <mat-label>Timer label</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  class="custom-timer-input"
+                  [(ngModel)]="customTimerLabel"
+                  placeholder="e.g. Simmer sauce"
+                  aria-label="Timer label"
+                />
+              </mat-form-field>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="custom-timer-mins-field compact-mat-field"
+              >
+                <mat-label>Mins</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  class="custom-timer-mins"
+                  [(ngModel)]="customTimerMinutes"
+                  min="1"
+                  max="720"
+                  aria-label="Timer duration in minutes"
+                />
+              </mat-form-field>
+              <button
+                mat-flat-button
+                color="primary"
+                class="start-custom-btn"
+                (click)="submitCustomTimer()"
+              >
+                Start
+              </button>
+            </div>
+          }
+
+          <!-- List of active timers -->
+          @if (kitchenTimerService.timers().length > 0) {
+            <div class="timer-cards-row">
+              @for (t of kitchenTimerService.timers(); track t.id) {
+                <div
+                  class="timer-card"
+                  [class.is-completed]="t.state === 'completed'"
+                  [class.is-paused]="t.state === 'paused'"
+                >
+                  <div class="timer-info">
+                    <span class="timer-countdown">{{ formatTimerDisplay(t) }}</span>
+                    <span class="timer-label" [matTooltip]="t.label">
+                      @if (t.state === 'completed') {
+                        <span class="timer-overtime-badge">Done · </span>
+                      }
+                      @if (t.stepNumber) {
+                        <span class="timer-step-badge">Step {{ t.stepNumber }} · </span>
+                      }
+                      {{ t.label }}
+                      <span class="timer-duration-sub"
+                        >({{ formatDuration(t.totalDurationSeconds) }})</span
+                      >
+                    </span>
+                  </div>
+
+                  <div class="timer-actions">
+                    <button
+                      mat-button
+                      class="timer-action-btn bump-btn"
+                      (click)="kitchenTimerService.addSeconds(t.id, 60)"
+                      aria-label="Add 1 minute"
+                    >
+                      +1m
+                    </button>
+
+                    @if (t.state === 'running') {
+                      <button
+                        mat-icon-button
+                        class="timer-action-btn compact-icon-btn"
+                        (click)="kitchenTimerService.pauseTimer(t.id)"
+                        matTooltip="Pause timer"
+                        aria-label="Pause timer"
+                      >
+                        <mat-icon>pause</mat-icon>
+                      </button>
+                    } @else if (t.state === 'paused') {
+                      <button
+                        mat-icon-button
+                        class="timer-action-btn compact-icon-btn"
+                        (click)="kitchenTimerService.resumeTimer(t.id)"
+                        matTooltip="Resume timer"
+                        aria-label="Resume timer"
+                      >
+                        <mat-icon>play_arrow</mat-icon>
+                      </button>
+                    }
+
+                    <button
+                      mat-icon-button
+                      class="timer-action-btn compact-icon-btn"
+                      (click)="kitchenTimerService.restartTimer(t.id)"
+                      matTooltip="Restart timer"
+                      aria-label="Restart timer"
+                    >
+                      <mat-icon>restart_alt</mat-icon>
+                    </button>
+
+                    <button
+                      mat-icon-button
+                      class="timer-action-btn compact-icon-btn dismiss-btn"
+                      (click)="kitchenTimerService.cancelTimer(t.id)"
+                      matTooltip="Cancel timer"
+                      aria-label="Cancel timer"
+                    >
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
           }
         </div>
       </div>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+
+  <ng-template #ingredientsContentTpl let-variant="variant">
+    @for (section of groupedIngredients(); track section.index) {
+      <div
+        class="ingredient-section"
+        [class.section-continuation-divider]="section.isContinuationAfterNamed"
+      >
+        @if (section.sectionName) {
+          @if (variant === 'mobile') {
+            <h4 class="section-heading">{{ section.sectionName }}</h4>
+          } @else {
+            <h3 class="section-heading">{{ section.sectionName }}</h3>
+          }
+        }
+        <ul class="ingredient-list">
+          @for (item of section.items; track item.ingredient.id) {
+            <li
+              class="ingredient-item"
+              [attr.data-ingredient-id]="item.ingredient.id"
+              [class.is-checked]="checkedIngredients()[item.ingredient.id]"
+              [class.is-highlighted]="highlightedIngredientId() === item.ingredient.id"
+              (mouseenter)="highlightIngredient(item.ingredient.id)"
+              (mouseleave)="highlightIngredient(null)"
+              (click)="toggleIngredient(item.ingredient.id)"
+              (keydown.enter)="toggleIngredient(item.ingredient.id)"
+              (keydown.space)="toggleIngredient(item.ingredient.id)"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="item.ingredient.displayName"
+            >
+              <mat-checkbox
+                [checked]="checkedIngredients()[item.ingredient.id]"
+                (click)="$event.stopPropagation()"
+                (change)="toggleIngredient(item.ingredient.id)"
+                [attr.aria-label]="item.ingredient.displayName"
+              ></mat-checkbox>
+              <span class="ingredient-text">
+                @if (item.displayQuantityAndUnit) {
+                  <strong class="item-qty">{{ item.displayQuantityAndUnit }}</strong>
+                }
+                <span class="item-name">{{ item.ingredient.displayName }}</span>
+                @if (item.ingredient.unresolvedRecipeTitle) {
+                  <span class="unresolved-recipe-label">Recipe component not linked</span>
+                }
+                @if (cleanPrepNote(item.ingredient.preparationNote); as prep) {
+                  <span class="item-prep">({{ prep }})</span>
+                }
+                @if (item.ingredient.replacements?.length) {
+                  <span class="ingredient-replacements">
+                    @for (rep of item.ingredient.replacements; track $index) {
+                      <span class="ingredient-replacement-item">
+                        or {{ formatReplacement(rep, scaleFactor(), targetSystem()) }}
+                      </span>
+                    }
+                  </span>
+                }
+              </span>
+              @if (aiHelper.isAvailable() && !item.ingredient.linkedRecipeId) {
+                <button
+                  type="button"
+                  mat-icon-button
+                  class="cook-substitute-btn"
+                  [class.mobile-sub-btn]="variant === 'mobile'"
+                  [class.desktop-sub-btn]="variant !== 'mobile'"
+                  matTooltip="Suggest substitution"
+                  aria-label="Suggest substitution"
+                  (click)="openIngredientSubstitution(item, $event)"
+                >
+                  <mat-icon>auto_awesome</mat-icon>
+                </button>
+              }
+              @if (aiHelper.isAvailable()) {
+                <button
+                  type="button"
+                  mat-icon-button
+                  class="cook-explain-btn"
+                  [class.mobile-explain-btn]="variant === 'mobile'"
+                  [class.desktop-explain-btn]="variant !== 'mobile'"
+                  matTooltip="Ask AI about this ingredient"
+                  [attr.aria-label]="'Ask AI about ' + item.ingredient.displayName"
+                  (keydown)="$event.stopPropagation()"
+                  (click)="
+                    openKitchenQuestion(
+                      {
+                        recipeIngredientId: item.ingredient.id,
+                        ingredientName: item.ingredient.displayName,
+                      },
+                      $event
+                    )
+                  "
+                >
+                  <mat-icon>help_outline</mat-icon>
+                </button>
+              }
+              @if (item.ingredient.alternativeMeasurement) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Switch measurement for ' + item.ingredient.displayName"
+                  matTooltip="Switch between equivalent measurements"
+                  (click)="$event.stopPropagation(); toggleIngredientMeasurement(item.ingredient)"
+                  (keydown)="$event.stopPropagation()"
+                >
+                  <mat-icon>swap_horiz</mat-icon>
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </div>
     }
-  </div>
+
+    <!-- Linked Sub-Recipes Expansion -->
+    @if (subRecipesList().length > 0) {
+      <div class="sub-recipes-section">
+        @if (variant === 'mobile') {
+          <h4 class="section-heading">Sub-Recipes</h4>
+        } @else {
+          <h3 class="section-heading">Sub-Recipes</h3>
+        }
+        <mat-accordion class="sub-recipe-accordion" multi>
+          @for (sub of subRecipesList(); track sub.id) {
+            <mat-expansion-panel>
+              <mat-expansion-panel-header>
+                <mat-panel-title>{{ sub.title }}</mat-panel-title>
+              </mat-expansion-panel-header>
+              <div class="sub-recipe-actions-row">
+                <button
+                  type="button"
+                  mat-stroked-button
+                  class="pin-sub-recipe-btn"
+                  [attr.data-testid]="
+                    variant === 'mobile'
+                      ? 'mobile-pin-sub-recipe-tab-btn'
+                      : 'pin-sub-recipe-tab-btn'
+                  "
+                  (click)="
+                    pinSubRecipeAsDishTab(sub, $event); variant === 'mobile' && closeMobileDrawer()
+                  "
+                >
+                  <mat-icon>tab</mat-icon>
+                  <span>Pin as Dish Tab</span>
+                </button>
+              </div>
+              <ul class="ingredient-list sub-list">
+                @for (subIng of sub.ingredients; track subIng.id) {
+                  <li class="ingredient-item">
+                    <span class="ingredient-text">
+                      <span class="item-name">{{ scaleSubRecipeIngredient(subIng, sub) }}</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+              @if (sub.steps.length > 0) {
+                <div class="sub-steps-section">
+                  <strong class="sub-steps-title">Sub-Recipe Steps</strong>
+                  <ol class="sub-steps-list">
+                    @for (subStep of sub.steps; track subStep.id) {
+                      <li class="sub-step-item">
+                        <app-step-instruction
+                          [step]="subStep"
+                          [ingredients]="sub.ingredients"
+                          [factor]="subRecipeScaledFactor(sub)"
+                          [unitSystem]="targetSystem()"
+                          [interactiveTimers]="true"
+                          (timerSelect)="startSubRecipeInlineTimer($event, subStep.stepNumber, sub)"
+                        ></app-step-instruction>
+                      </li>
+                    }
+                  </ol>
+                </div>
+              }
+            </mat-expansion-panel>
+          }
+        </mat-accordion>
+      </div>
+    }
+  </ng-template>
 }

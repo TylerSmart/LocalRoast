@@ -1,8 +1,18 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -62,6 +72,7 @@ export const FOOD_CATALOG_SORT_OPTIONS: readonly FoodCatalogSortOption[] = [
 @Component({
   imports: [
     FormsModule,
+    MatBadgeModule,
     MatCardModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -136,6 +147,16 @@ export class FoodCatalogComponent implements OnInit {
     const selected = this.selectedIds();
     return this.items().filter((i) => selected.has(i.id));
   });
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.hygieneIssueCount();
+      const badgeEl = this.hostEl.nativeElement.querySelector(
+        '.catalog-cleanup-btn .mat-badge-content',
+      );
+      badgeEl?.setAttribute('data-testid', 'cleanup-count-badge');
+    });
+  }
   protected readonly unusedOnPageCount = computed(
     () => this.items().filter((i) => i.referencedRecipeCount === 0).length,
   );

@@ -22,22 +22,29 @@
 <mat-dialog-content class="dialog-content">
   <div class="step-section">
     <span class="step-label">1. Tap a Day</span>
-    <div class="day-chips-grid">
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      class="day-chips-grid compact-button-toggles"
+      [value]="selectedDate()"
+      (change)="pickDay($event.value)"
+      aria-label="Choose day"
+    >
       @for (day of dayOptions(); track day.iso) {
-        <button
-          type="button"
-          mat-stroked-button
+        <mat-button-toggle
           class="day-pick-btn"
+          [value]="day.iso"
           [class.is-selected]="selectedDate() === day.iso"
           [class.is-today]="day.isToday"
           (click)="pickDay(day.iso)"
           data-testid="quick-schedule-day-btn"
         >
-          <span class="day-short">{{ day.dayShort }}</span>
-          <span class="day-num">{{ day.dateNum }}</span>
-        </button>
+          <span class="day-toggle-inner">
+            <span class="day-short">{{ day.dayShort }}</span>
+            <span class="day-num">{{ day.dateNum }}</span>
+          </span>
+        </mat-button-toggle>
       }
-    </div>
+    </mat-button-toggle-group>
   </div>
 
   <div class="step-section">

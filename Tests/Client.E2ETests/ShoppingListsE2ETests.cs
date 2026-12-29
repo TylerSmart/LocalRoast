@@ -194,7 +194,7 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
         await Expect(pantryDrawer).ToContainTextAsync("Verify Pantry Staples (Excluded) (1)");
 
         // Expand drawer
-        await pantryDrawer.Locator("button.drawer-header-btn").ClickAsync();
+        await pantryDrawer.Locator(".drawer-header-btn").ClickAsync();
 
         // Extra-Virgin Olive Oil: 2 tbsp * 2 = 4 tbsp = 1/4 cup + 1/4 cup = 1/2 cup
         var evooRow = pantryDrawer.Locator(
@@ -419,7 +419,7 @@ public sealed class ShoppingListsE2ETests : E2ETestBase
         await CreateRecipeWithIngredientsAsync(recipeTitle, 4, ("Limes", 2m, "Whole"));
 
         // 2. On Recipe Detail: scale servings to 8 via 2x multiplier and click "Add to List"
-        await Page.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
 
         await Page.Locator("button.recipe-actions-menu-btn").ClickAsync();
         var addToListBtn = Page.Locator("button[aria-label='Add ingredients to shopping list']");

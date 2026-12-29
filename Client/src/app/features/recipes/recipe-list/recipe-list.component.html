@@ -50,33 +50,49 @@
   </div>
 
   <!-- Collections Strip -->
-  <div class="collections-strip" role="tablist" aria-label="Recipe Collections">
-    <button
-      type="button"
+  <mat-chip-listbox
+    class="collections-strip compact-mat-chips"
+    [hideSingleSelectionIndicator]="true"
+    [value]="selectedCollectionId()"
+    aria-label="Recipe Collections"
+  >
+    <mat-chip-option
       class="collection-pill"
       [class.active]="selectedCollectionId() === null"
-      (click)="selectCollection(null)"
+      [value]="null"
+      [selected]="selectedCollectionId() === null"
+      (selectionChange)="
+        $event.isUserInput &&
+          ($event.selected ? selectCollection(null) : ($event.source.selected = true))
+      "
     >
-      <span>All Cookbooks</span>
-    </button>
+      <span class="collection-pill-inner">All Cookbooks</span>
+    </mat-chip-option>
     @for (c of collections(); track c.id) {
       <div class="collection-pill-group" [class.active]="selectedCollectionId() === c.id">
-        <button
-          type="button"
+        <mat-chip-option
           class="collection-pill"
           [class.active]="selectedCollectionId() === c.id"
           [class.is-pinned]="c.isPinned"
-          (click)="selectCollection(c.id)"
+          [value]="c.id"
+          [selected]="selectedCollectionId() === c.id"
+          (selectionChange)="
+            $event.isUserInput &&
+              ($event.selected ? selectCollection(c.id) : ($event.source.selected = true))
+          "
         >
-          @if (c.isPinned) {
-            <mat-icon class="collection-pin-icon" aria-hidden="true">push_pin</mat-icon>
-          }
-          <span>{{ c.name }}</span>
-          <span class="count-badge">{{ c.recipeCount }}</span>
-        </button>
+          <span class="collection-pill-inner">
+            @if (c.isPinned) {
+              <mat-icon class="collection-pin-icon" aria-hidden="true">push_pin</mat-icon>
+            }
+            <span>{{ c.name }}</span>
+            <span class="count-badge">{{ c.recipeCount }}</span>
+          </span>
+        </mat-chip-option>
         <button
           type="button"
-          class="collection-pill-action collection-menu-btn"
+          mat-icon-button
+          class="collection-pill-action collection-menu-btn compact-icon-btn"
           [matMenuTriggerFor]="collectionMenu"
           (click)="$event.stopPropagation()"
           [attr.aria-label]="'Collection options for ' + c.name"
@@ -122,6 +138,7 @@
     }
     <button
       type="button"
+      mat-stroked-button
       class="collection-pill add-collection-pill"
       (click)="openNewCollectionDialog()"
       aria-label="Create new collection"
@@ -129,7 +146,7 @@
       <mat-icon>add</mat-icon>
       <span>New Collection</span>
     </button>
-  </div>
+  </mat-chip-listbox>
 
   <!-- Search & Expandable Filter Controls -->
   <mat-card class="filter-card">
@@ -214,11 +231,14 @@
           [attr.aria-expanded]="filtersExpanded()"
           aria-label="Toggle recipe filters"
         >
-          <mat-icon>tune</mat-icon>
+          <mat-icon
+            aria-hidden="false"
+            [matBadge]="activeDrawerFilterCount()"
+            [matBadgeHidden]="activeDrawerFilterCount() === 0"
+            matBadgeColor="primary"
+            >tune</mat-icon
+          >
           <span>Filters</span>
-          @if (activeDrawerFilterCount() > 0) {
-            <span class="filter-count-badge">{{ activeDrawerFilterCount() }}</span>
-          }
         </button>
 
         <button
@@ -234,34 +254,34 @@
           <span>Manage Tags</span>
         </button>
 
-        <div class="view-mode-toggle" role="group" aria-label="Cookbook layout view">
-          <button
-            type="button"
-            mat-icon-button
-            class="view-mode-btn"
-            [class.is-active]="viewMode() === 'grid'"
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          class="cookbook-view-mode-toggle compact-button-toggles"
+          [value]="viewMode()"
+          (change)="setViewMode($event.value)"
+          aria-label="Cookbook layout view"
+        >
+          <mat-button-toggle
+            value="grid"
+            class="cookbook-view-mode-btn"
             data-testid="cookbook-view-grid-btn"
             (click)="setViewMode('grid')"
             aria-label="Grid card view"
-            [attr.aria-pressed]="viewMode() === 'grid'"
             matTooltip="Card grid view"
           >
             <mat-icon>grid_view</mat-icon>
-          </button>
-          <button
-            type="button"
-            mat-icon-button
-            class="view-mode-btn"
-            [class.is-active]="viewMode() === 'compact'"
+          </mat-button-toggle>
+          <mat-button-toggle
+            value="compact"
+            class="cookbook-view-mode-btn"
             data-testid="cookbook-view-compact-btn"
             (click)="setViewMode('compact')"
             aria-label="Compact list view"
-            [attr.aria-pressed]="viewMode() === 'compact'"
             matTooltip="Compact list view"
           >
             <mat-icon>view_list</mat-icon>
-          </button>
-        </div>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
 
         <button
           type="button"
@@ -293,20 +313,16 @@
 
     <!-- Active Filter Chips Strip -->
     @if (activeFilterChips().length > 0) {
-      <div class="active-filters-strip" role="list" aria-label="Active filters">
+      <mat-chip-set class="active-filters-strip compact-mat-chips" aria-label="Active filters">
         @for (chip of activeFilterChips(); track chip.key) {
-          <button
-            type="button"
-            class="active-filter-chip"
-            role="listitem"
-            (click)="chip.remove()"
-            [attr.aria-label]="'Remove filter ' + chip.label"
-          >
+          <mat-chip-row class="active-filter-chip" (removed)="chip.remove()">
             <span>{{ chip.label }}</span>
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
+            <button matChipRemove [attr.aria-label]="'Remove filter ' + chip.label">
+              <mat-icon>cancel</mat-icon>
+            </button>
+          </mat-chip-row>
         }
-      </div>
+      </mat-chip-set>
     }
 
     <!-- Expandable Tag Manager Panel -->
@@ -373,13 +389,17 @@
               @if (tagsByCategory(cat).length > 0) {
                 <div class="tag-cat-group">
                   <span class="tag-cat-label">{{ categoryLabel(cat) }}</span>
-                  <div class="tag-pills-wrap">
+                  <mat-chip-set
+                    class="tag-pills-wrap compact-mat-chips"
+                    [attr.aria-label]="cat + ' tags'"
+                  >
                     @for (t of tagsByCategory(cat); track t.id) {
                       <div class="tag-pill-group">
-                        <span class="tag-pill-name">{{ t.name }}</span>
+                        <mat-chip class="tag-pill-name">{{ t.name }}</mat-chip>
                         <button
                           type="button"
-                          class="tag-pill-action tag-menu-btn"
+                          mat-icon-button
+                          class="tag-pill-action tag-menu-btn compact-icon-btn"
                           [matMenuTriggerFor]="tagMenu"
                           (click)="$event.stopPropagation()"
                           [attr.aria-label]="'Tag options for ' + t.name"
@@ -413,7 +433,7 @@
                         </mat-menu>
                       </div>
                     }
-                  </div>
+                  </mat-chip-set>
                 </div>
               }
             }
@@ -538,36 +558,46 @@
             (selectionChange)="onTagSelectionChange($event)"
           />
 
-          <button
-            type="button"
-            class="forgotten-favorites-pill"
-            [class.is-active]="neverCookedOnly()"
-            (click)="toggleNeverCooked()"
-            data-testid="cookbook-never-cooked-toggle"
-            aria-label="Filter by never cooked recipes"
+          <mat-chip-listbox
+            [multiple]="true"
+            class="forgotten-filters-listbox"
+            aria-label="Special cookbook filters"
           >
-            <mat-icon aria-hidden="true">fiber_new</mat-icon>
-            <span class="forgotten-label-group">
-              <span class="forgotten-title">Never Cooked</span>
-              <span class="forgotten-subtitle">Recipes waiting for their first trial run</span>
-            </span>
-          </button>
+            <mat-chip-option
+              class="forgotten-favorites-pill"
+              [class.is-active]="neverCookedOnly()"
+              [selected]="neverCookedOnly()"
+              (selectionChange)="$event.isUserInput && toggleNeverCooked()"
+              data-testid="cookbook-never-cooked-toggle"
+              aria-label="Filter by never cooked recipes"
+            >
+              <span class="forgotten-chip-inner">
+                <mat-icon aria-hidden="true">fiber_new</mat-icon>
+                <span class="forgotten-label-group">
+                  <span class="forgotten-title">Never Cooked</span>
+                  <span class="forgotten-subtitle">Recipes waiting for their first trial run</span>
+                </span>
+              </span>
+            </mat-chip-option>
 
-          <button
-            type="button"
-            class="forgotten-favorites-pill"
-            [class.is-active]="forgottenFavoritesOnly()"
-            (click)="toggleForgottenFavorites()"
-            aria-label="Filter by forgotten favorites"
-          >
-            <mat-icon aria-hidden="true">favorite</mat-icon>
-            <span class="forgotten-label-group">
-              <span class="forgotten-title">Forgotten Favorites</span>
-              <span class="forgotten-subtitle"
-                >Highly rated or cooked 2+ times, not made recently</span
-              >
-            </span>
-          </button>
+            <mat-chip-option
+              class="forgotten-favorites-pill"
+              [class.is-active]="forgottenFavoritesOnly()"
+              [selected]="forgottenFavoritesOnly()"
+              (selectionChange)="$event.isUserInput && toggleForgottenFavorites()"
+              aria-label="Filter by forgotten favorites"
+            >
+              <span class="forgotten-chip-inner">
+                <mat-icon aria-hidden="true">favorite</mat-icon>
+                <span class="forgotten-label-group">
+                  <span class="forgotten-title">Forgotten Favorites</span>
+                  <span class="forgotten-subtitle"
+                    >Highly rated or cooked 2+ times, not made recently</span
+                  >
+                </span>
+              </span>
+            </mat-chip-option>
+          </mat-chip-listbox>
         </div>
       </div>
     }
@@ -717,27 +747,30 @@
                 }
                 @if (recipe.collections.length > 0 || recipe.tags.length > 0) {
                   <div class="card-badges-row compact-badges-row">
-                    @for (c of recipe.collections.slice(0, 2); track c.id) {
-                      <button
-                        type="button"
-                        class="collection-badge-chip clickable-badge-chip"
-                        (click)="onCardCollectionClick(c.id, $event)"
-                        [attr.aria-label]="'Filter by collection ' + c.name"
-                      >
-                        <span>{{ c.name }}</span>
-                      </button>
-                    }
-                    @for (t of recipe.tags.slice(0, 3); track t.id) {
-                      <button
-                        type="button"
-                        class="tag-badge-chip clickable-badge-chip"
-                        [class]="'cat-' + t.category.toLowerCase()"
-                        (click)="onCardTagClick(t.id, $event)"
-                        [attr.aria-label]="'Filter by tag ' + t.name"
-                      >
-                        {{ t.name }}
-                      </button>
-                    }
+                    <mat-chip-set
+                      class="compact-badges compact-mat-chips"
+                      aria-label="Recipe collections and tags"
+                    >
+                      @for (c of recipe.collections.slice(0, 2); track c.id) {
+                        <mat-chip
+                          class="collection-badge-chip clickable-badge-chip"
+                          (click)="onCardCollectionClick(c.id, $event)"
+                          [attr.aria-label]="'Filter by collection ' + c.name"
+                        >
+                          <span>{{ c.name }}</span>
+                        </mat-chip>
+                      }
+                      @for (t of recipe.tags.slice(0, 3); track t.id) {
+                        <mat-chip
+                          class="tag-badge-chip clickable-badge-chip"
+                          [class]="'cat-' + t.category.toLowerCase()"
+                          (click)="onCardTagClick(t.id, $event)"
+                          [attr.aria-label]="'Filter by tag ' + t.name"
+                        >
+                          {{ t.name }}
+                        </mat-chip>
+                      }
+                    </mat-chip-set>
                   </div>
                 }
               </div>
@@ -807,33 +840,34 @@
 
                 <!-- Collections and Tags Badges -->
                 @if (recipe.collections.length > 0 || recipe.tags.length > 0) {
-                  <div class="card-badges-row">
+                  <mat-chip-set
+                    class="card-badges-row compact-mat-chips"
+                    aria-label="Recipe collections and tags"
+                  >
                     @for (c of recipe.collections; track c.id) {
-                      <button
-                        type="button"
+                      <mat-chip
                         class="collection-badge-chip clickable-badge-chip"
                         (click)="onCardCollectionClick(c.id, $event)"
                         [attr.aria-label]="'Filter by collection ' + c.name"
                       >
-                        <mat-icon aria-hidden="true">{{
+                        <mat-icon matChipAvatar aria-hidden="true">{{
                           c.isPinned ? 'push_pin' : 'collections_bookmark'
                         }}</mat-icon>
                         <span>{{ c.name }}</span>
-                      </button>
+                      </mat-chip>
                     }
                     @for (t of recipe.tags.slice(0, maxVisibleCardTags); track t.id) {
-                      <button
-                        type="button"
+                      <mat-chip
                         class="tag-badge-chip clickable-badge-chip"
                         [class]="'cat-' + t.category.toLowerCase()"
                         (click)="onCardTagClick(t.id, $event)"
                         [attr.aria-label]="'Filter by tag ' + t.name"
                       >
                         {{ t.name }}
-                      </button>
+                      </mat-chip>
                     }
                     @if (recipe.tags.length > maxVisibleCardTags) {
-                      <span
+                      <mat-chip
                         class="tag-overflow-chip"
                         [matTooltip]="hiddenTagsTooltip(recipe)"
                         [attr.aria-label]="
@@ -844,9 +878,9 @@
                         "
                       >
                         +{{ recipe.tags.length - maxVisibleCardTags }}
-                      </span>
+                      </mat-chip>
                     }
-                  </div>
+                  </mat-chip-set>
                 }
 
                 <!-- Meta specs row (pinned toward bottom so cards stay balanced) -->

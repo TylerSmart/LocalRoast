@@ -391,12 +391,9 @@ public sealed class DiscoveryAndMediaE2ETests : E2ETestBase
         await Page.Locator("nav.desktop-nav a", new() { HasText = "Matcher" }).ClickAsync();
         await Expect(Page).ToHaveURLAsync(new Regex(".*/matcher.*"));
 
-        var butterChip = Page.Locator("button.suggestion-pill", new() { HasText = "Butter" }).First;
-        var berryChip = Page.Locator(
-            "button.suggestion-pill",
-            new() { HasText = "Blueberries" }
-        ).First;
-        var lemonChip = Page.Locator("button.suggestion-pill", new() { HasText = "Lemon" }).First;
+        var butterChip = Page.Locator(".suggestion-pill", new() { HasText = "Butter" }).First;
+        var berryChip = Page.Locator(".suggestion-pill", new() { HasText = "Blueberries" }).First;
+        var lemonChip = Page.Locator(".suggestion-pill", new() { HasText = "Lemon" }).First;
         await Expect(butterChip).ToBeVisibleAsync();
         await Expect(berryChip).ToBeVisibleAsync();
         await Expect(lemonChip).ToBeVisibleAsync();

@@ -251,30 +251,43 @@
       </div>
     } @else {
       <!-- 5-Section Switcher -->
-      <div class="ref-tabs-bar" role="tablist" aria-label="Kitchen reference sections">
+      <mat-tab-group
+        class="ref-tabs-bar compact-mat-tabs"
+        [selectedIndex]="activeTabIndex()"
+        (selectedIndexChange)="selectTabByIndex($event)"
+        mat-stretch-tabs="false"
+        [disablePagination]="true"
+        aria-label="Kitchen reference sections"
+      >
         @for (tab of tabs; track tab.id) {
-          <button
-            type="button"
-            class="ref-tab-btn"
-            role="tab"
-            [class.active]="activeTab() === tab.id"
-            [attr.aria-selected]="activeTab() === tab.id"
-            [attr.data-testid]="'ref-tab-' + tab.id"
-            (click)="selectTab(tab.id)"
-          >
-            <mat-icon aria-hidden="true">{{ tab.icon }}</mat-icon>
-            <span>{{ tab.label }}</span>
-          </button>
+          <mat-tab>
+            <ng-template mat-tab-label>
+              <span
+                class="ref-tab-btn"
+                [class.active]="activeTab() === tab.id"
+                [attr.data-testid]="'ref-tab-' + tab.id"
+              >
+                <mat-icon aria-hidden="true">{{ tab.icon }}</mat-icon>
+                <span>{{ tab.label }}</span>
+              </span>
+            </ng-template>
+          </mat-tab>
         }
-      </div>
+      </mat-tab-group>
 
       <!-- TAB 1: CONVERTERS -->
       @if (activeTab() === 'convert') {
         <div class="tab-panel" role="tabpanel" aria-label="Calculators and conversions">
-          <div class="submode-pills" role="group" aria-label="Converter mode">
+          <mat-button-toggle-group
+            class="submode-pills compact-button-toggles"
+            [value]="converterSubMode()"
+            (change)="converterSubMode.set($event.value)"
+            hideSingleSelectionIndicator
+            aria-label="Converter mode"
+          >
             @for (mode of converterSubModes; track mode.id) {
-              <button
-                type="button"
+              <mat-button-toggle
+                [value]="mode.id"
                 class="filter-pill"
                 [class.active]="converterSubMode() === mode.id"
                 [attr.data-testid]="'submode-' + mode.id"
@@ -282,25 +295,32 @@
               >
                 <mat-icon aria-hidden="true">{{ mode.icon }}</mat-icon>
                 <span>{{ mode.label }}</span>
-              </button>
+              </mat-button-toggle>
             }
-          </div>
+          </mat-button-toggle-group>
 
           @switch (converterSubMode()) {
             @case ('volume-weight') {
               <div class="calculator-card">
                 <div class="preset-chips-row">
                   <span class="preset-label">Quick amount:</span>
-                  @for (preset of amountPresets; track preset.label) {
-                    <button
-                      type="button"
-                      class="mini-preset-chip"
-                      [class.active]="amount() === preset.value"
-                      (click)="setAmountPreset(preset.value)"
-                    >
-                      {{ preset.label }}
-                    </button>
-                  }
+                  <mat-chip-listbox
+                    class="compact-mat-chips"
+                    [value]="amount()"
+                    aria-label="Quick amount presets"
+                  >
+                    @for (preset of amountPresets; track preset.label) {
+                      <mat-chip-option
+                        class="mini-preset-chip"
+                        [value]="preset.value"
+                        [class.active]="amount() === preset.value"
+                        [selected]="amount() === preset.value"
+                        (click)="setAmountPreset(preset.value)"
+                      >
+                        {{ preset.label }}
+                      </mat-chip-option>
+                    }
+                  </mat-chip-listbox>
                 </div>
 
                 <div class="converter-grid">
@@ -458,16 +478,23 @@
               <div class="calculator-card">
                 <div class="preset-chips-row">
                   <span class="preset-label">Oven presets:</span>
-                  @for (f of ovenTempPresetsF; track f) {
-                    <button
-                      type="button"
-                      class="mini-preset-chip"
-                      [class.active]="tempFahrenheit() === f"
-                      (click)="onFahrenheitChange(f)"
-                    >
-                      {{ f }}°F
-                    </button>
-                  }
+                  <mat-chip-listbox
+                    class="compact-mat-chips"
+                    [value]="tempFahrenheit()"
+                    aria-label="Oven temperature presets"
+                  >
+                    @for (f of ovenTempPresetsF; track f) {
+                      <mat-chip-option
+                        class="mini-preset-chip"
+                        [value]="f"
+                        [class.active]="tempFahrenheit() === f"
+                        [selected]="tempFahrenheit() === f"
+                        (click)="onFahrenheitChange(f)"
+                      >
+                        {{ f }}°F
+                      </mat-chip-option>
+                    }
+                  </mat-chip-listbox>
                 </div>
 
                 <div class="temp-converter-grid">
@@ -663,26 +690,32 @@
             </div>
           </div>
 
-          <div class="filter-pills-row" role="group" aria-label="Filter temperatures by category">
-            <button
-              type="button"
+          <mat-chip-listbox
+            class="filter-pills-row compact-mat-chips"
+            [value]="selectedTempCategory()"
+            aria-label="Filter temperatures by category"
+          >
+            <mat-chip-option
               class="filter-pill"
+              value="All"
               [class.active]="selectedTempCategory() === 'All'"
+              [selected]="selectedTempCategory() === 'All'"
               (click)="selectedTempCategory.set('All')"
             >
               All
-            </button>
+            </mat-chip-option>
             @for (cat of temperatureCategories; track cat) {
-              <button
-                type="button"
+              <mat-chip-option
                 class="filter-pill"
+                [value]="cat"
                 [class.active]="selectedTempCategory() === cat"
+                [selected]="selectedTempCategory() === cat"
                 (click)="selectedTempCategory.set(cat)"
               >
                 {{ cat }}
-              </button>
+              </mat-chip-option>
             }
-          </div>
+          </mat-chip-listbox>
 
           <div class="cards-stack">
             @for (temp of filteredTemperatures(); track temp.id) {
@@ -721,26 +754,32 @@
       <!-- TAB 3: CULINARY GLOSSARY -->
       @if (activeTab() === 'glossary') {
         <div class="tab-panel" role="tabpanel" aria-label="Culinary glossary">
-          <div class="filter-pills-row" role="group" aria-label="Filter glossary by category">
-            <button
-              type="button"
+          <mat-chip-listbox
+            class="filter-pills-row compact-mat-chips"
+            [value]="selectedGlossaryCategory()"
+            aria-label="Filter glossary by category"
+          >
+            <mat-chip-option
               class="filter-pill"
+              value="All"
               [class.active]="selectedGlossaryCategory() === 'All'"
+              [selected]="selectedGlossaryCategory() === 'All'"
               (click)="selectedGlossaryCategory.set('All')"
             >
               All
-            </button>
+            </mat-chip-option>
             @for (cat of glossaryCategories; track cat) {
-              <button
-                type="button"
+              <mat-chip-option
                 class="filter-pill"
+                [value]="cat"
                 [class.active]="selectedGlossaryCategory() === cat"
+                [selected]="selectedGlossaryCategory() === cat"
                 (click)="selectedGlossaryCategory.set(cat)"
               >
                 {{ cat }}
-              </button>
+              </mat-chip-option>
             }
-          </div>
+          </mat-chip-listbox>
 
           <div class="cards-stack">
             @for (entry of sortedFilteredGlossary(); track entry.id) {
@@ -770,26 +809,32 @@
       <!-- TAB 4: EMERGENCY SUBSTITUTIONS -->
       @if (activeTab() === 'swaps') {
         <div class="tab-panel" role="tabpanel" aria-label="Emergency pantry substitutions">
-          <div class="filter-pills-row" role="group" aria-label="Filter substitutions by category">
-            <button
-              type="button"
+          <mat-chip-listbox
+            class="filter-pills-row compact-mat-chips"
+            [value]="selectedSwapCategory()"
+            aria-label="Filter substitutions by category"
+          >
+            <mat-chip-option
               class="filter-pill"
+              value="All"
               [class.active]="selectedSwapCategory() === 'All'"
+              [selected]="selectedSwapCategory() === 'All'"
               (click)="selectedSwapCategory.set('All')"
             >
               All
-            </button>
+            </mat-chip-option>
             @for (cat of substitutionCategories; track cat) {
-              <button
-                type="button"
+              <mat-chip-option
                 class="filter-pill"
+                [value]="cat"
                 [class.active]="selectedSwapCategory() === cat"
+                [selected]="selectedSwapCategory() === cat"
                 (click)="selectedSwapCategory.set(cat)"
               >
                 {{ cat }}
-              </button>
+              </mat-chip-option>
             }
-          </div>
+          </mat-chip-listbox>
 
           <div class="cards-stack">
             @for (sub of filteredSubstitutions(); track sub.id) {
@@ -834,16 +879,17 @@
             </div>
 
             <div class="preset-chips-row">
-              @for (mins of timerQuickPresets; track mins) {
-                <button
-                  type="button"
-                  class="mini-preset-chip"
-                  (click)="startQuickTimer(mins)"
-                  [attr.data-testid]="'quick-timer-preset-' + mins"
-                >
-                  + {{ mins }}m
-                </button>
-              }
+              <mat-chip-set class="compact-mat-chips" aria-label="Quick kitchen timer presets">
+                @for (mins of timerQuickPresets; track mins) {
+                  <mat-chip
+                    class="mini-preset-chip"
+                    (click)="startQuickTimer(mins)"
+                    [attr.data-testid]="'quick-timer-preset-' + mins"
+                  >
+                    + {{ mins }}m
+                  </mat-chip>
+                }
+              </mat-chip-set>
             </div>
 
             <div class="quick-timer-form">

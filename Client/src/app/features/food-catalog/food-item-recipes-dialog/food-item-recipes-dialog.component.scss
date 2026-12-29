@@ -210,21 +210,19 @@
 }
 
 .recipe-name-link {
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
+  min-width: 0;
+  height: auto !important;
+  padding: 0 !important;
   font-size: 0.94rem;
   font-weight: 600;
   line-height: 1.35;
-  font-family: inherit;
-  color: var(--mat-sys-on-surface);
-  cursor: pointer;
+  color: var(--mat-sys-on-surface) !important;
   text-align: left;
+  white-space: normal !important;
   overflow-wrap: break-word;
 
   &:hover {
-    color: var(--mat-sys-primary);
+    color: var(--mat-sys-primary) !important;
     text-decoration: underline;
   }
 }

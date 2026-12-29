@@ -72,9 +72,7 @@
 
 /* Collections Pill Strip */
 .collections-strip {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: block;
   overflow-x: auto;
   padding: 0.15rem 0;
   scrollbar-width: none;
@@ -82,6 +80,19 @@
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    width: max-content;
+  }
+
+  ::ng-deep .mat-mdc-chip.collection-pill {
+    margin: 0;
   }
 }
 
@@ -107,81 +118,59 @@
   .collection-pill {
     flex: 1 1 auto;
     flex-shrink: 1;
-    border: none;
-    background: transparent;
-    padding-right: 0.45rem;
+    --mat-chip-outline-width: 0;
+    --mat-chip-elevated-container-color: transparent;
+    --mat-chip-elevated-selected-container-color: transparent;
     min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: left;
 
-    &.active {
-      border: none;
-      background: transparent;
+    ::ng-deep .mdc-evolution-chip__action--primary {
+      padding-right: 0.45rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: left;
     }
   }
 }
 
 .collection-pill-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  aspect-ratio: 1;
+  --compact-btn-size: 34px;
   flex-shrink: 0;
-  padding: 0;
   margin: 2px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
   color: var(--mat-sys-on-surface-variant);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
 
   mat-icon {
-    font-size: 15px;
-    width: 15px;
-    height: 15px;
-    line-height: 15px;
-  }
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-highest);
-    color: var(--mat-sys-on-surface);
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
   }
 }
 
-.collection-pill {
+.collection-pill:not(.add-collection-pill) {
+  --mat-chip-container-height: 40px;
+  --mat-chip-container-shape-radius: 9999px;
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-container-color: var(--mat-sys-surface);
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-secondary-container);
+  --mat-chip-selected-outline-color: var(--mat-sys-primary);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface-variant);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-secondary-container);
+  --mat-chip-label-text-size: 0.85rem;
+  flex-shrink: 0;
+
+  &.active {
+    --mat-chip-label-text-weight: 650;
+  }
+}
+
+.collection-pill-inner {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.9rem;
-  border-radius: 9999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.85rem;
-  font-weight: 500;
+}
+
+.collection-pill {
   white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  min-height: 40px;
-  transition: all 0.15s ease;
-
-  &:hover {
-    background-color: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
-  }
-
-  &.active {
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    border-color: var(--mat-sys-primary);
-    font-weight: 650;
-  }
 
   .count-badge {
     font-size: 0.74rem;
@@ -194,7 +183,17 @@
   }
 
   &.add-collection-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 0.9rem;
+    border-radius: 9999px;
     border-style: dashed;
+    flex-shrink: 0;
+    color: var(--mat-sys-on-surface-variant);
+    background-color: var(--mat-sys-surface);
 
     mat-icon {
       font-size: 16px;
@@ -365,9 +364,7 @@
 .clickable-badge-chip {
   position: relative;
   z-index: 2;
-  border: none;
   cursor: pointer;
-  font-family: inherit;
   transition: filter 0.15s ease;
 
   &:hover {
@@ -375,55 +372,43 @@
   }
 }
 
-.filter-count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.2rem;
-  height: 1.2rem;
-  padding: 0 0.35rem;
-  margin-left: 0.35rem;
-  border-radius: 9999px;
-  background-color: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font-size: 0.72rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+.filter-toggle-btn {
+  overflow: visible;
+  --mat-badge-container-overlap-offset: -7px;
+
+  &:has(.mat-badge-active) mat-icon {
+    margin-right: 0.45rem;
+  }
+}
+
+.cookbook-view-mode-toggle {
+  height: 40px;
+  --mat-button-toggle-height: 38px;
+  flex-shrink: 0;
+
+  ::ng-deep .mat-button-toggle-button {
+    padding-inline: 10px;
+  }
 }
 
 /* Active Filter Chips Strip */
 .active-filters-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  align-items: center;
+  display: block;
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    margin: 0;
+    gap: 0.45rem;
+    align-items: center;
+  }
 }
 
 .active-filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.28rem 0.65rem 0.28rem 0.8rem;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
-  background-color: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  font-family: var(--app-font-family);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-
-  mat-icon {
-    font-size: 15px;
-    width: 15px;
-    height: 15px;
-  }
-
-  &:hover {
-    opacity: 0.85;
-  }
+  --mat-chip-elevated-container-color: var(--mat-sys-primary-container);
+  --mat-chip-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-chip-outline-color: color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
+  --mat-chip-with-trailing-icon-trailing-icon-color: var(--mat-sys-on-primary-container);
+  --mat-chip-label-text-weight: 600;
+  margin: 0;
 }
 
 /* Expandable Filters Grid */
@@ -447,6 +432,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.75rem;
   align-items: stretch;
+
+  .tag-filter-field {
+    grid-column: 1 / -1;
+  }
 }
 
 .filter-field,
@@ -555,57 +544,46 @@
 }
 
 .tag-pills-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  display: block;
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+  }
 }
 
 .tag-pill-group {
   display: inline-flex;
   align-items: center;
   gap: 0.1rem;
-  padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+  padding: 0.1rem 0.2rem 0.1rem 0.25rem;
   border-radius: 9999px;
   border: 1px solid var(--mat-sys-outline-variant);
   background-color: var(--mat-sys-surface);
-  font-size: 0.82rem;
-  font-weight: 500;
   max-width: 100%;
 
   .tag-pill-name {
-    padding-right: 0.2rem;
+    --mat-chip-outline-width: 0;
+    --mat-chip-elevated-container-color: transparent;
+    --mat-chip-container-height: 28px;
+    --mat-chip-label-text-size: 0.82rem;
+    margin: 0;
     min-width: 0;
   }
 
   .tag-pill-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    aspect-ratio: 1;
+    --compact-btn-size: 30px;
     flex-shrink: 0;
-    padding: 0;
     margin: 1px;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
     color: var(--mat-sys-on-surface-variant);
-    cursor: pointer;
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease;
 
     mat-icon {
-      font-size: 14px;
-      width: 14px;
-      height: 14px;
-      line-height: 14px;
-    }
-
-    &:hover {
-      background-color: var(--mat-sys-surface-container-highest);
-      color: var(--mat-sys-on-surface);
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+      line-height: 15px;
     }
   }
 }
@@ -815,24 +793,32 @@
 }
 
 /* Badges Row for Collections & Tags */
-.card-badges-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  align-items: center;
+.card-badges-row,
+.compact-badges {
+  display: block;
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    margin: 0;
+  }
+
+  ::ng-deep .mat-mdc-chip {
+    --mat-chip-container-height: 24px;
+    --mat-chip-label-text-size: 0.72rem;
+    margin: 0;
+  }
 }
 
 .collection-badge-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--mat-sys-tertiary) 35%, transparent);
-  background-color: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  --mat-chip-container-shape-radius: 9999px;
+  --mat-chip-outline-color: color-mix(in srgb, var(--mat-sys-tertiary) 35%, transparent);
+  --mat-chip-elevated-container-color: var(--mat-sys-tertiary-container);
+  --mat-chip-label-text-color: var(--mat-sys-on-tertiary-container);
+  --mat-chip-label-text-weight: 600;
+  --mat-chip-with-avatar-avatar-size: 14px;
 
   mat-icon {
     font-size: 13px;
@@ -842,46 +828,44 @@
 }
 
 .tag-badge-chip {
-  font-size: 0.72rem;
-  font-weight: 500;
-  padding: 0.15rem 0.48rem;
-  border-radius: 6px;
-  background-color: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface-variant);
+  --mat-chip-container-shape-radius: 6px;
+  --mat-chip-elevated-container-color: var(--mat-sys-surface-container-high);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface-variant);
+  --mat-chip-outline-width: 0;
+  --mat-chip-label-text-weight: 500;
 
   &.cat-dietary {
-    background-color: var(--app-success-container);
-    color: var(--app-on-success-container);
+    --mat-chip-elevated-container-color: var(--app-success-container);
+    --mat-chip-label-text-color: var(--app-on-success-container);
   }
   &.cat-equipment {
-    background-color: var(--mat-sys-surface-container-high);
-    color: var(--mat-sys-on-surface);
-    border: 1px solid var(--mat-sys-outline-variant);
+    --mat-chip-elevated-container-color: var(--mat-sys-surface-container-high);
+    --mat-chip-label-text-color: var(--mat-sys-on-surface);
+    --mat-chip-outline-width: 1px;
+    --mat-chip-outline-color: var(--mat-sys-outline-variant);
   }
   &.cat-protein {
-    background-color: var(--app-warning-container);
-    color: var(--app-on-warning-container);
+    --mat-chip-elevated-container-color: var(--app-warning-container);
+    --mat-chip-label-text-color: var(--app-on-warning-container);
   }
   &.cat-occasion {
-    background-color: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
+    --mat-chip-elevated-container-color: var(--mat-sys-primary-container);
+    --mat-chip-label-text-color: var(--mat-sys-on-primary-container);
   }
   &.cat-mealprep {
-    background-color: var(--mat-sys-surface-container-highest);
-    color: var(--mat-sys-on-surface);
+    --mat-chip-elevated-container-color: var(--mat-sys-surface-container-highest);
+    --mat-chip-label-text-color: var(--mat-sys-on-surface);
   }
 }
 
 .tag-overflow-chip {
   position: relative;
   z-index: 2;
-  font-size: 0.72rem;
-  font-weight: 650;
-  padding: 0.15rem 0.48rem;
-  border-radius: 6px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface-variant);
+  --mat-chip-container-shape-radius: 6px;
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-container-color: var(--mat-sys-surface-container-low);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface-variant);
+  --mat-chip-label-text-weight: 650;
 }
 
 .card-meta-row {
@@ -954,22 +938,48 @@
   }
 }
 
+.forgotten-filters-listbox {
+  display: contents;
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    display: contents;
+  }
+}
+
 .forgotten-favorites-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.65rem;
-  padding: 0.45rem 0.85rem;
-  border-radius: 0.55rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-  cursor: pointer;
+  --mat-chip-container-height: auto;
+  --mat-chip-container-shape-radius: 0.55rem;
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-container-color: var(--mat-sys-surface-container-low);
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-tertiary-container);
+  --mat-chip-selected-outline-color: var(--mat-sys-tertiary);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-tertiary-container);
   min-height: 44px;
   width: 100%;
-  text-align: left;
-  user-select: none;
-  transition: all 0.15s ease;
+  margin: 0;
+
+  ::ng-deep .mdc-evolution-chip__cell--primary,
+  ::ng-deep .mdc-evolution-chip__action--primary,
+  ::ng-deep .mat-mdc-chip-action-label {
+    width: 100%;
+    height: auto;
+    justify-content: flex-start;
+    white-space: normal;
+    text-align: left;
+  }
+
+  ::ng-deep .mdc-evolution-chip__action--primary {
+    padding: 0.45rem 0.85rem;
+  }
+
+  .forgotten-chip-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.65rem;
+    min-width: 0;
+  }
 
   mat-icon {
     font-size: 1.2rem;
@@ -998,16 +1008,7 @@
     color: var(--mat-sys-on-surface-variant);
   }
 
-  &:hover {
-    background-color: var(--mat-sys-surface-container);
-    border-color: var(--mat-sys-outline);
-  }
-
   &.is-active {
-    background-color: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
-    border-color: var(--mat-sys-tertiary);
-
     mat-icon {
       color: var(--mat-sys-tertiary);
       font-variation-settings: 'FILL' 1;
@@ -1066,6 +1067,10 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.85rem;
+
+    .header-titles {
+      flex: none;
+    }
 
     .header-actions {
       display: grid;

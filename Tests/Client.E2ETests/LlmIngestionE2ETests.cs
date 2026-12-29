@@ -405,7 +405,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await Page.Locator(".llm-settings-btn").ClickAsync();
         var settings = Page.Locator("app-llm-settings-dialog");
         await ConfigureLlmInDialogAsync(settings, mockServer.BaseUrl, "qwen2.5:14b");
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync(
                 "Repair Journey\nIngredients:\n- 1 tbsp butter\n- Salt\nInstructions:\nMelt butter and add salt, about 1 minute."
@@ -527,7 +527,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await Expect(connectionEditor).Not.ToBeVisibleAsync();
         await SaveLlmWorkflowsAsync(dialog);
 
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("input[formcontrolname='titleHint']").FillAsync("Measurement Starter");
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync(
@@ -579,9 +579,9 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         var chips = Page.Locator(".step-instruction-text .inline-amount");
         await Expect(chips.First).ToHaveTextAsync("142 g Starter Flour");
         await Expect(chips.Nth(1)).ToHaveTextAsync("567 g Starter Flour");
-        await Page.GetByRole(AriaRole.Button, new() { Name = "0.5x", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "0.5x", Exact = true }).ClickAsync();
         await Expect(chips.First).ToHaveTextAsync("71 g Starter Flour");
-        await Page.GetByRole(AriaRole.Button, new() { Name = "2x", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "2x", Exact = true }).ClickAsync();
         await Expect(chips.First).ToHaveTextAsync("283 g Starter Flour");
         var switchButton = Page.Locator(
             "button[aria-label='Switch measurement for Starter Flour']"
@@ -607,9 +607,9 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await mobileControlsBtn.ClickAsync();
         await Page.Locator("mat-button-toggle[value='Metric']").ClickAsync();
         await Expect(cookChip).ToHaveTextAsync("283 g Starter Flour");
-        await Page.GetByRole(AriaRole.Button, new() { Name = "0.5x", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "0.5x", Exact = true }).ClickAsync();
         await Expect(cookChip).ToHaveTextAsync("71 g Starter Flour");
-        await Page.GetByRole(AriaRole.Button, new() { Name = "2x", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "2x", Exact = true }).ClickAsync();
         await Expect(cookChip).ToHaveTextAsync("283 g Starter Flour");
         await Page.Locator("button[aria-label='Open ingredients drawer']").ClickAsync();
         await Page.Locator(
@@ -710,7 +710,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await WaitForLocatorWithRefreshAsync(reviewButton);
 
         // Shell Ingest badge should display at least "1"
-        var navBadge = Page.Locator("nav.desktop-nav .inbox-count-badge");
+        var navBadge = Page.Locator("nav.desktop-nav .mat-badge-content.mat-badge-active");
         await Expect(navBadge).ToBeVisibleAsync();
 
         // 4. Click "Review Side-by-Side"
@@ -785,7 +785,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         mockServer.SimulateOffline = true;
 
         // 3. Queue a Raw Text recipe
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("input[formcontrolname='titleHint']").FillAsync("Spicy Peanut Noodles");
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync("1 lb noodles\n3 tbsp peanut butter\nMix together and serve.");
@@ -872,7 +872,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await Expect(dialog).Not.ToBeVisibleAsync();
 
         // 3. Submit a raw text recipe
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']").FillAsync(TofuSourceText);
         await Page.Locator("button[aria-label='Queue raw text recipe']").ClickAsync();
 
@@ -1062,8 +1062,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
                     .ToBeVisibleAsync();
             }
 
-            await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" })
-                .ClickAsync();
+            await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
             // Jobs are shared across tests, so start from an empty list.
             await DiscardAllJobCardsAsync();
             await QueueAsync("Held Peanut Noodles");
@@ -1157,8 +1156,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
             Assert.IsFalse(resumeOverflows, "Resume button content must not overflow.");
 
             // 4. Queue a job with a very long title
-            await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" })
-                .ClickAsync();
+            await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
             await Page.Locator("input[formcontrolname='titleHint']").FillAsync(longTitle);
             await Page.Locator("textarea[formcontrolname='rawText']").FillAsync("1 salmon fillet");
             await Page.Locator("button[aria-label='Queue raw text recipe']").ClickAsync();
@@ -1530,7 +1528,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
             .ClickAsync();
         await Expect(dialog).Not.ToBeVisibleAsync();
 
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']").FillAsync(TofuSourceText);
         await Page.Locator("button[aria-label='Queue raw text recipe']").ClickAsync();
         await WaitForLocatorWithRefreshAsync(Page.Locator("a.review-action-btn").First);
@@ -1594,7 +1592,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await Expect(dialog).Not.ToBeVisibleAsync();
 
         // 2. Submit a raw text recipe
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']").FillAsync(TofuSourceText);
         await Page.Locator("button[aria-label='Queue raw text recipe']").ClickAsync();
 
@@ -1690,7 +1688,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         var settings = Page.Locator("app-llm-settings-dialog");
         await ConfigureLlmInDialogAsync(settings, mockServer.BaseUrl, "qwen2.5:14b");
 
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync(
                 "Inline Diagnostics Recipe\nIngredients:\n- 1 tbsp unknown\n- Salt\nInstructions:\nMelt unknown and add salt, about 1 minute."
@@ -1762,7 +1760,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await ConfigureLlmInDialogAsync(dialog, mockServer.BaseUrl, "qwen2.5:14b");
 
         // 2. Queue raw text recipe and wait for review
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']").FillAsync(TofuSourceText);
 
         var queuedResponse = await Page.RunAndWaitForResponseAsync(
@@ -1789,10 +1787,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
 
         // 4. Return to Ingest Hub and check Published tab
         await Page.GotoAsync($"{ServerUrl}/ingest");
-        var publishedFilterTab = Page.Locator(
-            "button.filter-pill",
-            new() { HasText = "Published" }
-        );
+        var publishedFilterTab = Page.Locator(".filter-pill", new() { HasText = "Published" });
         await publishedFilterTab.ClickAsync();
 
         var jobCard = Page.Locator(
@@ -1848,7 +1843,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await ConfigureLlmInDialogAsync(dialog, mockServer.BaseUrl, "qwen2.5:14b");
 
         // 2. Queue raw text recipe
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']").FillAsync(TofuSourceText);
         await Page.Locator("button[aria-label='Queue raw text recipe']").ClickAsync();
 
@@ -2265,7 +2260,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await AssignLlmWorkflowAsync(dialog, "embedding", "embeddinggemma");
         await SaveLlmWorkflowsAsync(dialog);
 
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync(
                 "Baked Meatloaf\nIngredients:\n- 1 lb ground beef (or 1.25 lb lean ground turkey)\nInstructions:\n1. Sear 1 lb ground beef with 2 tbsp spice rub in a 9-inch pan and a 1-cup water bath at 350°F for 5 to 7 minutes."
@@ -2299,7 +2294,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await Expect(pageText).ToContainTextAsync("5–7m (Roast)");
 
         // Scale to 2x: ingredient, mixture, and replacement scale; fixed & dimension stay unscaled.
-        await Page.GetByRole(AriaRole.Button, new() { Name = "2x", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "2x", Exact = true }).ClickAsync();
         await Expect(pageText).ToContainTextAsync("2 1/2 lb ground turkey (lean)");
         await Expect(pageText).ToContainTextAsync("2 lb ground beef");
         await Expect(pageText).ToContainTextAsync("1/4 cup spice rub");
@@ -2392,7 +2387,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await AssignLlmWorkflowAsync(dialog, "text", "qwen2.5:14b");
         await SaveLlmWorkflowsAsync(dialog);
 
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync("Roasted Gnocchi Bowl\nIngredients:\n- 1 cup herb pesto\nSteps:\n1. Toss.");
 
@@ -2460,7 +2455,7 @@ public sealed class LlmIngestionE2ETests : E2ETestBase
         await SaveLlmWorkflowsAsync(dialog);
 
         // 2. Submit a raw text recipe and watch the live monitor appear automatically
-        await Page.Locator("button.tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
+        await Page.Locator(".tab-pill", new() { HasText = "Paste Raw Text" }).ClickAsync();
         await Page.Locator("textarea[formcontrolname='rawText']")
             .FillAsync(
                 "Crispy Sesame Tofu\nIngredients:\n- 2 cloves garlic, minced\n- 2 tbsp toasted sesame oil\nSteps:\n1. Heat oil and sauté garlic for 2 minutes."

@@ -22,6 +22,7 @@
         } @else {
           <button
             type="button"
+            mat-stroked-button
             class="sync-status-pill offline"
             (click)="reconnectRealtime()"
             role="status"
@@ -125,64 +126,29 @@
   <!-- Quick Capture Card -->
   <mat-card class="capture-card">
     <div class="capture-card-header">
-      <div class="channel-toggle-strip" role="tablist" aria-label="Ingestion Channel">
-        <button
-          type="button"
-          class="tab-pill"
-          [class.active]="activeTab() === 'urls'"
-          (click)="setActiveTab('urls')"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'urls'"
-        >
-          <mat-icon>link</mat-icon>
-          <span>Web Recipe URLs</span>
-        </button>
-        <button
-          type="button"
-          class="tab-pill"
-          [class.active]="activeTab() === 'text'"
-          (click)="setActiveTab('text')"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'text'"
-        >
-          <mat-icon>description</mat-icon>
-          <span>Paste Raw Text / Markdown</span>
-        </button>
-        <button
-          type="button"
-          class="tab-pill"
-          [class.active]="activeTab() === 'images'"
-          (click)="setActiveTab('images')"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'images'"
-        >
-          <mat-icon>photo_camera</mat-icon>
-          <span>Photos / Camera Scan</span>
-        </button>
-        <button
-          type="button"
-          class="tab-pill"
-          [class.active]="activeTab() === 'pdf'"
-          (click)="setActiveTab('pdf')"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'pdf'"
-        >
-          <mat-icon>picture_as_pdf</mat-icon>
-          <span>PDF Document</span>
-        </button>
-        <button
-          type="button"
-          class="tab-pill"
-          data-testid="ingest-import-tab"
-          [class.active]="activeTab() === 'import'"
-          (click)="setActiveTab('import')"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'import'"
-        >
-          <mat-icon>upload_file</mat-icon>
-          <span>Import File</span>
-        </button>
-      </div>
+      <mat-tab-group
+        class="channel-toggle-strip compact-mat-tabs"
+        [selectedIndex]="activeTabIndex()"
+        (selectedIndexChange)="onChannelTabIndexChange($event)"
+        [disablePagination]="true"
+        mat-stretch-tabs="false"
+        aria-label="Ingestion Channel"
+      >
+        @for (tab of channelTabs; track tab.id) {
+          <mat-tab>
+            <ng-template mat-tab-label>
+              <span
+                class="tab-pill"
+                [class.active]="activeTab() === tab.id"
+                [attr.data-testid]="tab.testId ?? null"
+              >
+                <mat-icon>{{ tab.icon }}</mat-icon>
+                <span>{{ tab.label }}</span>
+              </span>
+            </ng-template>
+          </mat-tab>
+        }
+      </mat-tab-group>
       <button
         mat-stroked-button
         type="button"
@@ -730,53 +696,62 @@
 
   <!-- Queue & Inbox Toolbar -->
   <div class="queue-toolbar">
-    <div class="filter-strip" role="tablist" aria-label="Ingestion Queue Filters">
-      <button
-        type="button"
+    <mat-chip-listbox
+      class="filter-strip compact-mat-chips"
+      [value]="filter()"
+      aria-label="Ingestion Queue Filters"
+    >
+      <mat-chip-option
         class="filter-pill"
+        value="All"
         [class.active]="filter() === 'All'"
+        [selected]="filter() === 'All'"
         (click)="setFilter('All')"
       >
         <span>All</span>
         <span class="count-badge">{{ allCount() }}</span>
-      </button>
-      <button
-        type="button"
+      </mat-chip-option>
+      <mat-chip-option
         class="filter-pill review-pill"
+        value="ReadyForReview"
         [class.active]="filter() === 'ReadyForReview'"
+        [selected]="filter() === 'ReadyForReview'"
         (click)="setFilter('ReadyForReview')"
       >
         <span>Review Inbox</span>
         <span class="count-badge review-badge">{{ reviewCount() }}</span>
-      </button>
-      <button
-        type="button"
+      </mat-chip-option>
+      <mat-chip-option
         class="filter-pill"
+        value="ActiveWaiting"
         [class.active]="filter() === 'ActiveWaiting'"
+        [selected]="filter() === 'ActiveWaiting'"
         (click)="setFilter('ActiveWaiting')"
       >
         <span>Active & Waiting</span>
         <span class="count-badge">{{ activeCount() }}</span>
-      </button>
-      <button
-        type="button"
+      </mat-chip-option>
+      <mat-chip-option
         class="filter-pill"
+        value="Published"
         [class.active]="filter() === 'Published'"
+        [selected]="filter() === 'Published'"
         (click)="setFilter('Published')"
       >
         <span>Published</span>
         <span class="count-badge">{{ publishedCount() }}</span>
-      </button>
-      <button
-        type="button"
+      </mat-chip-option>
+      <mat-chip-option
         class="filter-pill"
+        value="Failed"
         [class.active]="filter() === 'Failed'"
+        [selected]="filter() === 'Failed'"
         (click)="setFilter('Failed')"
       >
         <span>Failed</span>
         <span class="count-badge">{{ failedCount() }}</span>
-      </button>
-    </div>
+      </mat-chip-option>
+    </mat-chip-listbox>
 
     <div class="queue-toolbar-actions">
       @if (filter() === 'ReadyForReview' || reviewCount() > 0) {
@@ -1121,6 +1096,7 @@
                 @if (job.statusDetail.length > detailExpandThreshold) {
                   <button
                     type="button"
+                    mat-button
                     class="detail-toggle-btn"
                     (click)="toggleJobDetail(job.id)"
                     [attr.aria-expanded]="detailExpanded"

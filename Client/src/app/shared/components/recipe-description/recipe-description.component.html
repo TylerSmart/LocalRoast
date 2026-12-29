@@ -8,6 +8,8 @@
 @if (isOverflowing()) {
   <button
     type="button"
+    mat-button
+    color="primary"
     class="description-toggle-btn no-print"
     (click)="toggleExpanded()"
     [attr.aria-expanded]="isExpanded()"

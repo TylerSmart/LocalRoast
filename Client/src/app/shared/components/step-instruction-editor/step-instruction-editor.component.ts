@@ -10,7 +10,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
@@ -43,7 +45,7 @@ import {
 
 @Component({
   selector: 'app-step-instruction-editor',
-  imports: [MatIconModule, MatTooltipModule],
+  imports: [MatButtonModule, MatDividerModule, MatIconModule, MatTooltipModule],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,

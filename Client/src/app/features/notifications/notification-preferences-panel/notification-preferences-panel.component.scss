@@ -5,9 +5,9 @@
   padding: 14px 16px;
   margin-top: 16px;
   margin-bottom: 16px;
-  border-radius: 12px;
-  background-color: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
+  --mat-card-outlined-container-shape: 12px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-low);
+  --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
 }
 
 .prefs-header {

@@ -78,16 +78,42 @@
   min-width: 0;
 }
 
+.journal-filter-chips {
+  display: block;
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0;
+  }
+}
+
 .filter-pill {
-  height: 40px;
-  border-radius: 9999px;
-  padding-inline: 0.85rem;
+  --mat-chip-container-height: 40px;
+  --mat-chip-container-shape-radius: 9999px;
+  --mat-chip-outline-color: var(--mat-sys-outline-variant);
+  --mat-chip-elevated-container-color: var(--mat-sys-surface);
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-primary-container);
+  --mat-chip-selected-outline-color: var(--mat-sys-primary);
+  --mat-chip-label-text-color: var(--mat-sys-on-surface);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-primary-container);
+  margin: 0;
+
+  .filter-pill-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
 
   &.is-active {
-    background-color: var(--mat-sys-primary-container);
-    --mat-button-outlined-outline-color: var(--mat-sys-primary);
-    --mat-button-outlined-label-text-color: var(--mat-sys-on-primary-container);
-    font-weight: 600;
+    --mat-chip-label-text-weight: 600;
   }
 }
 

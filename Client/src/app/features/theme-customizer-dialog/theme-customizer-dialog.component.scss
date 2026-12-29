@@ -124,41 +124,39 @@
 .mode-button-group {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  width: 100%;
+  border-radius: 10px;
+  --mat-button-toggle-shape: 10px;
+  --mat-button-toggle-height: 40px;
+  --mat-button-toggle-background-color: var(--mat-sys-surface-container-low);
+  --mat-button-toggle-selected-state-background-color: var(--mat-sys-primary-container);
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-primary-container);
+  --mat-button-toggle-text-color: var(--mat-sys-on-surface);
+  --mat-button-toggle-divider-color: var(--mat-sys-outline-variant);
 
-  .mode-btn {
-    display: flex;
+  ::ng-deep .mat-button-toggle-button {
+    width: 100%;
+  }
+
+  ::ng-deep .mat-button-toggle-label-content {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 9px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    background-color: var(--mat-sys-surface-container-low);
-    color: var(--mat-sys-on-surface);
+    padding-inline: 10px;
     font-size: 0.875rem;
     font-weight: 500;
-    cursor: pointer;
-    transition: all 0.15s ease;
+    line-height: 1.25;
 
     mat-icon {
       font-size: 18px;
       width: 18px;
       height: 18px;
     }
+  }
 
-    &:hover {
-      background-color: var(--mat-sys-surface-container-high);
-      border-color: var(--mat-sys-outline);
-    }
-
-    &.active {
-      background-color: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      border-color: var(--mat-sys-primary);
-      font-weight: 600;
-      box-shadow: 0 0 0 1px var(--mat-sys-primary);
-    }
+  .mode-btn.mat-button-toggle-checked ::ng-deep .mat-button-toggle-label-content {
+    font-weight: 650;
   }
 }
 
@@ -234,9 +232,7 @@
   gap: 8px;
 
   .font-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: block;
     padding: 9px 12px;
     border-radius: 10px;
     border: 1px solid var(--mat-sys-outline-variant);
@@ -263,6 +259,20 @@
       .font-card-left .font-meta .font-name {
         color: var(--mat-sys-primary);
       }
+    }
+
+    ::ng-deep .mdc-form-field {
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    ::ng-deep .mdc-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0;
+      cursor: pointer;
     }
 
     .font-card-left {
@@ -304,28 +314,6 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-      }
-    }
-
-    .font-card-right {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-left: 8px;
-      flex-shrink: 0;
-
-      .font-selected-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
-        color: var(--mat-sys-primary);
-      }
-
-      .font-radio-unselected {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        border: 2px solid var(--mat-sys-outline-variant);
       }
     }
   }
@@ -413,11 +401,15 @@
 }
 
 @media (max-width: 600px) {
-  .mode-button-group .mode-btn {
-    flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.65rem 0.25rem;
-    font-size: 0.8rem;
+  .mode-button-group {
+    --mat-button-toggle-height: 54px;
+
+    ::ng-deep .mat-button-toggle-label-content {
+      flex-direction: column;
+      gap: 0.2rem;
+      padding: 0.35rem 0.25rem;
+      font-size: 0.8rem;
+    }
   }
 
   .theme-dialog-header {

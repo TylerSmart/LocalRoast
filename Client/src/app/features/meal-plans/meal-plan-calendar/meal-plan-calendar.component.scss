@@ -92,22 +92,22 @@
 .mobile-ondeck-card {
   display: none;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 14px;
-  background-color: var(--mat-sys-surface);
+  border-radius: 14px !important;
+  --mat-expansion-container-shape: 14px;
+  --mat-expansion-container-background-color: var(--mat-sys-surface);
+  --mat-expansion-header-collapsed-state-height: 46px;
+  --mat-expansion-header-expanded-state-height: 46px;
+  box-shadow: none !important;
   overflow: hidden;
+
+  ::ng-deep .mat-expansion-panel-body {
+    padding: 0;
+  }
 }
 
 .mobile-ondeck-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.7rem 1rem;
-  cursor: pointer;
   background-color: var(--mat-sys-surface-container-low);
-  width: 100%;
-  border: none;
-  font: inherit;
-  color: inherit;
+  padding: 0 1rem;
 }
 
 .mobile-ondeck-title-group {

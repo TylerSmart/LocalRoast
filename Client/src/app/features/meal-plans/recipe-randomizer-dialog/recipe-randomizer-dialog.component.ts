@@ -12,8 +12,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatChipsModule } from '@angular/material/chips';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -114,8 +116,10 @@ export function isTouchPrimaryDevice(): boolean {
     FormsModule,
     RouterLink,
     MatDialogModule,
+    MatBadgeModule,
     MatButtonModule,
     MatButtonToggleModule,
+    MatChipsModule,
     MatDatepickerModule,
     MatFormFieldModule,
     MatIconModule,
@@ -407,6 +411,18 @@ export class RecipeRandomizerDialogComponent implements OnInit {
 
   protected applyFilterAndReload(): void {
     this.loadInitialBatch();
+  }
+
+  protected onToggleNeverCooked(isUserInput: boolean, selected: boolean): void {
+    if (!isUserInput) return;
+    this.filterNeverCookedOnly.set(selected);
+    this.applyFilterAndReload();
+  }
+
+  protected onToggleForgotten(isUserInput: boolean, selected: boolean): void {
+    if (!isUserInput) return;
+    this.filterForgottenOnly.set(selected);
+    this.applyFilterAndReload();
   }
 
   private buildRandomQuery(excludeIds?: string[]): RandomRecipeQueryParameters {

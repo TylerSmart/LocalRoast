@@ -16,13 +16,14 @@
           (click)="openCleanupDialog()"
           aria-label="Open food catalog cleanup"
         >
-          <mat-icon>cleaning_services</mat-icon>
+          <mat-icon
+            aria-hidden="false"
+            [matBadge]="hygieneIssueCount()"
+            [matBadgeHidden]="hygieneIssueCount() === 0"
+            matBadgeColor="primary"
+            >cleaning_services</mat-icon
+          >
           <span>Catalog Cleanup</span>
-          @if (hygieneIssueCount() > 0) {
-            <span class="cleanup-count-badge" data-testid="cleanup-count-badge">
-              {{ hygieneIssueCount() }}
-            </span>
-          }
         </button>
         <button
           mat-stroked-button

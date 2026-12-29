@@ -260,7 +260,7 @@ public sealed class CookModeAndCookLogsE2ETests : E2ETestBase
         await Expect(garlic.Locator(".item-qty")).ToHaveTextAsync("4 cloves");
 
         // 4. Live scaling: scale to 2x (8 servings)
-        await Page.Locator("button.mult-chip", new() { HasText = "2x" }).ClickAsync();
+        await Page.Locator(".mult-chip", new() { HasText = "2x" }).ClickAsync();
         await Expect(soySauce.Locator(".item-qty")).ToHaveTextAsync("1/4 cup");
         await Expect(garlic.Locator(".item-qty")).ToHaveTextAsync("8 cloves");
 
@@ -678,9 +678,14 @@ public sealed class CookModeAndCookLogsE2ETests : E2ETestBase
         await firstItem.ClickAsync();
         await Expect(firstItem).ToHaveClassAsync(new Regex(".*is-checked.*"));
 
-        // Close drawer via backdrop button
-        var backdropBtn = Page.Locator("button.mobile-drawer-backdrop");
-        await backdropBtn.ClickAsync();
+        // Close drawer via Material drawer backdrop (click exposed left scrim outside drawer)
+        var backdropBtn = Page.Locator(".mat-drawer-backdrop.mat-drawer-shown");
+        await backdropBtn.ClickAsync(
+            new()
+            {
+                Position = new() { X = 12, Y = 120 },
+            }
+        );
         await Expect(mobileDrawer).Not.ToBeVisibleAsync();
 
         // Start step timer

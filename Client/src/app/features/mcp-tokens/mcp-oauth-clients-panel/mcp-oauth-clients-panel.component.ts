@@ -1,15 +1,8 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -25,6 +18,7 @@ import { McpOAuthService } from '../../../core/services/mcp-oauth/mcp-oauth.serv
     DatePipe,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
@@ -32,7 +26,6 @@ import { McpOAuthService } from '../../../core/services/mcp-oauth/mcp-oauth.serv
   ],
   templateUrl: './mcp-oauth-clients-panel.component.html',
   styleUrl: './mcp-oauth-clients-panel.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class McpOAuthClientsPanelComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

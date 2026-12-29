@@ -5,7 +5,7 @@
       tabindex="0"
       class="fixed-amount is-timer is-interactive"
       data-kind="Timer"
-      [attr.title]="'Start ' + segment.text + ' timer'"
+      [matTooltip]="'Start ' + segment.text + ' timer'"
       (click)="onTimerClick($event, segment.amount?.durationSeconds, segment.amount?.timerLabel)"
       (keydown.enter)="
         onTimerKeydown($event, segment.amount?.durationSeconds, segment.amount?.timerLabel)
@@ -29,7 +29,7 @@
       [class.is-fixed]="segment.amount?.kind === 'Fixed'"
       [class.is-scaled]="segment.amount?.scaled"
       [attr.data-kind]="segment.amount?.kind"
-      [attr.title]="segment.amount?.ingredientName"
+      [matTooltip]="segment.amount?.ingredientName || ''"
       >{{ segment.text }}</span
     >
   } @else if (segment.amount; as amount) {
@@ -46,7 +46,7 @@
         [class.is-highlighted]="highlightedIngredientId() === amount.ingredientId"
         [attr.data-kind]="amount.kind"
         [attr.data-ingredient-id]="amount.ingredientId"
-        [attr.title]="amount.ingredientName ?? null"
+        [matTooltip]="amount.ingredientName ?? ''"
         (mouseenter)="ingredientHover.emit(amount.ingredientId)"
         (mouseleave)="ingredientHover.emit(null)"
         (click)="onIngredientClick($event, amount.ingredientId)"
@@ -62,7 +62,7 @@
         [class.is-fixed-ingredient]="amount.isFixed"
         [class.is-unquantified]="amount.isUnquantified"
         [attr.data-kind]="amount.kind"
-        [attr.title]="amount.ingredientName ?? (amount.kind === 'Mixture' ? 'Mixture' : null)"
+        [matTooltip]="amount.ingredientName ?? (amount.kind === 'Mixture' ? 'Mixture' : '')"
         >{{ segment.text }}</span
       >
     }
@@ -74,7 +74,7 @@
       [class.is-highlighted]="highlightedIngredientId() === mention.ingredientId"
       data-kind="Ingredient"
       [attr.data-ingredient-id]="mention.ingredientId"
-      [attr.title]="mention.ingredientName"
+      [matTooltip]="mention.ingredientName"
       (mouseenter)="ingredientHover.emit(mention.ingredientId)"
       (mouseleave)="ingredientHover.emit(null)"
       (click)="onIngredientClick($event, mention.ingredientId)"

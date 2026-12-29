@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
@@ -80,7 +79,6 @@ export type PreviewStepSectionGroup = ContiguousSectionGroup<ScaledPreviewStepIt
   ],
   templateUrl: './recipe-detail-preview.component.html',
   styleUrl: './recipe-detail-preview.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecipeDetailPreviewComponent {
   readonly recipe = input.required<RecipePreviewData>();
