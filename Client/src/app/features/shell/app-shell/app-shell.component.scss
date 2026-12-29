@@ -49,6 +49,7 @@
   position: sticky;
   top: 0;
   z-index: 100;
+  overscroll-behavior: none;
 }
 
 .brand-section {
@@ -462,6 +463,7 @@
     border-top: 1px solid var(--mat-sys-outline-variant);
     z-index: 100;
     gap: 0.25rem;
+    overscroll-behavior: none;
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
 

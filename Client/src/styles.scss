@@ -105,6 +105,8 @@ html {
   max-width: 100%;
   scroll-padding-top: var(--app-sticky-offset);
   background-color: var(--mat-sys-surface);
+  overscroll-behavior-y: none;
+  touch-action: pan-x pan-y;
 }
 
 html[data-theme='light'] {
@@ -143,6 +145,8 @@ body {
   flex-direction: column;
   max-width: 100%;
   overflow-wrap: anywhere;
+  overscroll-behavior-y: none;
+  touch-action: pan-x pan-y;
 }
 
 app-root {
@@ -945,13 +949,9 @@ textarea,
   color: var(--mat-sys-on-error-container);
 }
 
-@media (max-width: 768px) {
-  :root {
-    --app-top-bar-height: 54px;
-  }
-
-  /* Prevent iOS WebKit auto-zoom visualViewport panning on compact Material inputs */
-  @supports (-webkit-touch-callout: none) {
+/* Prevent iOS WebKit auto-zoom visualViewport panning on compact Material inputs (portrait, landscape & iPad) */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 768px), (pointer: coarse) {
     input,
     textarea,
     select,
@@ -959,6 +959,19 @@ textarea,
     .compact-mat-field .mat-mdc-input-element {
       font-size: max(16px, 1rem) !important;
     }
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --app-top-bar-height: 54px;
+  }
+
+  app-shell .top-bar,
+  app-shell .mobile-bottom-nav,
+  .top-bar,
+  .mobile-bottom-nav {
+    overscroll-behavior: none;
   }
 
   .cdk-overlay-container .cdk-overlay-pane .mat-mdc-snack-bar-container {

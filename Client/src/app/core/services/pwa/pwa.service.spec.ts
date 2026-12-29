@@ -12,6 +12,8 @@ import {
   computeMobileViewportOffsets,
   detectIosDevice,
   detectIosSafari,
+  isDocumentOverscrolling,
+  isMobileTouchDevice,
   isVirtualKeyboardTarget,
 } from './pwa.service';
 
@@ -535,7 +537,107 @@ describe('PwaService', () => {
     expect(isVirtualKeyboardTarget(null)).toBe(false);
   });
 
-  it('computes mobile viewport offsets across keyboard, stuck offset, pinch zoom, and desktop states', () => {
+  it('detects mobile touch devices while leaving desktop trackpads and mice unaffected', () => {
+    expect(
+      isMobileTouchDevice(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+        'iPhone',
+        5,
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      isMobileTouchDevice(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+        'MacIntel',
+        5,
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      isMobileTouchDevice(
+        'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36',
+        'Linux armv8l',
+        5,
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      isMobileTouchDevice(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+        'MacIntel',
+        0,
+        false,
+      ),
+    ).toBe(false);
+    expect(
+      isMobileTouchDevice(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+        'Win32',
+        0,
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  it('detects root document rubber-band overscroll accurately without misclassifying non-scrollable pages', () => {
+    // Top rubber-band overscroll
+    expect(
+      isDocumentOverscrolling({
+        scrollY: -24,
+        layoutHeight: 844,
+        scrollHeight: 1800,
+        visualOffsetTop: 0,
+        visualHeight: 844,
+      }),
+    ).toBe(true);
+
+    // Bottom overscroll past maxScrollY
+    expect(
+      isDocumentOverscrolling({
+        scrollY: 1000,
+        layoutHeight: 844,
+        scrollHeight: 1800,
+        visualOffsetTop: 44,
+        visualHeight: 844,
+      }),
+    ).toBe(true);
+
+    // Bottom rubber-band on iOS standalone PWA: scrollY parked at maxScrollY with positive visualViewport.offsetTop
+    expect(
+      isDocumentOverscrolling({
+        scrollY: 956,
+        layoutHeight: 844,
+        scrollHeight: 1800,
+        visualOffsetTop: 84,
+        visualHeight: 844,
+      }),
+    ).toBe(true);
+
+    // Normal mid-page scroll is not overscrolling
+    expect(
+      isDocumentOverscrolling({
+        scrollY: 300,
+        layoutHeight: 844,
+        scrollHeight: 1800,
+        visualOffsetTop: 0,
+        visualHeight: 844,
+      }),
+    ).toBe(false);
+
+    // Non-scrollable page should not treat stuck keyboard offsetTop as overscroll
+    expect(
+      isDocumentOverscrolling({
+        scrollY: 0,
+        layoutHeight: 844,
+        scrollHeight: 844,
+        visualOffsetTop: 280,
+        visualHeight: 844,
+      }),
+    ).toBe(false);
+  });
+
+  it('computes mobile viewport offsets across keyboard, stuck offset, overscroll, pinch zoom, and desktop states', () => {
     expect(
       computeMobileViewportOffsets({
         viewportWidth: 390,
@@ -546,6 +648,7 @@ describe('PwaService', () => {
         restingHeight: 844,
         hasFocusedKeyboardTarget: false,
         isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: false,
       }),
     ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
 
@@ -559,6 +662,7 @@ describe('PwaService', () => {
         restingHeight: 844,
         hasFocusedKeyboardTarget: true,
         isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: true,
       }),
     ).toEqual({ isKeyboardOpen: true, bottomOffsetPx: 0, topOffsetPx: 0 });
 
@@ -573,8 +677,40 @@ describe('PwaService', () => {
         restingHeight: 844,
         hasFocusedKeyboardTarget: false,
         isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: true,
       }),
     ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 354, topOffsetPx: 354 });
+
+    // Bottom rubber-band overscroll without an active keyboard recovery must not shift navbars
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 844,
+        visualOffsetTop: 120,
+        visualScale: 1,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: false,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
+
+    // Active overscroll during keyboard recovery must not shift navbars either
+    expect(
+      computeMobileViewportOffsets({
+        viewportWidth: 390,
+        layoutHeight: 844,
+        visualHeight: 844,
+        visualOffsetTop: 120,
+        visualScale: 1,
+        restingHeight: 844,
+        hasFocusedKeyboardTarget: false,
+        isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: true,
+        isOverscrolling: true,
+      }),
+    ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
 
     // Stuck shrunken standalone iPhone layoutHeight (598 vs 952 resting)
     expect(
@@ -587,6 +723,7 @@ describe('PwaService', () => {
         restingHeight: 952,
         hasFocusedKeyboardTarget: false,
         isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: false,
       }),
     ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 354, topOffsetPx: 0 });
 
@@ -601,6 +738,7 @@ describe('PwaService', () => {
         restingHeight: 844,
         hasFocusedKeyboardTarget: false,
         isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: false,
       }),
     ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
 
@@ -615,6 +753,7 @@ describe('PwaService', () => {
         restingHeight: 844,
         hasFocusedKeyboardTarget: false,
         isPhoneStandalone: true,
+        hasPendingKeyboardRecovery: false,
       }),
     ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
 
@@ -629,6 +768,7 @@ describe('PwaService', () => {
         restingHeight: 800,
         hasFocusedKeyboardTarget: true,
         isPhoneStandalone: false,
+        hasPendingKeyboardRecovery: false,
       }),
     ).toEqual({ isKeyboardOpen: false, bottomOffsetPx: 0, topOffsetPx: 0 });
   });
@@ -710,6 +850,15 @@ describe('PwaService', () => {
 
       const html = document.documentElement;
 
+      // 0. Overscroll before any keyboard focus does not trigger navbar offsets
+      mockVv.offsetTop = 120;
+      mockVv.dispatch('scroll');
+      expect(html.hasAttribute('data-vv-offset')).toBe(false);
+      expect(html.style.getPropertyValue('--app-vv-bottom-offset')).toBe('');
+      expect(html.style.getPropertyValue('--app-vv-top-offset')).toBe('');
+      mockVv.offsetTop = 0;
+      mockVv.dispatch('scroll');
+
       // 1. Focusing input + shrinking visualViewport hides bottom nav via class
       input1.focus();
       mockVv.height = 500;
@@ -742,6 +891,41 @@ describe('PwaService', () => {
       expect(html.hasAttribute('data-vv-offset')).toBe(false);
       expect(html.style.getPropertyValue('--app-vv-bottom-offset')).toBe('');
       expect(html.style.getPropertyValue('--app-vv-top-offset')).toBe('');
+
+      // Subsequent bottom overscroll after keyboard recovery settled does not re-enable data-vv-offset
+      mockVv.offsetTop = 120;
+      mockVv.dispatch('scroll');
+      expect(html.hasAttribute('data-vv-offset')).toBe(false);
+      mockVv.offsetTop = 0;
+      mockVv.dispatch('scroll');
+
+      // Mobile gesture zoom events are prevented on iPhone
+      for (const gestureType of ['gesturestart', 'gesturechange', 'gestureend'] as const) {
+        const gestureEvent = new Event(gestureType, { cancelable: true });
+        document.dispatchEvent(gestureEvent);
+        expect(gestureEvent.defaultPrevented).toBe(true);
+      }
+
+      // Desktop macOS gesturestart is not blocked
+      Object.defineProperty(navigator, 'userAgent', {
+        value:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 0, configurable: true });
+      const desktopGestureEvent = new Event('gesturestart', { cancelable: true });
+      document.dispatchEvent(desktopGestureEvent);
+      expect(desktopGestureEvent.defaultPrevented).toBe(false);
+
+      // Restore iPhone navigator properties for remaining assertions
+      Object.defineProperty(navigator, 'userAgent', {
+        value:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'platform', { value: 'iPhone', configurable: true });
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
 
       // 4. Dialog beforeClosed blurs focused keyboard target before CDK un-fixes <html>
       const beforeClosed$ = new Subject<unknown>();

@@ -27,6 +27,36 @@ public sealed class PwaE2ETests : E2ETestBase
                 .GetAttributeAsync("content")
         );
 
+        var viewportContent = await Page.Locator("meta[name='viewport']")
+            .GetAttributeAsync("content");
+        Assert.IsNotNull(viewportContent);
+        StringAssert.Contains(viewportContent, "maximum-scale=1");
+        StringAssert.Contains(viewportContent, "user-scalable=no");
+        StringAssert.Contains(viewportContent, "viewport-fit=cover");
+
+        var rootStyles = await Page.EvaluateAsync<string[]>(
+            """
+            () => {
+                const htmlStyle = getComputedStyle(document.documentElement);
+                const bodyStyle = getComputedStyle(document.body);
+                return [
+                    htmlStyle.overscrollBehaviorY,
+                    bodyStyle.overscrollBehaviorY,
+                    htmlStyle.touchAction,
+                    bodyStyle.touchAction,
+                ];
+            }
+            """
+        );
+        Assert.AreEqual("none", rootStyles[0]);
+        Assert.AreEqual("none", rootStyles[1]);
+        StringAssert.Contains(rootStyles[2], "pan-x");
+        StringAssert.Contains(rootStyles[2], "pan-y");
+        Assert.DoesNotContain("pinch-zoom", rootStyles[2]);
+        StringAssert.Contains(rootStyles[3], "pan-x");
+        StringAssert.Contains(rootStyles[3], "pan-y");
+        Assert.DoesNotContain("pinch-zoom", rootStyles[3]);
+
         // Verify manifest content type, Cache-Control, icons (any/maskable/monochrome), shortcuts, and share_target
         var manifestResponse = await Page.APIRequest.GetAsync($"{ServerUrl}/site.webmanifest");
         Assert.AreEqual(200, manifestResponse.Status);

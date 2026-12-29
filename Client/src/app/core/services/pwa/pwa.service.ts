@@ -84,6 +84,47 @@ export function detectIosSafari(
   return !isNonSafariIosBrowser;
 }
 
+export function isMobileTouchDevice(
+  userAgent: string,
+  platform: string,
+  maxTouchPoints: number,
+  hasCoarsePointer: boolean,
+): boolean {
+  return (
+    detectIosDevice(userAgent, platform, maxTouchPoints) ||
+    (hasCoarsePointer && maxTouchPoints > 0) ||
+    (maxTouchPoints > 0 && /Android|Mobile|Tablet/i.test(userAgent))
+  );
+}
+
+export function isDocumentOverscrolling(params: {
+  scrollY: number;
+  layoutHeight: number;
+  scrollHeight: number;
+  visualOffsetTop: number;
+  visualHeight: number;
+}): boolean {
+  const { scrollY, layoutHeight, scrollHeight, visualOffsetTop, visualHeight } = params;
+  if (scrollY < -1) {
+    return true;
+  }
+
+  const maxScrollY = Math.max(0, scrollHeight - layoutHeight);
+  if (maxScrollY <= 0) {
+    return false;
+  }
+
+  if (scrollY > maxScrollY + 1) {
+    return true;
+  }
+
+  return (
+    scrollY >= maxScrollY - VIEWPORT_OFFSET_DEADZONE_PX &&
+    visualOffsetTop > VIEWPORT_OFFSET_DEADZONE_PX &&
+    visualHeight >= layoutHeight - VIEWPORT_OFFSET_DEADZONE_PX
+  );
+}
+
 export function isVirtualKeyboardTarget(target: EventTarget | null): target is HTMLElement {
   if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
     return false;
@@ -112,6 +153,8 @@ export function computeMobileViewportOffsets(params: {
   restingHeight: number;
   hasFocusedKeyboardTarget: boolean;
   isPhoneStandalone: boolean;
+  hasPendingKeyboardRecovery: boolean;
+  isOverscrolling?: boolean;
 }): VisualViewportOffsets {
   const {
     viewportWidth,
@@ -122,6 +165,8 @@ export function computeMobileViewportOffsets(params: {
     restingHeight,
     hasFocusedKeyboardTarget,
     isPhoneStandalone,
+    hasPendingKeyboardRecovery,
+    isOverscrolling = false,
   } = params;
 
   if (viewportWidth > MOBILE_BREAKPOINT_PX || visualScale > VIEWPORT_SCALE_THRESHOLD) {
@@ -137,14 +182,19 @@ export function computeMobileViewportOffsets(params: {
   }
 
   if (!hasFocusedKeyboardTarget) {
+    const hasStuckStandaloneLayoutHeight =
+      isPhoneStandalone && restingHeight - layoutHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX;
+    const effectiveVisualOffsetTop =
+      hasPendingKeyboardRecovery && !isOverscrolling ? visualOffsetTop : 0;
     const effectiveVisualBottom = Math.max(
-      visualOffsetTop + visualHeight,
-      isPhoneStandalone && restingHeight - layoutHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX
-        ? restingHeight
+      effectiveVisualOffsetTop > VIEWPORT_OFFSET_DEADZONE_PX
+        ? effectiveVisualOffsetTop + visualHeight
         : 0,
+      hasStuckStandaloneLayoutHeight ? restingHeight : 0,
     );
-    const rawBottom = Math.round(effectiveVisualBottom - layoutHeight);
-    const rawTop = Math.round(visualOffsetTop);
+    const rawBottom =
+      effectiveVisualBottom > 0 ? Math.round(effectiveVisualBottom - layoutHeight) : 0;
+    const rawTop = Math.round(effectiveVisualOffsetTop);
     const bottomOffsetPx = rawBottom > VIEWPORT_OFFSET_DEADZONE_PX ? rawBottom : 0;
     const topOffsetPx = rawTop > VIEWPORT_OFFSET_DEADZONE_PX ? rawTop : 0;
     return { isKeyboardOpen: false, bottomOffsetPx, topOffsetPx };
@@ -242,9 +292,19 @@ export class PwaService {
 
   private readonly handleFocusOut = (event: FocusEvent): void => {
     const movingToKeyboardTarget = isVirtualKeyboardTarget(event.relatedTarget);
-    this.syncVisualViewportState(movingToKeyboardTarget);
     if (!movingToKeyboardTarget) {
       this.scheduleViewportStabilization();
+    }
+    this.syncVisualViewportState(movingToKeyboardTarget);
+  };
+
+  private readonly handleGestureZoom = (event: Event): void => {
+    if (!this.shouldBlockMobileZoom()) {
+      return;
+    }
+
+    if (event.cancelable) {
+      event.preventDefault();
     }
   };
 
@@ -292,6 +352,9 @@ export class PwaService {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
       document.addEventListener('focusin', this.handleFocusIn);
       document.addEventListener('focusout', this.handleFocusOut);
+      document.addEventListener('gesturestart', this.handleGestureZoom, { passive: false });
+      document.addEventListener('gesturechange', this.handleGestureZoom, { passive: false });
+      document.addEventListener('gestureend', this.handleGestureZoom, { passive: false });
     }
 
     this.initViewportStabilizationHooks();
@@ -322,6 +385,9 @@ export class PwaService {
         document.removeEventListener('visibilitychange', this.handleVisibilityChange);
         document.removeEventListener('focusin', this.handleFocusIn);
         document.removeEventListener('focusout', this.handleFocusOut);
+        document.removeEventListener('gesturestart', this.handleGestureZoom);
+        document.removeEventListener('gesturechange', this.handleGestureZoom);
+        document.removeEventListener('gestureend', this.handleGestureZoom);
         this.clearViewportDomState();
       }
     });
@@ -723,15 +789,27 @@ export class PwaService {
 
     const vv = window.visualViewport;
     const visualScale = vv?.scale ?? 1;
+    const layoutHeight = window.innerHeight;
+    const scrollHeight = html.scrollHeight;
+    const visualHeight = vv?.height ?? layoutHeight;
+    const visualOffsetTop = vv?.offsetTop ?? 0;
+    const isOverscrolling = isDocumentOverscrolling({
+      scrollY: window.scrollY,
+      layoutHeight,
+      scrollHeight,
+      visualOffsetTop,
+      visualHeight,
+    });
     const needsFlush =
       (this.isIosDeviceState() && this.hadKeyboardSession) ||
-      Math.abs(vv?.offsetTop ?? 0) > 1 ||
+      (this.hadKeyboardSession && !isOverscrolling && Math.abs(visualOffsetTop) > 1) ||
       (this.isStandaloneState() &&
-        this.restingViewportHeight - window.innerHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX);
+        this.restingViewportHeight - layoutHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX);
 
-    if (needsFlush && visualScale <= VIEWPORT_SCALE_THRESHOLD) {
+    if (needsFlush && !isOverscrolling && visualScale <= VIEWPORT_SCALE_THRESHOLD) {
       const scrollX = window.scrollX;
-      const scrollY = Math.max(0, window.scrollY);
+      const maxScrollY = Math.max(0, scrollHeight - layoutHeight);
+      const scrollY = maxScrollY > 0 ? Math.min(Math.max(0, window.scrollY), maxScrollY) : 0;
       const previousMinHeight = html.style.minHeight;
       html.style.minHeight = '100.1%';
       void html.offsetHeight;
@@ -744,10 +822,20 @@ export class PwaService {
     this.syncVisualViewportState();
 
     if (isFinalPass && !isVirtualKeyboardTarget(document.activeElement)) {
+      const currentVv = window.visualViewport;
+      const currentLayoutHeight = window.innerHeight;
+      const currentVisualOffsetTop = currentVv?.offsetTop ?? 0;
+      const currentIsOverscrolling = isDocumentOverscrolling({
+        scrollY: window.scrollY,
+        layoutHeight: currentLayoutHeight,
+        scrollHeight: html.scrollHeight,
+        visualOffsetTop: currentVisualOffsetTop,
+        visualHeight: currentVv?.height ?? currentLayoutHeight,
+      });
       const isStillOffset =
-        Math.abs(window.visualViewport?.offsetTop ?? 0) > 1 ||
+        (!currentIsOverscrolling && Math.abs(currentVisualOffsetTop) > 1) ||
         (this.isPhoneStandalone() &&
-          this.restingViewportHeight - window.innerHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX);
+          this.restingViewportHeight - currentLayoutHeight > STUCK_LAYOUT_HEIGHT_DELTA_PX);
       if (!isStillOffset) {
         this.hadKeyboardSession = false;
       }
@@ -769,6 +857,10 @@ export class PwaService {
     const hasFocusedKeyboardTarget =
       focusedOverride ?? isVirtualKeyboardTarget(document.activeElement);
 
+    if (hasFocusedKeyboardTarget) {
+      this.hadKeyboardSession = true;
+    }
+
     const isPortrait = layoutHeight >= viewportWidth;
     if (isPortrait !== this.lastOrientationPortrait) {
       this.lastOrientationPortrait = isPortrait;
@@ -785,6 +877,14 @@ export class PwaService {
       }
     }
 
+    const isOverscrolling = isDocumentOverscrolling({
+      scrollY: window.scrollY,
+      layoutHeight,
+      scrollHeight: html.scrollHeight,
+      visualOffsetTop,
+      visualHeight,
+    });
+
     const offsets = computeMobileViewportOffsets({
       viewportWidth,
       layoutHeight,
@@ -794,7 +894,22 @@ export class PwaService {
       restingHeight: this.restingViewportHeight,
       hasFocusedKeyboardTarget,
       isPhoneStandalone: this.isPhoneStandalone(),
+      hasPendingKeyboardRecovery: this.hadKeyboardSession,
+      isOverscrolling,
     });
+
+    if (
+      this.hadKeyboardSession &&
+      !hasFocusedKeyboardTarget &&
+      this.pendingStabilizationTimers.length === 0 &&
+      !offsets.isKeyboardOpen &&
+      offsets.bottomOffsetPx === 0 &&
+      offsets.topOffsetPx === 0 &&
+      Math.max(this.restingViewportHeight, layoutHeight) - visualHeight <=
+        KEYBOARD_OPEN_HEIGHT_DELTA_PX
+    ) {
+      this.hadKeyboardSession = false;
+    }
 
     html.classList.toggle(VIRTUAL_KEYBOARD_CLASS, offsets.isKeyboardOpen);
 
@@ -815,6 +930,24 @@ export class PwaService {
     html.removeAttribute(VV_OFFSET_ATTR);
     html.style.removeProperty(VV_BOTTOM_OFFSET_VAR);
     html.style.removeProperty(VV_TOP_OFFSET_VAR);
+  }
+
+  private shouldBlockMobileZoom(): boolean {
+    if (typeof navigator === 'undefined') {
+      return false;
+    }
+
+    const hasCoarsePointer =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+
+    return isMobileTouchDevice(
+      navigator.userAgent || '',
+      navigator.platform || '',
+      navigator.maxTouchPoints || 0,
+      hasCoarsePointer,
+    );
   }
 
   private isPhoneStandalone(): boolean {
