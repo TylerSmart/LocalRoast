@@ -396,8 +396,61 @@ public sealed class Wave3ImprovementsE2ETests : E2ETestBase
         await Page.GotoAsync($"{ServerUrl}/matcher");
         await Expect(Page.Locator(".page-title")).ToContainTextAsync("Use Up Ingredients");
 
-        // 1. Click Recently Bought chip for Tomato
+        // 0. Assert suggestion chips never allocate vertical scroll containers/scrollbars on desktop or 360px mobile
         var recentStrip = Page.GetByTestId("matcher-recent-bought-chips");
+        await Expect(recentStrip).ToBeVisibleAsync();
+        await Expect(Page.Locator(".suggestion-pill").Nth(1)).ToBeVisibleAsync();
+
+        foreach (
+            var (vpWidth, vpHeight, vpLabel) in new[]
+            {
+                (1280, 900, "desktop"),
+                (360, 800, "mobile"),
+            }
+        )
+        {
+            await Page.SetViewportSizeAsync(vpWidth, vpHeight);
+            await Page.WaitForTimeoutAsync(150);
+
+            var chipCheck = await Page.EvaluateAsync<JsonElement>(
+                """
+                () => {
+                    const chips = Array.from(document.querySelectorAll('.suggestion-pill'))
+                        .filter(el => el.getClientRects().length);
+                    const violations = [];
+                    for (const chip of chips) {
+                        const text = chip.textContent?.replace(/\s+/g, ' ').trim() || '';
+                        for (const inner of chip.querySelectorAll('.mdc-evolution-chip__cell--primary, .mdc-evolution-chip__action--primary')) {
+                            const cs = getComputedStyle(inner);
+                            const barWidth = inner.offsetWidth - inner.clientWidth;
+                            if (cs.overflowY === 'auto' || cs.overflowY === 'scroll' || barWidth > 1) {
+                                violations.push(`${text}: ${inner.className} overflowY=${cs.overflowY}, barWidth=${barWidth}`);
+                            }
+                        }
+                    }
+                    return { count: chips.length, violations };
+                }
+                """
+            );
+            var chipCount = chipCheck.GetProperty("count").GetInt32();
+            var chipViolations = chipCheck
+                .GetProperty("violations")
+                .EnumerateArray()
+                .Select(x => x.GetString()!)
+                .ToArray();
+            Assert.IsGreaterThanOrEqualTo(
+                2,
+                chipCount,
+                $"Expected at least 2 visible suggestion pills on {vpLabel}."
+            );
+            Assert.IsEmpty(
+                chipViolations,
+                $"Suggestion pills must not render vertical scrollbars on {vpLabel}:\n{string.Join("\n", chipViolations)}"
+            );
+        }
+        await Page.SetViewportSizeAsync(1280, 900);
+
+        // 1. Click Recently Bought chip for Tomato
         await Expect(recentStrip).ToBeVisibleAsync();
         await recentStrip
             .GetByTestId("matcher-recent-chip")

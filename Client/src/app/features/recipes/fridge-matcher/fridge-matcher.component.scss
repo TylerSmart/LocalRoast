@@ -180,6 +180,17 @@
   margin: 0;
   cursor: pointer;
 
+  ::ng-deep .mdc-evolution-chip__cell--primary,
+  ::ng-deep .mdc-evolution-chip__action--primary {
+    height: auto;
+    min-height: 34px;
+  }
+
+  ::ng-deep .mdc-evolution-chip__action--primary {
+    box-sizing: border-box;
+    padding-block: 0.35rem;
+  }
+
   ::ng-deep .mdc-evolution-chip__text-label {
     white-space: normal;
   }

@@ -192,6 +192,13 @@ select {
   --mat-select-trigger-text-line-height: 1.35rem;
 }
 
+.mat-mdc-standard-chip .mdc-evolution-chip__cell--primary,
+.mat-mdc-standard-chip .mdc-evolution-chip__action--primary {
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
 .mat-mdc-standard-chip .mdc-evolution-chip__text-label.mat-mdc-chip-action-label {
   display: inline-flex;
   align-items: center;

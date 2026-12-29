@@ -1388,5 +1388,29 @@ public sealed class ResponsiveUiE2ETests : E2ETestBase
             overflowingFields,
             $"{name} stretches form controls:\n{string.Join("\n", overflowingFields)}"
         );
+
+        var chipScrollViolations = await root.Locator(
+                ".mat-mdc-standard-chip .mdc-evolution-chip__cell--primary, .mat-mdc-standard-chip .mdc-evolution-chip__action--primary"
+            )
+            .EvaluateAllAsync<string[]>(
+                """
+                elements => elements
+                    .filter(el => el.getClientRects().length && !el.closest('[inert]') && getComputedStyle(el).visibility !== 'hidden')
+                    .filter(el => {
+                        const cs = getComputedStyle(el);
+                        const barWidth = el.offsetWidth - el.clientWidth;
+                        return cs.overflowY === 'auto' || cs.overflowY === 'scroll' || barWidth > 1;
+                    })
+                    .map(el => {
+                        const cs = getComputedStyle(el);
+                        const label = el.closest('.mat-mdc-standard-chip')?.textContent?.replace(/\s+/g, ' ').trim() || el.className;
+                        return `${label}: overflowY=${cs.overflowY}, barWidth=${el.offsetWidth - el.clientWidth}`;
+                    })
+                """
+            );
+        Assert.IsEmpty(
+            chipScrollViolations,
+            $"{name} has Material chips with vertical scroll containers or scrollbars:\n{string.Join("\n", chipScrollViolations)}"
+        );
     }
 }
